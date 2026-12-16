@@ -82,6 +82,7 @@
     <ClCompile Include="CommandLineTests.cpp" />
     <ClCompile Include="ConfigTests.cpp" />
     <ClCompile Include="ExecutorTests.cpp" />
+    <ClCompile Include="RunRulesTests.cpp" />
     <ClCompile Include="TestMain.cpp" />
     <ClCompile Include="WriteRulesTests.cpp" />
     <ClCompile Include="..\src\Engine\CommandLine.cpp" />
@@ -94,6 +95,7 @@
     <ClCompile Include="..\src\Engine\Registry.cpp" />
     <ClCompile Include="..\src\Engine\Text.cpp" />
     <ClCompile Include="..\src\Actions\EngineActions.cpp" />
+    <ClCompile Include="..\src\Zorro\RunRules.cpp" />
     <ClCompile Include="..\src\Zorro\WriteRules.cpp" />
   </ItemGroup>
   <ItemGroup>

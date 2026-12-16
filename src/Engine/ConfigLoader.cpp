@@ -76,6 +76,12 @@ std::optional<std::wstring> LoadConfiguration(Context& ctx, const fs::path& work
         } else if (key == L"timeout") {
             ctx.timeoutSeconds = ParseDouble(v.value).value_or(ctx.timeoutSeconds);
             ctx.settingOrigin[key] = IniOrigin(v.line);
+        } else if (key == L"tolerated-errors") {
+            ctx.toleratedErrors = ParseErrorCodes(v.value).value_or(std::vector<std::wstring>{});
+            ctx.settingOrigin[key] = IniOrigin(v.line);
+        } else if (key == L"run-timeout") {
+            ctx.runTimeoutSeconds = ParseDouble(v.value).value_or(ctx.runTimeoutSeconds);
+            ctx.settingOrigin[key] = IniOrigin(v.line);
         } else if (!ctx.settings.count(key)) {
             ctx.settings[key] = v.value;
             ctx.settingOrigin[key] = IniOrigin(v.line);
@@ -101,6 +107,11 @@ std::vector<std::wstring> DescribeConfiguration(const Context& ctx)
     std::wostringstream t;
     t << ctx.timeoutSeconds;
     lines.push_back(L"  Timeout  = " + t.str() + L" s   (" + origin(L"timeout") + L" ; idem pour -timeout)");
+    std::wostringstream rt;
+    rt << ctx.runTimeoutSeconds;
+    lines.push_back(L"  RunTimeout = " + rt.str() + L" s   (" + origin(L"run-timeout") + L" ; délai de -test/-train sans paramètre)");
+    lines.push_back(L"  ErreursTolerees = " + (ctx.toleratedErrors.empty() ? std::wstring(L"aucune") : Join(ctx.toleratedErrors, L", ")) +
+                    L"   (" + origin(L"tolerated-errors") + L" ; erreurs Zorro qui ne font pas échouer -test/-train)");
     lines.push_back(L"  LogDir   = " + value(L"log-dir", L"Logs à côté de l'exécutable") + L"   (" + origin(L"log-dir") + L")");
     lines.push_back(L"  Process  = " + value(L"process", L"Zorro64") + L"   (" + origin(L"process") + L")");
     if (ctx.settings.count(L"pid")) lines.push_back(L"  Pid      = " + value(L"pid", L"") + L"   (" + origin(L"pid") + L")");
@@ -117,6 +128,16 @@ std::vector<std::wstring> DescribeConfiguration(const Context& ctx)
             lines.push_back(L"    ligne " + std::to_wstring(r.line) + L" : Trade=" + ToString(r.right) +
                             L"  Script=" + list(r.scripts) + L"  Broker=" + list(r.brokers));
         }
+    }
+    if (!c.fileFound) {
+        lines.push_back(L"  Train  : refusé (aucun fichier de configuration)");
+    } else if (c.trainRules.empty()) {
+        lines.push_back(L"  Train  : refusé (aucune section [Train])");
+    } else {
+        lines.push_back(L"  Sections [Train], dans l'ordre (la dernière qui correspond gagne ; défaut Non) :");
+        for (const auto& r : c.trainRules)
+            lines.push_back(L"    ligne " + std::to_wstring(r.line) + L" : Train=" + (r.allowed ? L"Oui" : L"Non") +
+                            L"  Script=" + (r.scripts.empty() ? std::wstring(L"tous") : Join(r.scripts, L",")));
     }
     return lines;
 }

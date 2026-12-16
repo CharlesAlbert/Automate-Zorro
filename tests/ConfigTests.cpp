@@ -418,3 +418,85 @@ TEST(Compte_TypeLuDansLaListeAccount)
     CHECK(!c.EvaluateOrder(L"S", L"B", AccountKindFromText(L"Real")).allowed);
     CHECK(!c.EvaluateOrder(L"S", L"B", AccountKindFromText(L"?")).allowed);
 }
+
+// --- [Train] et RunTimeout (décisions du demandeur du 16/12/2026)
+
+TEST(Train_SansFichierRefuse)
+{
+    auto d = NoConfiguration().EvaluateTrain(L"CA_Swing_SRD");
+    CHECK(!d.allowed);
+    CHECK(d.reason.find(L"aucun fichier") != std::wstring::npos);
+}
+
+TEST(Train_SansSectionRefuse)
+{
+    auto c = Cfg("[Trade]\nTrade=Real\n");
+    CHECK(c.valid());
+    CHECK(!c.EvaluateTrain(L"CA_Swing_SRD").allowed);
+}
+
+TEST(Train_DerniereSectionGagne)
+{
+    auto c = Cfg(
+        "[Train]\nTrain=Oui\n"
+        "[Train]\nTrain=Non\nScripts=CA_Screener_SRD_Rejeu, CA_Swing_SRD\n");
+    CHECK(c.valid());
+    CHECK(c.trainRules.size() == 2);
+    CHECK(c.EvaluateTrain(L"Workshop4").allowed);
+    CHECK(!c.EvaluateTrain(L"ca_swing_srd").allowed);
+    CHECK_EQ(c.EvaluateTrain(L"CA_Swing_SRD").ruleLine, 3);
+    CHECK(!c.EvaluateTrain(L"  ").allowed); // script illisible : refus
+}
+
+TEST(Train_ErreursRejettentLeFichier)
+{
+    CHECK(!Cfg("[Train]\nScript=X\n").valid());               // Train= absent
+    CHECK(!Cfg("[Train]\nTrain=Real\n").valid());             // valeur inconnue
+    CHECK(!Cfg("[Train]\nTrain=Oui\nBroker=CA-Bourse\n").valid()); // clé inconnue
+    CHECK(!Cfg("[Train]\nTrain=Oui\nScript=\n").valid());     // liste vide
+    auto c = Cfg("[Trade]\nTrade=Real\n[Train]\nTrain=Oui\n[Train]\nTrain=Peutetre\n");
+    CHECK(!c.valid());
+    CHECK(c.trainRules.empty() && c.tradeRules.empty());       // tout est rejeté
+}
+
+TEST(RunTimeout_Option)
+{
+    auto c = Cfg("[AutomateZorro]\nRunTimeout=1800\n");
+    CHECK(c.valid());
+    CHECK(c.options.at(L"run-timeout").value == L"1800");
+    CHECK(!Cfg("[AutomateZorro]\nRunTimeout=0\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\nRunTimeout=abc\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\nRunTimeout=90000\n").valid());
+}
+
+TEST(RunTimeout_DefautEtIni)
+{
+    LoaderHarness h;
+    CHECK_EQ(h.ctx.runTimeoutSeconds, 600.0);
+    TempDir d;
+    d.Write("AutomateZorro.ini", "[AutomateZorro]\nRunTimeout=1200\n");
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    CHECK_EQ(h.ctx.runTimeoutSeconds, 1200.0);
+}
+
+TEST(ErreursTolerees_Option)
+{
+    CHECK(ParseErrorCodes(L"047") == std::optional<std::vector<std::wstring>>(std::vector<std::wstring>{ L"047" }));
+    CHECK(ParseErrorCodes(L" 47 , 048,47") == std::optional<std::vector<std::wstring>>(std::vector<std::wstring>{ L"047", L"048" }));
+    CHECK(!ParseErrorCodes(L"").has_value());
+    CHECK(!ParseErrorCodes(L"047,").has_value());
+    CHECK(!ParseErrorCodes(L"E047").has_value());
+    CHECK(!ParseErrorCodes(L"1234").has_value());
+    CHECK(Cfg("[AutomateZorro]\nErreursTolerees=047\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\nErreursTolerees=tout\n").valid());
+}
+
+TEST(ErreursTolerees_DefautEtIni)
+{
+    LoaderHarness h;
+    CHECK(h.ctx.toleratedErrors.empty());
+    TempDir d;
+    d.Write("AutomateZorro.ini", "[AutomateZorro]\nErreursTolerees=47\n");
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    CHECK(h.ctx.toleratedErrors == std::vector<std::wstring>{ L"047" });
+}

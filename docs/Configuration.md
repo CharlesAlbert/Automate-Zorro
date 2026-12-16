@@ -41,6 +41,8 @@
 |---|---|---|
 | `OnError` | `stop`, `continue`, `ask` | `-on-error` |
 | `Timeout` | secondes, point décimal | `-timeout` |
+| `RunTimeout` | secondes (défaut 600) : délai de `-test`/`-train` sans paramètre | paramètre de `-test`/`-train` |
+| `ErreursTolerees` | codes d'erreur Zorro séparés par des virgules (ex. `047`) ; défaut : aucun | — |
 | `LogDir` | répertoire | `-log-dir` |
 | `Process` | nom du processus Zorro | `-process` |
 
@@ -96,6 +98,31 @@ Broker=ITF_Finance
 Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` → `Real` ; sur `ITF_Finance`
 → `Non` ; tout autre script → `Non`. Un fichier complet commenté : `docs/AutomateZorro.exemple.ini`.
 
+## Sections [Train] : autorisation d'entraîner (facultatives, répétables)
+
+`-train` réécrit les paramètres entraînés du script, donc le comportement des ordres réels
+suivants. Il exige une autorisation, sur le même principe que `[Trade]` :
+
+| Clé | Valeurs |
+|---|---|
+| `Train` (obligatoire) | `Non` ou `Oui` |
+| `Script` / `Scripts` (facultative) | liste séparée par des virgules ; absente = tous |
+
+Les sections sont lues dans l'ordre du fichier, la dernière qui correspond au script affiché
+dans Zorro (relu juste avant le clic) gagne ; défaut : `Non`. Sans fichier, ou sans section
+`[Train]` : `-train` est refusé. `-test` n'a besoin d'aucune autorisation.
+
+```ini
+[Train]
+Train=Oui
+; tous les scripts...
+
+[Train]
+Train=Non
+Scripts=CA_Screener_SRD_Rejeu, CA_Swing_SRD
+; ...sauf les scripts tradés en réel
+```
+
 ## Décisions du demandeur (16/12/2026)
 
 | Question | Décision |
@@ -110,5 +137,8 @@ Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` → `Real` ; sur `ITF_Financ
 | « Dossier d'exécution » | Dossier courant au lancement |
 | Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 5), pas seulement le trading |
 | `-config` | Conservé : le fichier désigné peut accorder des droits, y compris `Real` (acte délibéré) |
+| Délai par défaut de `-test`/`-train` | 600 s, clé `RunTimeout` |
+| Protection de `-train` | Autorisation dans le `.ini`, sections `[Train]` |
+| Erreurs Zorro non bloquantes (ex. `Error 047` : historique d'une année absent) | Toute ligne « Error » fait échouer `-test`/`-train`, sauf les codes listés dans `ErreursTolerees` (journalisés en avertissement) |
 
 Plus aucun point ouvert sur la configuration.

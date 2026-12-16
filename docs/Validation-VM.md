@@ -186,3 +186,67 @@ rien à faire » ; refus de 25 avec la liste des valeurs possibles ; retour à 6
 Essai réalisé par le demandeur (compte Demo, PowerShell avec `--%`) : les quatre commandes
 ont donné le résultat attendu (passage à 240 confirmé par `-status`, « rien à faire »,
 refus de 25 avec la liste des valeurs, retour à 60).
+
+## Essai de -test et -train (version 2.0.0-alpha.6)
+
+Précautions : **Account sur Demo**, aucun script en cours. Choisir un script court à tester
+(quelques secondes à quelques minutes). `-train` réécrit les paramètres entraînés du script :
+ne l'essayer que sur un script dont les paramètres peuvent être perdus (ou après sauvegarde du
+dossier `Data` de Zorro).
+
+```powershell
+.\AutomateZorro.exe --% -dry-run -test 600 -train 1800
+.\AutomateZorro.exe --% -select <script court> -test 600
+.\AutomateZorro.exe --% -test 5
+```
+
+Résultats attendus :
+1. plan de 2 actions, rien n'est lancé ;
+2. le Test démarre dans Zorro ; à la fin, « Test terminé en N s » et les lignes de la fenêtre de
+   messages dans la console et le journal, identiques à celles affichées par Zorro ;
+3. avec un script plus long que 5 s : « toujours en cours après 5 s : calcul NON interrompu » ;
+   le Test continue dans Zorro jusqu'à sa fin.
+
+Puis, pendant un Test lancé à la main : `-test` doit être refusé (« Zorro semble occupé »).
+Noter le libellé affiché par le bouton Test pendant le calcul.
+
+Enfin, `-train` : sans `.ini`, il doit être refusé (« aucun fichier de configuration »).
+Pour l'essayer, créer un `AutomateZorro.ini` dans le dossier courant autorisant seulement un
+script dont les paramètres peuvent être perdus :
+
+```ini
+[Train]
+Train=Oui
+Script=<script d'essai>
+```
+
+puis `-select <script d'essai> -train 1800`, à observer de la même façon ; `-train` sur un
+autre script doit être refusé (« aucune section [Train] ne correspond »).
+
+À me signaler : les lignes journalisées correspondent-elles à la fenêtre de messages (ni en
+moins, ni en double) ? Un dialogue s'est-il ouvert ? Des lignes « Nouvelle fenêtre de Zorro
+… ignorée » sont-elles apparues (classe et titre) ? Au premier lancement d'un script (compilation),
+`-test` a-t-il bien attendu la fin réelle du calcul ?
+
+### Premier essai de -test (16/12/2026, Zorro64 3.11, compte Demo)
+
+- `-test 60` sur CA_Swing_SRD : clic, fin détectée en 9 s, 14 lignes de messages journalisées ;
+  échec à cause de `Error 047: AC no 2024 history` alors que le backtest a continué (2025..2026)
+  jusqu'au résultat. Décision du demandeur : clé `ErreursTolerees` dans le `.ini`, avec `047`.
+- `-test 5` : « toujours en cours après 5 s : calcul NON interrompu », conforme.
+
+- `-train 60` sur CA_Swing_SRD, autorisé par `[Train] Train=Oui` (ligne 1 du `.ini`) : autorisation
+  et avertissement journalisés, fin détectée en 9 s, 11 lignes ; même échec sur Error 047.
+- `-train 5` : « toujours en cours après 5 s : calcul NON interrompu », conforme.
+
+À refaire avec `ErreursTolerees=047` dans `[AutomateZorro]` : `-test 60` et `-train 60` doivent
+réussir, la ligne Error 047 apparaissant en avertissement « erreur tolérée ».
+
+### Essai de -test et -train avec ErreursTolerees=047 (16/12/2026)
+
+`-select CA_Swing_SRD -test 60 -train 60`, compte Demo : les trois actions réussissent.
+Test terminé en 10 s (14 lignes), Train terminé en 3 s (11 lignes), chacun avec
+« 1 erreur(s) tolérée(s) » : la ligne Error 047 est journalisée en avertissement.
+
+Libellé du bouton Test pendant un calcul (constat du demandeur) : **« Stop »**. Il confirme le
+garde-fou « Zorro occupé » (bouton hors de son libellé de repos) et le suivi de -test/-train.

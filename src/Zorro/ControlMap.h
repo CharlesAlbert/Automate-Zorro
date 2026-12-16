@@ -30,7 +30,7 @@ constexpr int Train = 1019;
 constexpr int Trade = 1062;
 constexpr int Result = 1015;
 constexpr int Unknown1025 = 1025; // Edit en lecture seule (ES_READONLY), masqué par défaut
-constexpr int Messages = 1028;   // ListBox : contenu jamais exporté
+constexpr int Messages = 1028;   // ListBox : contenu lu seulement par -test/-train (lignes ajoutées)
 constexpr int Image1007 = 1007;  // Static SS_BITMAP à droite de Status (voyant probable), sans texte
 constexpr int Image1026 = 1026;  // Static SS_BITMAP au-dessus de 1025 (barre probable), sans texte
 } // namespace id
@@ -42,6 +42,8 @@ constexpr int Image1026 = 1026;  // Static SS_BITMAP au-dessus de 1025 (barre pr
 //  - Script (1031) : les entrées « [Change Folder] » et « [New Script] » ouvrent des dialogues ;
 //    -select les refuse (IsSpecialComboItem).
 //  - Period (1053) : curseur 1..19, la position 11 affiche 60 : échelle de valeurs prédéfinies.
+//  - Test (1016) affiche « Stop » pendant un calcul (constat du 16/12/2026) : base de NotIdle
+//    et du suivi de -test/-train (libellé hors repos = Zorro occupé).
 
 // Rôle connu d'un contrôle enfant direct de la fenêtre principale, ou chaîne vide.
 std::wstring RoleOf(int controlId);

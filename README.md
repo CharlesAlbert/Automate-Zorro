@@ -9,9 +9,10 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.5. Diagnostic et réglages réversibles validés sur la VM ; `-period` validé (échelle relevée).**
+> **État : 2.0.0-alpha.6. Diagnostic, réglages, `-test` et `-train` validés sur la VM.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
-> le résultat. Aucune commande ne lance encore Test, Train ou Trade.
+> le résultat. `-test` et `-train` cliquent sur le bouton et attendent la fin du calcul.
+> Aucune commande ne passe d'ordre : `-trade` n'existe pas.
 
 ## Commandes disponibles
 
@@ -31,6 +32,7 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | `-slider <1\|2\|3>, <position>` | Place un des curseurs Slider1-3 |
 | `-period <valeur>` | Règle Period sur une valeur affichée (ex. 60), d'après l'échelle validée |
 | `-period-scale` | Relève l'échelle du curseur Period, puis le remet en place |
+| `-test [s]`, `-train [s]` | Clique sur Test / Train, attend la fin, journalise les messages de Zorro |
 
 Grammaire complète : [docs/Syntaxe.md](docs/Syntaxe.md).
 Configuration (`<nom de l'exe>.ini` du dossier courant, droits `[Trade]`) :
@@ -73,7 +75,10 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - Les champs **Login (1000)** et **code secret (1001)** ne reçoivent **aucun** message de
   lecture. Les autres zones de saisie sont masquées par défaut (liste blanche explicite),
-  et le contenu de la liste des messages n'est pas lu.
+  et le contenu de la liste des messages n'est pas lu par `-inspect` et `-status` (nombre de
+  lignes seulement). `-test` et `-train` lisent et journalisent les lignes **ajoutées pendant le
+  calcul** (autorisation du demandeur du 16/12/2026) : le journal peut donc contenir des noms de
+  scripts, d'actifs et des résultats ; il reste hors du dépôt.
 - Les paramètres des commandes déclarées sensibles ne sont jamais journalisés, y compris dans les
   messages d'erreur de syntaxe : l'extrait de la ligne affiché les remplace par `<masqué>`, et
   rien n'est recopié au-delà d'une erreur d'analyse.
@@ -87,6 +92,9 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.6** : `-test` et `-train` (clic, suivi jusqu'à la fin, lignes de messages
+  ajoutées pendant le calcul journalisées, erreurs « Error » détectées, jamais d'arrêt forcé) ;
+  délai par défaut 600 s (`RunTimeout`) ; `-train` soumis aux sections `[Train]` du `.ini`.
 - **2.0.0-alpha.5** : `-period` (valeur convertie en position, relue, position d'origine rétablie
   en cas d'écart) et `-period-scale` pour relever l'échelle sur la VM.
 - **2.0.0-alpha.4** : réglages réversibles `-select`, `-asset`, `-slider`, avec garde-fous

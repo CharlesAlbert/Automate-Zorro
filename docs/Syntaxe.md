@@ -127,6 +127,33 @@ désignent des valeurs prédéfinies (la position 11 affiche 60).
   indiquée pour la remettre à la main).
 - Une échelle où deux positions affichent la même valeur est refusée (conversion ambiguë).
 
+## Calculs (-test, -train)
+
+```bat
+AutomateZorro.exe -select Workshop4 -asset EUR/USD -test 600
+```
+
+- Clic sur le bouton (message `BN_CLICKED` posté à la fenêtre, sans bloquer), après les
+  garde-fous habituels : version validée, bouton visible et actif, Zorro au repos.
+- Le paramètre facultatif est le délai maximal en secondes ; sans lui, la clé `RunTimeout` du
+  `.ini` (600 s par défaut). Au-delà, la commande échoue **sans interrompre** le calcul ;
+  aucun clic sur « Stop » n'est jamais envoyé.
+- Fin du calcul : le bouton est revenu à son libellé (« Test », « Train ») sur deux relevés
+  successifs (toutes les 0,5 s) après avoir changé. Si le bouton n'a jamais été vu occupé
+  (calcul révélé seulement par la fenêtre de messages, par exemple « Compiling… »), il faut
+  en plus 3 s sans nouvelle ligne, pour ne pas prendre une compilation pour un calcul
+  terminé. Sans aucune réaction dans les 15 premières secondes : échec.
+- Les lignes ajoutées à la fenêtre de messages pendant le calcul sont recopiées dans le journal
+  (1000 au plus). Une ligne commençant par « Error » fait échouer la commande, sauf si son code
+  figure dans la clé `ErreursTolerees` du `.ini` (ex. `047`, historique d'une année absent) :
+  elle est alors signalée comme avertissement. « Warning » est signalé.
+- Si Zorro ouvre une boîte de dialogue (classe `#32770`) pendant le calcul : échec,
+  intervention requise. Les autres nouvelles fenêtres (infobulle, graphique) sont seulement
+  journalisées.
+- `-train` réécrit les paramètres entraînés du script dans les fichiers de Zorro : **non
+  réversible**. Il exige une section `[Train]` du `.ini` autorisant le script affiché dans Zorro
+  (voir docs/Configuration.md) ; sans `.ini`, il est refusé.
+
 ## Données sensibles
 
 Aucun mot de passe ne doit figurer sur la ligne de commande, qui reste visible dans la
