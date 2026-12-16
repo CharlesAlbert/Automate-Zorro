@@ -106,6 +106,12 @@ AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -
   `TB_ENDTRACK` pour un curseur). L'état est ensuite relu : s'il diffère, échec.
 - Si la valeur est déjà la bonne, rien n'est envoyé à Zorro.
 
+### Compte (-account)
+
+`-account <compte>` choisit une entrée de la liste Account, avec les mêmes règles que
+`-select`. Tant que `-trade` n'est pas défini, **seul un compte de type démo** (entrée
+`Demo`) est accepté : un compte réel ou de type inconnu est refusé, sans rien modifier.
+
 ### Period
 
 Le curseur Period n'a pas une position par valeur : ses positions (1 à 19 sur Zorro64 3.11)
@@ -235,6 +241,84 @@ CSV le signale : `<dossier> (incomplète)`, ou `ÉCHEC : <motif>` si le dossier 
 créé.
 Ces fichiers restent sur la VM : ils ne doivent pas être versionnés dans le dépôt public.
 
+### Seuils (-expect)
+
+`-expect <condition> [, condition…]` vérifie le résultat du calcul qui précède (`-test`,
+`-train` ou `-action`) :
+
+```bat
+AutomateZorro.exe -test 120 -expect PF>1, DD<50, Trades>=100
+```
+
+- Condition : indicateur, opérateur (`>`, `>=`, `<`, `<=`, `=`, `!=`), nombre. Décimales avec
+  un **point** (`PF>1.2`) : la virgule sépare les conditions.
+- Indicateurs : les colonnes du CSV de `-results`, avec ou sans unité (`DD` ou `DD_%`,
+  `Profit`, `PF`, `SR`, `Trades`, `Commission`, `ROI`, `Sortino`, `Duree_s`…), majuscules
+  indifférentes. Ils sont disponibles même sans `-results`.
+- Une condition non respectée, une valeur absente (indicateur non lu, action « sans suivi »),
+  ou l'absence de calcul avant `-expect` est un **échec** de `-expect`, traité par la
+  politique d'erreur : code de sortie 1 (`continue`) ou 2 (`stop`). Pratique pour une tâche
+  planifiée ou une intégration continue.
+- Un calcul qui échoue avant d'avoir un résultat (Zorro occupé, Train refusé…) efface le
+  résultat précédent : `-expect` ne juge jamais un calcul plus ancien.
+- `-expect` juge le **dernier calcul**, même si d'autres commandes (`-slider`, `-status`,
+  `-wait-idle`…) le séparent de lui : `-test -slider 1, 30 -expect PF>1` juge le Test fait
+  avant le changement de slider.
+- Sous PowerShell, placer `--%` (les `>` et `<` seraient sinon des redirections) ; en `.bat`,
+  écrire `^>` et `^<`, ou mettre la condition entre guillemets : `"PF>1"`.
+
+### Balayages (-sweep … -end-sweep)
+
+`-sweep <réglage>, <valeurs…>` répète les commandes placées avant `-end-sweep` pour chaque
+valeur, en insérant d'abord la commande de réglage :
+
+```bat
+AutomateZorro.exe -results Balayage.csv -sweep slider1, 10..50/10 -test 120 -end-sweep -slider 1, 30
+```
+
+devient `-slider 1, 10 -test 120 -slider 1, 20 -test 120 … -slider 1, 50 -test 120 -slider 1, 30`.
+
+- Réglages : `period` (insère `-period v`), `slider1`, `slider2`, `slider3` (`-slider n, v`),
+  `asset` (`-asset v`).
+- Valeurs séparées par des virgules ; pour `period` et les sliders, une valeur peut être une
+  plage d'entiers `a..b` (pas 1) ou `a..b/pas`. Pas de plage pour `asset`.
+- Imbrication possible (produit des valeurs), 3 niveaux au plus ; 100 valeurs par balayage,
+  2000 commandes au plus après développement.
+- Tout est développé **avant** la validation : chaque valeur passe la validation de la
+  commande de réglage (ex. `-sweep period, 0` ou `-sweep slider1, 40000` est refusé avant la
+  première action ; une période absente de l'échelle de Zorro n'est vue qu'à l'exécution), et
+  `-dry-run` affiche le plan complet, chaque ligne suivie de `[balayage slider1=20]`.
+- Les options globales (`-dry-run`, `-config`…) sont interdites dans un bloc ; `-results`,
+  `-archive`, `-expect`, `-on-error` y sont permis.
+- Le réglage n'est **pas** rétabli à la fin : ajouter la commande voulue après `-end-sweep`.
+- Utilisable dans un scénario ; le bloc peut s'étendre sur plusieurs lignes.
+
+### Attente du repos (-wait-idle)
+
+`-wait-idle [secondes]` attend que les boutons Test, Train et Trade affichent leur libellé de
+repos (deux relevés de suite, toutes les 0,5 s). Délai : le paramètre, sinon `RunTimeout`.
+Délai dépassé : échec, **rien n'est interrompu**. Utile en début de scénario, ou après une
+action « lancée, sans suivi ».
+
+### Lancement de Zorro (-launch)
+
+`-launch <chemin de Zorro64.exe> [, secondes]` démarre Zorro s'il n'est pas ouvert, puis
+attend sa fenêtre et son repos (60 s par défaut) :
+
+```bat
+AutomateZorro.exe -launch "C:\Zorro\Zorro64\Zorro64.exe" -select CA_Swing_SRD -test 120
+```
+
+- Seul `Zorro64.exe` est accepté : liste fixe, indépendante du réglage `-process` (l'outil
+  ne pilote que Zorro64). Si `-process` vise un autre processus, `-launch` est refusé.
+- Zorro est lancé **sans aucun paramètre** : jamais en mode Trade.
+- Dossier de travail : celui de l'exe, ou son parent s'il est le seul à contenir `Strategy`
+  (cas de la VM : `<Zorro>\Zorro64\Zorro64.exe`, qui travaille dans `<Zorro>`).
+- Une instance de Zorro64 déjà ouverte, **quel que soit son dossier**, suffit : rien à faire
+  (le PID est affiché ; il peut s'agir d'une autre installation que le chemin donné). Fenêtre absente dans le délai : échec (un dialogue de
+  Zorro attend peut-être une réponse).
+- Il n'y a volontairement pas de commande pour fermer Zorro.
+
 ## Liste Action (-action)
 
 Choisir un élément de la liste Action de Zorro **lance** la commande correspondante (History,
@@ -254,6 +338,19 @@ AutomateZorro.exe -action Download, 1800
   les lignes de messages sont journalisées. Une action qui ne montre ni calcul ni message en
   5 s (graphique, éditeur, action lente) est « lancée, sans suivi » : avertissement au journal,
   statut `LANCÉE SANS SUIVI` dans `-results`, code de sortie 0 (décision du demandeur).
+
+## État en JSON (-status fichier.json)
+
+`-status <fichier.json>` affiche l'état comme `-status` et l'écrit aussi en JSON (UTF-8 avec
+BOM), pour un autre programme : `outil`, `date`, `processus`, `pid`, `fenetre`,
+`versionZorro`, `versionValidee`, `broker`, `compte`, `typeCompte`, `script`, `actif`,
+`action`, `period` et `slider1..3` (`position`, `minimum`, `maximum`, `valeur`, plus
+`libelle` pour les sliders),
+`boutonsActifs`, `auRepos`, `occupation`, `lignesMessages` (nombre seulement). Login et code
+secret ne sont jamais lus ; le contenu de la fenêtre de messages n'est pas lu.
+
+Un fichier existant est **remplacé** (c'est un instantané de l'état), contrairement à
+`-results` et `-archive` qui n'effacent jamais rien.
 
 ## Fichiers de scénario (-scenario)
 

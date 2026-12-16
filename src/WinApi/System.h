@@ -38,6 +38,11 @@ std::filesystem::path UniquePath(const std::filesystem::path& dir, const std::ws
 // Chemin complet de l'exécutable d'un processus (QueryFullProcessImageNameW), nullopt si illisible.
 std::optional<std::filesystem::path> ProcessImagePath(unsigned long pid);
 
+// Lance un exécutable sans aucun paramètre (ligne de commande = chemin entre guillemets),
+// dans le dossier de travail indiqué. Renvoie le PID, ou nullopt et le motif.
+std::optional<unsigned long> LaunchProcess(const std::filesystem::path& exe, const std::filesystem::path& workDir,
+                                           std::wstring& error);
+
 // Session Windows du processus courant / d'un processus (nullopt si inconnue).
 std::optional<unsigned long> SessionOf(unsigned long pid);
 

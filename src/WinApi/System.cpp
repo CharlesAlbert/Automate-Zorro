@@ -211,4 +211,21 @@ std::optional<std::filesystem::path> ProcessImagePath(unsigned long pid)
     return std::filesystem::path(buffer);
 }
 
+std::optional<unsigned long> LaunchProcess(const std::filesystem::path& exe, const std::filesystem::path& workDir,
+                                           std::wstring& error)
+{
+    std::wstring commandLine = L"\"" + exe.wstring() + L"\"";
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(exe.wstring().c_str(), commandLine.data(), nullptr, nullptr, FALSE, 0, nullptr,
+                        workDir.wstring().c_str(), &si, &pi)) {
+        error = LastErrorText(GetLastError());
+        return std::nullopt;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return static_cast<unsigned long>(pi.dwProcessId);
+}
+
 } // namespace az::win

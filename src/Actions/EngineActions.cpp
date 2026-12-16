@@ -1,4 +1,5 @@
 #include "EngineActions.h"
+#include "../Engine/Sweep.h"
 #include "../Engine/Executor.h"
 #include "../Engine/Text.h"
 #include "../Version.h"
@@ -187,6 +188,28 @@ void RegisterEngineActions(Registry& r)
         s.minArgs = s.maxArgs = 1;
         // Jamais exécutée : l'Executor remplace la commande par le contenu du fichier.
         s.run = [](Context&, const Args&) { return ActionResult::Failure(L"-scenario non développé (erreur interne)."); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = kSweepCommand; s.category = cat; s.syntax = L"-sweep <period|slider1|slider2|slider3|asset>, <valeurs...>";
+        s.summary = L"Répète les commandes jusqu'à -end-sweep pour chaque valeur d'un réglage.";
+        s.details =
+            L"    Valeurs séparées par des virgules ; pour period et les sliders, plages a..b ou\n"
+            L"    a..b/pas (entiers). Avant chaque répétition, la commande de réglage est insérée\n"
+            L"    (-period v, -slider n, v, -asset v). Ex. : -sweep slider1, 10..50/10 -test\n"
+            L"    -end-sweep. Balayages imbriqués : 3 niveaux, 100 valeurs chacun, 2000 commandes\n"
+            L"    au plus. Tout est développé et validé avant la première action (-dry-run montre\n"
+            L"    le plan). Le réglage n'est pas rétabli à la fin : ajouter la commande voulue.";
+        s.minArgs = 2; s.maxArgs = kUnlimited;
+        s.run = [](Context&, const Args&) { return ActionResult::Failure(L"-sweep non développé (erreur interne)."); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = kEndSweepCommand; s.category = cat; s.syntax = L"-end-sweep";
+        s.summary = L"Termine le bloc répété par -sweep.";
+        s.run = [](Context&, const Args&) { return ActionResult::Failure(L"-end-sweep non développé (erreur interne)."); };
         r.Add(s);
     }
 }

@@ -7,6 +7,7 @@
 #include "../WinApi/WindowDiscovery.h"
 #include "../Zorro/Archive.h"
 #include "../Zorro/ControlMap.h"
+#include "../Zorro/Expect.h"
 #include "../Zorro/Performance.h"
 #include "../Zorro/Report.h"
 #include "../Zorro/RunRules.h"
@@ -301,7 +302,7 @@ ActionResult Inspect(Context& ctx, const Args& a)
 // ---------------------------------------------------------------------------
 // -status
 
-ActionResult Status(Context& ctx, const Args&)
+ActionResult Status(Context& ctx, const Args& a)
 {
     ActionResult failure;
     auto target = RequireTarget(ctx, failure);
@@ -353,7 +354,71 @@ ActionResult Status(Context& ctx, const Args&)
         L"Messages : " + text(zid::Messages),
     };
     for (const auto& l : lines) ctx.log.Info(L"    " + l);
-    return ActionResult::Success();
+    if (a.empty()) return ActionResult::Success();
+
+    // État en JSON pour un autre programme (mêmes valeurs, mêmes masquages que le texte).
+    auto boolOrNull = [&](JsonWriter& j, int id) -> JsonWriter& {
+        auto it = byId.find(id);
+        return it == byId.end() ? j.Null() : j.Bool(it->second.info.enabled);
+    };
+    std::optional<std::wstring> busy;
+    for (const auto& [id, name] : { std::pair<int, const wchar_t*>{ zid::Test, L"Test" }, { zid::Train, L"Train" }, { zid::Trade, L"Trade" } }) {
+        auto it = byId.find(id);
+        if (it == byId.end() || !it->second.readError.empty()) { busy = std::wstring(L"bouton ") + name + L" absent ou illisible : état inconnu"; break; }
+        if (auto b = zorro::BusyReason(name, it->second.text)) { busy = b; break; }
+    }
+    JsonWriter j;
+    j.BeginObject()
+        .Field(L"outil", AutomateZorroIdentity())
+        .Field(L"date", win::TimestampIso())
+        .Field(L"processus", target->processName)
+        .Field(L"pid", target->pid)
+        .Field(L"fenetre", target->mainWindow.title);
+    j.Key(L"versionZorro");
+    if (auto v = zorro::ZorroVersionFromTitle(target->mainWindow.title)) j.String(*v); else j.Null();
+    j.Field(L"versionValidee", !zorro::WriteRefusalForTitle(target->mainWindow.title).has_value())
+        .Field(L"broker", text(zid::Broker))
+        .Field(L"compte", text(zid::Account))
+        .Field(L"typeCompte", ToString(AccountKindFromText(text(zid::Account))))
+        .Field(L"script", text(zid::Script))
+        .Field(L"actif", text(zid::Asset))
+        .Field(L"action", text(zid::Action));
+    auto trackJson = [&](const wchar_t* key, int label, int track, int edit) {
+        j.Key(key).BeginObject();
+        if (label) j.Field(L"libelle", text(label));
+        auto it = byId.find(track);
+        if (it != byId.end() && it->second.track.ok) {
+            j.Field(L"position", static_cast<long long>(it->second.track.position))
+                .Field(L"minimum", static_cast<long long>(it->second.track.minimum))
+                .Field(L"maximum", static_cast<long long>(it->second.track.maximum));
+        }
+        j.Field(L"valeur", text(edit)).EndObject();
+    };
+    trackJson(L"period", 0, zid::PeriodSlider, zid::PeriodEdit);
+    trackJson(L"slider1", zid::Slider1Label, zid::Slider1, zid::Slider1Edit);
+    trackJson(L"slider2", zid::Slider2Label, zid::Slider2, zid::Slider2Edit);
+    trackJson(L"slider3", zid::Slider3Label, zid::Slider3, zid::Slider3Edit);
+    j.Key(L"boutonsActifs").BeginObject();
+    for (const auto& [id, name] : { std::pair<int, const wchar_t*>{ zid::Test, L"Test" }, { zid::Train, L"Train" }, { zid::Trade, L"Trade" },
+                                    { zid::Result, L"Result" }, { zid::Edit, L"Edit" } }) {
+        j.Key(name);
+        boolOrNull(j, id);
+    }
+    j.EndObject();
+    j.Field(L"auRepos", !busy.has_value());
+    j.Key(L"occupation");
+    if (busy) j.String(*busy); else j.Null();
+    j.Key(L"lignesMessages");
+    if (auto it = byId.find(zid::Messages); it != byId.end() && it->second.list.ok)
+        j.Number(static_cast<long long>(it->second.list.count));
+    else
+        j.Null();
+    j.EndObject();
+    std::wstring writeError;
+    const fs::path file(Trim(a[0]));
+    if (file.has_parent_path()) { std::error_code ec; fs::create_directories(file.parent_path(), ec); }
+    if (!WriteUtf8File(file, j.Str() + "\n", writeError)) return ActionResult::Failure(writeError);
+    return ActionResult::Success(L"état écrit dans " + file.wstring());
 }
 
 // ---------------------------------------------------------------------------
@@ -442,7 +507,8 @@ std::wstring Uncertain(const std::wstring& what, const win::MessageResult& r)
 }
 
 ActionResult SelectInCombo(Context& ctx, int controlId, const std::wstring& listName, const std::wstring& what,
-                           const std::wstring& wanted)
+                           const std::wstring& wanted,
+                           const std::function<std::optional<std::wstring>(const std::wstring&)>& guard = {})
 {
     ActionResult failure;
     auto lw = Locate(ctx, failure);
@@ -459,6 +525,8 @@ ActionResult SelectInCombo(Context& ctx, int controlId, const std::wstring& list
     zorro::ItemMatch m = zorro::MatchComboItem(before.items, wanted, what);
     if (m.index < 0) return ActionResult::Failure(m.error);
     const std::wstring& target = before.items[static_cast<size_t>(m.index)];
+    if (guard)
+        if (auto refusal = guard(target)) return ActionResult::Failure(*refusal);
     if (m.index == before.selected) return ActionResult::Success(listName + L" déjà sur « " + target + L" » : rien à faire");
 
     ctx.log.Info(L"    " + listName + L" : « " + before.selectedText + L" » -> « " + target + L" »");
@@ -963,6 +1031,16 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         else ctx.log.Error(L"    Archivage incomplet : " + archiveError);
     }
 
+    // Résultat retenu pour -expect : indicateurs de la synthèse et du rapport, nommés comme dans le CSV.
+    ctx.lastResult.clear();
+    ctx.lastResultLabel = label + L" (" + (result.ok ? std::wstring(L"OK") : std::wstring(L"ÉCHEC")) + L")";
+    ctx.lastResult[L"Duree_s"] = std::to_wstring(static_cast<long long>(elapsed + 0.5));
+    for (const auto& k : zorro::PerformanceKeys())
+        ctx.lastResult[k + zorro::PerformanceUnitSuffix(k)] = csvStatus.empty() ? perf.Get(k) : std::wstring();
+    const auto& reportCols = zorro::ReportColumns();
+    for (size_t i = 0; i < reportCols.size(); ++i)
+        ctx.lastResult[reportCols[i]] = csvStatus.empty() && i < reportValues.size() ? reportValues[i] : std::wstring();
+
     // Fichier de résultats (-results).
     const std::wstring resultsFile = ctx.Setting(L"results");
     if (!resultsFile.empty()) {
@@ -988,9 +1066,99 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
     return result;
 }
 
+// -wait-idle : attend que les trois boutons de lancement affichent leur libellé de repos
+// (deux relevés de suite). N'interrompt jamais rien.
+ActionResult WaitIdle(Context& ctx, const Args& a)
+{
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const double limit = zorro::RunTimeoutSeconds(a, ctx.runTimeoutSeconds);
+    const auto t0 = std::chrono::steady_clock::now();
+    double nextHeartbeat = kHeartbeatSeconds;
+    int idlePolls = 0;
+    bool wasBusy = false;
+    std::wstring lastReason;
+    while (true) {
+        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (!win::IsWindowAlive(lw->target.mainWindow.handle)) return ActionResult::Failure(L"la fenêtre de Zorro a disparu.");
+        if (auto busy = NotIdle(*lw)) {
+            // Bouton absent ou illisible : état inconnu, inutile d'attendre.
+            if (busy->find(L"état de Zorro inconnu") != std::wstring::npos) return ActionResult::Failure(*busy);
+            idlePolls = 0;
+            wasBusy = true;
+            lastReason = *busy;
+        } else if (++idlePolls >= 2) {
+            if (!wasBusy) return ActionResult::Success(L"Zorro déjà au repos");
+            return ActionResult::Success(L"Zorro au repos après " + std::to_wstring(static_cast<long long>(elapsed + 0.5)) + L" s");
+        }
+        if (elapsed >= limit)
+            return ActionResult::Failure(L"Zorro toujours occupé après " + std::to_wstring(static_cast<long long>(limit)) + L" s (" +
+                                         lastReason + L") : rien n'a été interrompu.");
+        if (elapsed >= nextHeartbeat) {
+            ctx.log.Info(L"    attente du repos de Zorro (" + std::to_wstring(static_cast<long long>(elapsed)) + L" s)");
+            nextHeartbeat += kHeartbeatSeconds;
+        }
+        win::SleepSeconds(kPollSeconds);
+    }
+}
+
+// -launch : démarre Zorro (sans aucun paramètre) s'il n'est pas déjà ouvert, puis attend sa
+// fenêtre et son repos.
+ActionResult Launch(Context& ctx, const Args& a)
+{
+    const fs::path exe(Trim(a[0]));
+    if (auto refusal = zorro::LaunchRefusal(exe.filename().wstring(), ctx.Setting(L"process", L"Zorro64")))
+        return ActionResult::Failure(*refusal);
+    {
+        std::wstring error;
+        if (auto t = zorro::FindTarget(ctx, error))
+            return ActionResult::Success(L"Zorro déjà lancé (PID " + std::to_wstring(t->pid) +
+                                         L", instance déjà ouverte, quel que soit son dossier) : rien à faire");
+    }
+    std::error_code ec;
+    if (!fs::is_regular_file(exe, ec)) return ActionResult::Failure(L"fichier introuvable : " + exe.wstring());
+    const double limit = a.size() > 1 ? zorro::RunTimeoutSeconds(Args(a.begin() + 1, a.end()), 60) : 60.0;
+
+    // Dossier de travail : celui de l'exe, ou son parent s'il est le seul à contenir Strategy
+    // (sur la VM, Zorro64.exe est dans <Zorro>\Zorro64\ et travaille dans <Zorro>).
+    fs::path workDir = fs::absolute(exe, ec).parent_path();
+    if (!fs::is_directory(workDir / L"Strategy", ec) && fs::is_directory(workDir.parent_path() / L"Strategy", ec))
+        workDir = workDir.parent_path();
+    ctx.log.Info(L"    Lancement de " + exe.wstring() + L" (sans paramètre), dossier de travail " + workDir.wstring());
+    std::wstring launchError;
+    auto pid = win::LaunchProcess(fs::absolute(exe, ec), workDir, launchError);
+    if (!pid) return ActionResult::Failure(L"lancement impossible : " + launchError);
+
+    const auto t0 = std::chrono::steady_clock::now();
+    while (true) {
+        win::SleepSeconds(kPollSeconds);
+        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        std::wstring error;
+        if (auto t = zorro::FindTarget(ctx, error)) {
+            ActionResult r = WaitIdle(ctx, { std::to_wstring(static_cast<long long>(std::max(5.0, limit - elapsed))) });
+            if (!r.ok) return r;
+            return ActionResult::Success(L"Zorro lancé (PID " + std::to_wstring(t->pid) + L") en " +
+                                         std::to_wstring(static_cast<long long>(elapsed + 0.5)) + L" s, au repos");
+        }
+        if (elapsed >= limit)
+            return ActionResult::Failure(L"fenêtre de Zorro introuvable " + std::to_wstring(static_cast<long long>(limit)) +
+                                         L" s après le lancement (PID " + std::to_wstring(*pid) +
+                                         L") : un dialogue attend peut-être une réponse dans Zorro.");
+    }
+}
+
+// Un calcul qui échoue avant d'avoir un résultat ne laisse pas -expect juger le précédent.
+void ResetLastResult(Context& ctx, const std::wstring& label)
+{
+    ctx.lastResult.clear();
+    ctx.lastResultLabel = label + L" (ÉCHEC, sans résultat)";
+}
+
 ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, const Args& a)
 {
     namespace zid = zorro::id;
+    ResetLastResult(ctx, label);
     ActionResult failure;
     auto lw = Locate(ctx, failure);
     if (!lw) return failure;
@@ -1034,6 +1202,7 @@ constexpr double kActionStartTimeoutSeconds = 5.0;
 ActionResult RunAction(Context& ctx, const Args& a)
 {
     namespace zid = zorro::id;
+    ResetLastResult(ctx, L"Action " + Trim(a[0]));
     ActionResult failure;
     auto lw = Locate(ctx, failure);
     if (!lw) return failure;
@@ -1114,8 +1283,21 @@ void RegisterZorroActions(Registry& r)
     }
     {
         CommandSpec s;
-        s.name = L"status"; s.category = diag; s.syntax = L"-status";
+        s.name = L"status"; s.category = diag; s.syntax = L"-status [fichier.json]";
         s.summary = L"Affiche l'état des contrôles connus (stratégie, actif, curseurs, boutons).";
+        s.details =
+            L"    Avec un fichier .json : écrit aussi l'état en JSON (UTF-8) pour un autre\n"
+            L"    programme ; un fichier existant est remplacé (c'est un état, pas un historique) :\n"
+            L"    version, compte et type, script, actif, Period, sliders, boutons,\n"
+            L"    auRepos et occupation, nombre de lignes de messages. Login et code secret ne\n"
+            L"    sont jamais lus ; le contenu de la fenêtre de messages n'est pas lu.";
+        s.maxArgs = 1;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            if (a.empty()) return std::nullopt;
+            const std::wstring t = Trim(a[0]);
+            if (t.empty() || !IEquals(fs::path(t).extension().wstring(), L".json")) return L"'" + t + L"' : extension .json attendue.";
+            return std::nullopt;
+        };
         s.run = Status;
         r.Add(s);
     }
@@ -1157,6 +1339,24 @@ void RegisterZorroActions(Registry& r)
         s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
         s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"actif"); };
         s.run = [](Context& c, const Args& a) { return SelectInCombo(c, zorro::id::Asset, L"Asset", L"actif", a[0]); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"account"; s.category = settings; s.syntax = L"-account <compte>";
+        s.summary = L"Choisit le compte dans la liste Account de Zorro : comptes de démo seulement.";
+        s.details =
+            L"    Mêmes règles que -select (nom exact, Zorro au repos, relecture). Tant que -trade\n"
+            L"    n'est pas défini, seul un compte de type démo (« Demo ») est accepté : passer\n"
+            L"    sur un compte réel est refusé.";
+        s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"compte"); };
+        s.run = [](Context& c, const Args& a) {
+            return SelectInCombo(c, zorro::id::Account, L"Account", L"compte", a[0], [](const std::wstring& target) -> std::optional<std::wstring> {
+                if (AccountKindFromText(target) == AccountKind::Demo) return std::nullopt;
+                return L"compte « " + target + L" » refusé : seuls les comptes de démo sont acceptés tant que -trade n'est pas défini.";
+            });
+        };
         r.Add(s);
     }
     {
@@ -1248,6 +1448,73 @@ void RegisterZorroActions(Registry& r)
         s.run = [](Context& c, const Args& a) {
             c.settings[L"results"] = Trim(a[0]);
             return ActionResult::Success(L"résultats ajoutés à " + Trim(a[0]));
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"wait-idle"; s.category = runs; s.syntax = L"-wait-idle [secondes]";
+        s.summary = L"Attend que Zorro soit au repos (boutons Test, Train, Trade sur leur libellé).";
+        s.details =
+            L"    Délai : paramètre, sinon RunTimeout. Délai dépassé : échec, rien n'est\n"
+            L"    interrompu. Utile en début de scénario ou après une action « sans suivi ».";
+        s.maxArgs = 1;
+        s.validate = [](const Args& a) { return zorro::ValidateRunTimeout(a); };
+        s.run = WaitIdle;
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"launch"; s.category = runs; s.syntax = L"-launch <chemin de Zorro64.exe> [, secondes]";
+        s.summary = L"Démarre Zorro s'il n'est pas ouvert, puis attend sa fenêtre et son repos.";
+        s.details =
+            L"    Seul Zorro64.exe est accepté (liste fixe ; refus si -process vise un autre\n"
+            L"    processus) ; il est lancé sans aucun paramètre (jamais de mode Trade). Une\n"
+            L"    instance de Zorro64 déjà ouverte, quel que soit son dossier : rien à faire.\n"
+            L"    Dossier de travail : celui de l'exe, ou son parent s'il contient seul Strategy.\n"
+            L"    Délai : 60 s par défaut. Il n'existe pas de commande pour fermer Zorro.";
+        s.minArgs = 1; s.maxArgs = 2; s.modifiesZorro = true;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            const std::wstring t = Trim(a[0]);
+            if (t.empty()) return L"chemin de Zorro64.exe attendu.";
+            if (auto refusal = zorro::LaunchRefusal(fs::path(t).filename().wstring(), L"")) return refusal;
+            return zorro::ValidateRunTimeout(Args(a.begin() + 1, a.end()));
+        };
+        s.run = Launch;
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"expect"; s.category = runs; s.syntax = L"-expect <condition> [, condition...]";
+        s.summary = L"Vérifie des seuils sur le résultat du calcul précédent (ex. -expect PF>1, DD<50).";
+        s.details =
+            L"    Condition : indicateur, opérateur (> >= < <= = !=), nombre (décimales avec un\n"
+            L"    point). Indicateurs : colonnes du CSV de -results, avec ou sans unité (PF, SR,\n"
+            L"    Trades, DD ou DD_%, Profit, Commission, ROI, Duree_s...). Une condition non\n"
+            L"    respectée, une valeur absente ou l'absence de calcul précédent est un échec,\n"
+            L"    traité par la politique d'erreur (code de sortie 1 ou 2). Ne touche pas Zorro.";
+        s.minArgs = 1; s.maxArgs = kUnlimited;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            for (const auto& t : a) {
+                std::wstring err;
+                if (!zorro::ParseCondition(t, err)) return err;
+            }
+            return std::nullopt;
+        };
+        s.run = [](Context& c, const Args& a) {
+            if (c.lastResultLabel.empty())
+                return ActionResult::Failure(L"aucun calcul avant -expect : placer -expect après -test, -train ou -action.");
+            std::vector<std::wstring> failed;
+            for (const auto& t : a) {
+                std::wstring err;
+                const zorro::ConditionOutcome o = zorro::Evaluate(*zorro::ParseCondition(t, err), c.lastResult);
+                if (o.ok) c.log.Info(L"    " + o.message);
+                else { c.log.Error(L"    " + o.message); failed.push_back(Trim(t)); }
+            }
+            if (!failed.empty())
+                return ActionResult::Failure(std::to_wstring(failed.size()) + L" seuil(s) non respecté(s) sur " + c.lastResultLabel +
+                                             L" : " + Join(failed, L", "));
+            return ActionResult::Success(std::to_wstring(a.size()) + L" seuil(s) respecté(s) sur " + c.lastResultLabel);
         };
         r.Add(s);
     }

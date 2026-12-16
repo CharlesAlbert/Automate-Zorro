@@ -168,3 +168,18 @@ TEST(Period_EchelleZorro311)
     CHECK_EQ(PositionForPeriod(scale, 1, 19, L"1440").position, 19L);
     CHECK(!PositionForPeriod(scale, 1, 19, L"25").ok);
 }
+
+TEST(Write_LancementListeFixe)
+{
+    CHECK(!LaunchRefusal(L"Zorro64.exe", L"Zorro64"));
+    CHECK(!LaunchRefusal(L"zorro64.EXE", L""));
+    CHECK(!LaunchRefusal(L"Zorro64.exe", L"zorro64.exe"));
+    // Le nom vient d'une liste fixe, jamais du réglage -process.
+    CHECK(LaunchRefusal(L"cmd.exe", L"cmd"));
+    CHECK(LaunchRefusal(L"Zorro.exe", L"Zorro"));
+    CHECK(LaunchRefusal(L"Zorro64.exe.bat", L"Zorro64"));
+    CHECK(LaunchRefusal(L"", L"Zorro64"));
+    // -process changé vers un autre processus : refus, même pour Zorro64.exe.
+    auto r = LaunchRefusal(L"Zorro64.exe", L"cmd");
+    CHECK(r && r->find(L"-process") != std::wstring::npos);
+}

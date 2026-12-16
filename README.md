@@ -9,8 +9,9 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.7. Diagnostic, réglages, `-test` et `-train` validés sur la VM ;
-> `-scenario`, `-results` et `-action` à valider.**
+> **État : 2.0.0-alpha.10. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
+> (rapport complet), `-archive` et `-action` validés sur la VM ; `-sweep`, `-expect`,
+> `-wait-idle`, `-account`, `-launch` et `-status fichier.json` à valider.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
 > le résultat. `-test` et `-train` cliquent sur le bouton et attendent la fin du calcul.
 > Aucune commande ne passe d'ordre : `-trade` n'existe pas.
@@ -26,17 +27,23 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | `-on-error stop\|continue\|ask`, `-timeout <s>` | Politique d'erreur, délai par défaut (positionnels) |
 | `-wait <s>` | Pause |
 | `-find` | Localise la fenêtre principale de Zorro |
-| `-status` | État des contrôles connus |
+| `-status [fichier.json]` | État des contrôles connus ; avec un fichier, aussi en JSON |
+| `-launch <Zorro64.exe> [, s]` | Démarre Zorro (sans paramètre) s'il n'est pas ouvert, attend son repos |
+| `-wait-idle [s]` | Attend que Zorro soit au repos |
 | `-inspect [dir]` | Inventaire complet JSON/CSV/TXT, données sensibles masquées |
 | `-select <script>` | Choisit le script (entrées `[Change Folder]`, `[New Script]` refusées) |
 | `-asset <actif>` | Choisit l'actif |
+| `-account <compte>` | Choisit le compte : comptes de démo seulement |
 | `-slider <1\|2\|3>, <position>` | Place un des curseurs Slider1-3 |
 | `-period <valeur>` | Règle Period sur une valeur affichée (ex. 60), d'après l'échelle validée |
 | `-period-scale` | Relève l'échelle du curseur Period, puis le remet en place |
 | `-test [s]`, `-train [s]` | Clique sur Test / Train, attend la fin, journalise les messages de Zorro |
-| `-results <fichier.csv>` | Ajoute le résultat chiffré (PF, CAGR, Trades…) de chaque calcul suivant au CSV |
+| `-results <fichier.csv>` | Ajoute le résultat chiffré et le rapport complet de chaque calcul suivant au CSV |
+| `-archive <dossier>` | Copie les fichiers écrits par Zorro pendant chaque calcul suivant |
+| `-expect <condition>…` | Seuils sur le calcul précédent (ex. `PF>1, DD<50`) : échec sinon |
 | `-action <élément> [, s]` | Lance un élément de la liste Action (History, Download…) autorisé dans le `.ini` |
 | `-scenario <fichier>` | Insère à sa place les commandes d'un fichier texte |
+| `-sweep <réglage>, <valeurs> … -end-sweep` | Répète un bloc pour chaque valeur de period, slider1-3 ou asset |
 
 Grammaire complète : [docs/Syntaxe.md](docs/Syntaxe.md).
 Configuration (`<nom de l'exe>.ini` du dossier courant, droits `[Trade]`) :
@@ -97,6 +104,10 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.10** : balayages (`-sweep … -end-sweep`), seuils (`-expect`), `-wait-idle`,
+  `-account` (démo seulement), `-launch`, état en JSON (`-status fichier.json`).
+- **2.0.0-alpha.9** : rapport complet de Zorro dans `-results` (30 colonnes) et `-archive`.
+- **2.0.0-alpha.8** : compilateur affiché par `-version` ; projets compilables avec VS 2022 ou 2026.
 - **2.0.0-alpha.7** : fichiers de scénario (`-scenario`), résultat chiffré des calculs et fichier
   CSV (`-results`), liste Action protégée par `ActionsAutorisees` (`-action`).
 - **2.0.0-alpha.6** : `-test` et `-train` (clic, suivi jusqu'à la fin, lignes de messages

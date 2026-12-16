@@ -1,5 +1,6 @@
 #include "Executor.h"
 #include "CommandLine.h"
+#include "Sweep.h"
 #include "Text.h"
 
 #include <algorithm>
@@ -101,6 +102,82 @@ std::vector<MaskRange> SensitiveRanges(const Registry& reg, const std::vector<Pa
     return r;
 }
 
+// Développement des balayages : items[begin, end) -> out. Renvoie false après une erreur
+// (journalisée, errors incrémenté) ; le développement s'arrête alors.
+bool ExpandSweeps(const Registry& reg, const std::vector<Item>& items, size_t begin, size_t end, size_t depth,
+                  const std::wstring& context, std::vector<Item>& out, Logger& log, int& errors)
+{
+    auto withContext = [&](const std::wstring& origin, const std::wstring& tag) {
+        std::wstring o = origin;
+        if (!tag.empty()) o += (o.empty() ? L"" : L", ") + tag;
+        return o;
+    };
+    for (size_t i = begin; i < end; ++i) {
+        const Item& it = items[i];
+        if (it.cmd.name == kEndSweepCommand) {
+            log.Error(L"-end-sweep sans -sweep correspondant (" + Position(it.cmd, it.origin) + L").");
+            ++errors;
+            return false;
+        }
+        if (it.cmd.name != kSweepCommand) {
+            if (!context.empty()) {
+                if (const CommandSpec* spec = reg.Find(it.cmd.name); spec && spec->kind == CommandKind::Global) {
+                    log.Error(L"Option globale " + it.cmd.spelledName + L" interdite dans un balayage (" +
+                              Position(it.cmd, it.origin) + L") : la placer hors de -sweep ... -end-sweep.");
+                    ++errors;
+                    return false;
+                }
+            }
+            Item copy = it;
+            copy.origin = withContext(it.origin, context);
+            out.push_back(copy);
+        } else {
+            // Fin correspondante (balayages imbriqués comptés).
+            size_t j = i + 1, level = 1;
+            for (; j < end; ++j) {
+                if (items[j].cmd.name == kSweepCommand) ++level;
+                else if (items[j].cmd.name == kEndSweepCommand && --level == 0) break;
+            }
+            if (j >= end) {
+                log.Error(L"-sweep sans -end-sweep (" + Position(it.cmd, it.origin) + L").");
+                ++errors;
+                return false;
+            }
+            if (depth + 1 > kMaxSweepDepth) {
+                log.Error(L"Plus de " + std::to_wstring(kMaxSweepDepth) + L" balayages imbriqués (" + Position(it.cmd, it.origin) + L").");
+                ++errors;
+                return false;
+            }
+            std::wstring error;
+            auto plan = ParseSweep(it.cmd.args, error);
+            if (!plan) {
+                log.Error(L"Paramètre invalide pour la " + Position(it.cmd, it.origin) + L" : " + error +
+                          L" Syntaxe : -sweep <period|slider1|slider2|slider3|asset>, <valeurs...> ... -end-sweep");
+                ++errors;
+                return false;
+            }
+            for (size_t k = 0; k < plan->values.size(); ++k) {
+                const std::wstring tag = withContext(context, L"balayage " + plan->setting + L"=" + plan->values[k]);
+                Item gen = it;
+                gen.cmd.name = plan->command;
+                gen.cmd.spelledName = L"-" + plan->command;
+                gen.cmd.args = plan->argsPerValue[k];
+                gen.origin = withContext(it.origin, tag);
+                out.push_back(gen);
+                if (!ExpandSweeps(reg, items, i + 1, j, depth + 1, tag, out, log, errors)) return false;
+                if (out.size() > kMaxExpandedCommands) {
+                    log.Error(L"Balayage trop grand : plus de " + std::to_wstring(kMaxExpandedCommands) +
+                              L" commandes après développement (" + Position(it.cmd, it.origin) + L").");
+                    ++errors;
+                    return false;
+                }
+            }
+            i = j; // reprend après -end-sweep
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int Executor::Run(const std::wstring& text)
@@ -180,6 +257,11 @@ int Executor::Run(const std::wstring& text)
             }
         }
         log.Debug(L"Scénario « " + path + L" » : " + std::to_wstring(added) + L" commande(s).");
+    }
+    // 1 ter. Développement des balayages (-sweep ... -end-sweep).
+    if (!errors) {
+        std::vector<Item> expanded;
+        if (ExpandSweeps(registry_, items, 0, items.size(), 0, L"", expanded, log, errors)) items = std::move(expanded);
     }
     for (size_t i = 0; i < items.size(); ++i) items[i].cmd.index = i + 1;
 
