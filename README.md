@@ -1,0 +1,83 @@
+# AutomateZorro
+
+Pilotage de l'interface graphique de **Zorro64** depuis la ligne de commande, sous Windows 10.
+Chaque action réalisable dans l'interface doit devenir une commande `-nom p1, p2, ...`.
+Les commandes s'enchaînent sur une même ligne et s'exécutent une à une, dans l'ordre,
+avec une politique d'erreur configurable.
+
+```bat
+AutomateZorro.exe -on-error stop -find -status -inspect
+```
+
+> **État : 2.0.0-alpha.1. Socle C++ et diagnostic en lecture seule.**
+> Aucune commande ne modifie encore Zorro. Les actions (sélection de stratégie,
+> curseurs, Test/Train…) viendront après la validation de l'inventaire natif sur la VM.
+
+## Commandes disponibles
+
+| Commande | Rôle |
+|---|---|
+| `-help [commande]`, `-version` | Aide, version |
+| `-dry-run`, `-verbose`, `-log-dir <dir>` | Simulation, détails, répertoire des journaux |
+| `-process <nom>`, `-pid <n>` | Choix du processus / de l'instance Zorro |
+| `-on-error stop\|continue\|ask`, `-timeout <s>` | Politique d'erreur, délai par défaut (positionnels) |
+| `-wait <s>` | Pause |
+| `-find` | Localise la fenêtre principale de Zorro |
+| `-status` | État des contrôles connus |
+| `-inspect [dir]` | Inventaire complet JSON/CSV/TXT, données sensibles masquées |
+
+Grammaire complète : [docs/Syntaxe.md](docs/Syntaxe.md).
+Procédure d'essai : [docs/Validation-VM.md](docs/Validation-VM.md).
+
+## Compilation
+
+- **Visual Studio 2022** (outils v143, SDK Windows 10/11) : ouvrir `AutomateZorro.sln`,
+  `Release | x64`, Générer. Sortie : `bin\x64\Release\AutomateZorro.exe`.
+- **GitHub Actions** : chaque push compile, lance les tests unitaires et des tests
+  de fumée, puis publie l'exe en artefact (onglet *Actions*).
+
+Une seule plate-forme : **x64**, comme Zorro64. Runtime C++ statique : l'exe ne demande
+aucun redistribuable sur la VM.
+
+## Organisation
+
+```text
+AutomateZorro.sln
+src/
+  main.cpp                 Point d'entrée : lit la ligne brute (GetCommandLineW)
+  Engine/                  Moteur indépendant de Windows (testé sous Windows et Linux)
+    CommandLine            Analyse de la séquence -cmd p1, p2 ...
+    Registry               Déclaration des commandes (syntaxe, aide, validation, exécution)
+    Executor               Validation complète, puis exécution séquentielle + politique d'erreur
+    Logger, Json, Text     Journal (console + fichier), JSON/CSV, utilitaires
+  WinApi/                  Appels à l'API Windows (dite « Win32 », y compris en 64 bits)
+    WindowDiscovery        Processus, fenêtres, contrôles enfants
+    Controls               Lecture Edit/ComboBox/TrackBar/ListBox via SendMessageTimeout
+    System                 Console, temps, chemins, élévation
+  Zorro/                   Spécificités Zorro64 : Control IDs, confidentialité, fenêtre cible
+  Actions/                 Commandes : moteur, diagnostic Zorro
+tests/                     Tests unitaires (analyseur, exécuteur, JSON)
+tools/Diagnostics/         Inspecteurs PowerShell hérités de V1.1 (corrigés)
+docs/                      État de reprise, syntaxe, procédure d'essai
+```
+
+## Confidentialité et sécurité
+
+- Les champs **Login (1000)** et **code secret (1001)** ne reçoivent **aucun** message de
+  lecture. Les autres zones de saisie sont masquées par défaut (liste blanche explicite),
+  et le contenu de la liste des messages n'est pas lu.
+- Les paramètres des commandes déclarées sensibles ne sont jamais journalisés, y compris dans les
+  messages d'erreur de syntaxe : l'extrait de la ligne affiché les remplace par `<masqué>`, et
+  rien n'est recopié au-delà d'une erreur d'analyse.
+- **Aucun secret sur la ligne de commande.** Elle reste lisible par la session (Gestionnaire des
+  tâches, WMI, journaux d'audit, fichiers .bat). La future connexion lira le mot de passe dans le
+  Gestionnaire d'identification Windows (`CredReadW`) ou le demandera par une saisie masquée.
+- Les répertoires `Logs/` et `Screenshots/` sont exclus du dépôt.
+- La future commande `-trade` exigera une autorisation explicite et vérifiera le compte.
+
+## Historique
+
+- **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
+  [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.1** (C++) : passage à une solution Visual C++ ; moteur complet
+  (analyse, validation, exécution, politique d'erreur, journal) ; `-find`, `-status`, `-inspect`.

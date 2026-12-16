@@ -1,0 +1,275 @@
+#include "TestFramework.h"
+#include "../src/Engine/Executor.h"
+#include "../src/Actions/EngineActions.h"
+
+using namespace az;
+
+namespace {
+
+struct Harness {
+    std::vector<std::wstring> console;
+    std::vector<std::wstring> calls;
+    Logger log{ [this](LogLevel, const std::wstring& m) { console.push_back(m); } };
+    Context ctx{ log };
+    Registry reg;
+    std::vector<wchar_t> answers;
+    double slept = 0;
+
+    Harness()
+    {
+        RegisterEngineActions(reg);
+        ctx.sleep = [this](double s) { slept += s; };
+        ctx.print = [this](const std::wstring& m) { console.push_back(m); };
+        ctx.prompt = [this](const std::wstring&) -> wchar_t {
+            if (answers.empty()) return 0;
+            wchar_t c = answers.front();
+            answers.erase(answers.begin());
+            return c;
+        };
+        CommandSpec ok;
+        ok.name = L"ok"; ok.category = L"T"; ok.syntax = L"-ok [x]"; ok.maxArgs = 1;
+        ok.run = [this](Context&, const Args& a) { calls.push_back(L"ok" + (a.empty() ? L"" : a[0])); return ActionResult::Success(); };
+        reg.Add(ok);
+        CommandSpec ko;
+        ko.name = L"ko"; ko.category = L"T"; ko.syntax = L"-ko";
+        ko.run = [this](Context&, const Args&) { calls.push_back(L"ko"); return ActionResult::Failure(L"échec simulé"); };
+        reg.Add(ko);
+        CommandSpec secret;
+        secret.name = L"secret"; secret.category = L"T"; secret.syntax = L"-secret <texte>";
+        secret.minArgs = secret.maxArgs = 1; secret.sensitiveArgs = true;
+        secret.run = [](Context&, const Args&) { return ActionResult::Success(); };
+        reg.Add(secret);
+    }
+
+    int Run(const std::wstring& line) { Executor e(reg, ctx); return e.Run(line); }
+
+    bool ConsoleContains(const std::wstring& s) const
+    {
+        for (const auto& l : console) if (l.find(s) != std::wstring::npos) return true;
+        return false;
+    }
+};
+
+} // namespace
+
+TEST(Exec_RunsInOrder)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-ok 1 -ok 2 -wait 0.5 -ok 3"), ExitSuccess);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"ok1", L"ok2", L"ok3" }));
+    CHECK(h.slept == 0.5);
+}
+
+TEST(Exec_UnknownCommandBlocksEverything)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-ok 1 -tset -ok 2"), ExitSyntaxError);
+    CHECK(h.calls.empty());
+    CHECK(h.ConsoleContains(L"commande n°2"));
+}
+
+TEST(Exec_SuggestionForTypo)
+{
+    Harness h;
+    h.Run(L"-wiat 2");
+    CHECK(h.ConsoleContains(L"-wait"));
+}
+
+TEST(Exec_ArityCheckedBeforeRunning)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-ok -wait"), ExitSyntaxError);
+    CHECK(h.calls.empty());
+}
+
+TEST(Exec_ValidationCheckedBeforeRunning)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-ok -wait abc"), ExitSyntaxError);
+    CHECK_EQ(h.Run(L"-ok -on-error sometimes"), ExitSyntaxError);
+    CHECK(h.calls.empty());
+}
+
+TEST(Exec_StopPolicyIsDefault)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-ok 1 -ko -ok 2"), ExitStopped);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"ok1", L"ko" }));
+}
+
+TEST(Exec_ContinuePolicy)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-on-error continue -ko -ok 2"), ExitActionsFailed);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"ko", L"ok2" }));
+}
+
+TEST(Exec_PolicyIsPositional)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-on-error continue -ko -on-error stop -ko -ok 3"), ExitStopped);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"ko", L"ko" }));
+}
+
+TEST(Exec_AskRetryThenContinue)
+{
+    Harness h;
+    h.answers = { L'r', L'c' };
+    CHECK_EQ(h.Run(L"-on-error ask -ko -ok 2"), ExitActionsFailed);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"ko", L"ko", L"ok2" }));
+}
+
+TEST(Exec_AskWithoutConsoleStops)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-on-error ask -ko -ok 2"), ExitStopped);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"ko" }));
+}
+
+TEST(Exec_DryRunExecutesNothing)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-ok 1 -ko -dry-run"), ExitSuccess);
+    CHECK(h.calls.empty());
+    CHECK(h.ConsoleContains(L"[2/2] -ko"));
+}
+
+TEST(Exec_SensitiveArgumentsNeverLogged)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret \"MotDePasse123\""), ExitSuccess);
+    CHECK(!h.ConsoleContains(L"MotDePasse123"));
+    CHECK(h.ConsoleContains(L"<masqué>"));
+}
+
+TEST(Exec_HelpListsCommands)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-help"), ExitSuccess);
+    CHECK(h.ConsoleContains(L"-on-error stop|continue|ask"));
+}
+
+#include "../src/Engine/Json.h"
+#include "../src/Engine/CommandLine.h"
+
+TEST(Json_NestedAndEscaped)
+{
+    JsonWriter j;
+    j.BeginObject().Field(L"a", L"x\"y\\z").Key(L"list").BeginArray().Number(1LL).Bool(true).EndArray()
+     .Key(L"empty").BeginObject().EndObject().EndObject();
+    CHECK(j.Str() == "{\n  \"a\": \"x\\\"y\\\\z\",\n  \"list\": [\n    1,\n    true\n  ],\n  \"empty\": {}\n}");
+}
+
+TEST(Csv_QuotesAndNewlines)
+{
+    CHECK(CsvField(L"a\"b\nc") == L"\"a\"\"b c\"");
+}
+
+// --- Confidentialité des paramètres sensibles dans les chemins d'erreur.
+
+namespace {
+bool Leaks(const Harness& h, const std::wstring& secret)
+{
+    return h.ConsoleContains(secret);
+}
+}
+
+TEST(Exec_SecretHiddenWhenLaterCommandUnknown)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret MonSecret -wiat 1"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+    CHECK(h.ConsoleContains(L"-wiat"));
+}
+
+TEST(Exec_SecretHiddenWhenEarlierCommandUnknown)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-wiat 1 -secret MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_UnknownCommandArgumentsHidden)
+{
+    Harness h; // une faute de frappe sur une commande sensible ne doit rien révéler
+    CHECK_EQ(h.Run(L"-secrte MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_SecretHiddenOnParseErrorInsideSecret)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret \"MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_SecretHiddenOnParseErrorAfterSecret)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret MonSecret -wait 1,,2"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_NothingShownAfterParseError)
+{
+    Harness h; // le texte non analysé qui suit l'erreur n'est pas recopié
+    CHECK_EQ(h.Run(L"-wait \"1 -secret MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_SecretHiddenOnArityError)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret Mon, Secret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"Mon"));
+}
+
+TEST(Exec_SecretHiddenOnDryRun)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-dry-run -secret MonSecret"), ExitSuccess);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_RepeatedGlobalWarns)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-log-dir a -log-dir b -ok"), ExitSuccess);
+    CHECK(h.ConsoleContains(L"répétée"));
+    CHECK(h.ctx.Setting(L"log-dir") == L"b");
+}
+
+TEST(Parse_NonAsciiCommandNameRejected)
+{
+    auto r = ParseCommandSequence(L"-étape 1");
+    CHECK(!r.ok());
+}
+
+TEST(Pointer_MasksAndLimit)
+{
+    std::wstring t = L"-secret abc -wait x";
+    std::wstring p = FormatErrorPointer(t, 12, { { 7, 12 } });
+    CHECK(p.find(L"abc") == std::wstring::npos);
+    CHECK(p.find(L"<masqué>") != std::wstring::npos);
+    std::wstring q = FormatErrorPointer(L"-wait 1 -x secret", 6, {}, 7);
+    CHECK(q.find(L"secret") == std::wstring::npos);
+}
+
+TEST(Csv_FormulaNeutralized)
+{
+    CHECK(CsvField(L"=1+1") == L"\"'=1+1\"");
+    CHECK(CsvField(L"-5") == L"\"-5\"");
+    CHECK(CsvField(L"-32000") == L"\"-32000\"");
+    CHECK(CsvField(L"-cmd") == L"\"'-cmd\"");
+    CHECK(CsvField(L"@x") == L"\"'@x\"");
+    CHECK(CsvField(L"abc") == L"\"abc\"");
+}
+
+#include "../src/Engine/Text.h"
+
+TEST(Utf8_RoundTrip)
+{
+    std::wstring s = L"écriture « Zorro » €";
+    CHECK(FromUtf8(ToUtf8(s)) == s);
+    CHECK(FromUtf8("\xC3") == std::wstring(1, static_cast<wchar_t>(0xFFFD)));
+}
