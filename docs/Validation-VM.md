@@ -9,8 +9,14 @@ ou ne modifie quoi que ce soit dans Zorro.
 Deux possibilités :
 - **GitHub Actions** : dépôt > onglet *Actions* > dernière exécution réussie de *Build*
   > artefact `AutomateZorro-x64-...` (un ZIP contenant `AutomateZorro.exe`) ;
-- **Visual Studio 2022** : ouvrir `AutomateZorro.sln`, configuration `Release | x64`,
+- **Visual Studio 2022 ou 2026** : ouvrir `AutomateZorro.sln`, configuration `Release | x64`,
   *Générer*. L'exe est produit dans `bin\x64\Release\`.
+
+L'exe de la CI (VS 2022, outils v143) et celui compilé sur la VM (VS 2026, v145) ne sortent
+pas des mêmes outils. `-version` affiche le compilateur, par exemple
+« AutomateZorro 2.0.0-alpha.8 (MSVC 19.44.35211) » : le noter avec chaque résultat d'essai.
+Après ouverture puis fermeture de la solution dans VS 2026, `git status` ne doit montrer
+aucun fichier modifié (ni `.vcxproj` ni `.sln`).
 
 L'exe est autonome : runtime C++ lié statiquement, pas de redistribuable à installer.
 Le copier, par exemple, dans `M:\Sources\AutomateZorro\`.

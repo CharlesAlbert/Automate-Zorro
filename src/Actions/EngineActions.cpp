@@ -76,7 +76,7 @@ void RegisterEngineActions(Registry& r)
         s.name = L"version"; s.category = cat; s.syntax = L"-version";
         s.summary = L"Affiche la version d'AutomateZorro.";
         s.run = [](Context&, const Args&) {
-            return ActionResult::Success(std::wstring(AUTOMATEZORRO_NAME) + L" " + AUTOMATEZORRO_VERSION);
+            return ActionResult::Success(AutomateZorroIdentity());
         };
         r.Add(s);
     }

@@ -59,7 +59,7 @@ int wmain()
         return ExitSuccess;
     }
 
-    log.Debug(std::wstring(AUTOMATEZORRO_NAME) + L" " + AUTOMATEZORRO_VERSION);
+    log.Debug(AutomateZorroIdentity());
     int code = ExitInternalError;
     try {
         Executor executor(registry, ctx);

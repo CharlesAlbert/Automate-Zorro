@@ -156,7 +156,7 @@ ActionResult Inspect(Context& ctx, const Args& a)
     // --- JSON
     JsonWriter j;
     j.BeginObject()
-        .Field(L"outil", std::wstring(AUTOMATEZORRO_NAME) + L" " + AUTOMATEZORRO_VERSION)
+        .Field(L"outil", AutomateZorroIdentity())
         .Field(L"dateCapture", capturedAt)
         .Field(L"processus", target->processName)
         .Field(L"pid", target->pid)
@@ -255,7 +255,7 @@ ActionResult Inspect(Context& ctx, const Args& a)
     // --- TXT
     std::wstring txt;
     txt += L"AUTOMATEZORRO - INVENTAIRE NATIF DE LA FENÊTRE ZORRO\r\n";
-    txt += L"Outil              : " + std::wstring(AUTOMATEZORRO_NAME) + L" " + AUTOMATEZORRO_VERSION + L"\r\n";
+    txt += L"Outil              : " + AutomateZorroIdentity() + L"\r\n";
     txt += L"Date               : " + capturedAt + L"\r\n";
     txt += L"Processus          : " + target->processName + L" (PID " + std::to_wstring(target->pid) + L")\r\n";
     txt += L"Fenêtre            : " + mainWnd.title + L"\r\n";
