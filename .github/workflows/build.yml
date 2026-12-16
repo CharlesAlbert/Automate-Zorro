@@ -81,6 +81,8 @@ jobs:
           }
           # Sans fichier : exécution normale, ordres refusés.
           Run 0 '-dry-run -version' 'aucun fichier'
+          # -version donne le compilateur (VS 2022 en CI : MSVC 19.4x).
+          Run 0 '-version' '(MSVC 19.'
           # Fichier valide, nommé d'après l'exécutable, lu dans le dossier courant.
           Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[AutomateZorro]`r`nProcess=Zorro64`r`n[Trade]`r`nTrade=Demo`r`nScript=Essai"
           Run 0 '-dry-run -version' 'Trade=Demo'
