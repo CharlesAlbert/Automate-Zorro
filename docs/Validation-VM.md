@@ -1,4 +1,4 @@
-# Procédure d'essai sur la VM : version 2.0.0-alpha.1
+# Procédure d'essai sur la VM : version 2.0.0-alpha.1 et suivantes
 
 Objectif : valider la découverte de Zorro et l'inventaire natif **en lecture seule**
 (priorité 1 de l'état de reprise). Aucune commande de cette version ne clique, ne saisit
@@ -71,3 +71,17 @@ Dans les fichiers produits :
 - tout écart constaté, avec une capture d'écran de Zorro au même moment si possible.
 
 Ne pas déposer ces fichiers dans le dépôt GitHub, qui est public.
+
+## Résultat du 16/12/2026 (version 2.0.0-alpha.2, Zorro64 3.11)
+
+Essai réalisé par le demandeur : `-find`, `-status`, `-inspect`.
+
+- Fenêtre trouvée (classe `#32770`), sans élévation ni d'un côté ni de l'autre.
+- 37 contrôles enfants, **aucune erreur de lecture** ; tous les Control IDs de la cartographie confirmés.
+- IDs 1000 et 1001 masqués et jamais lus ; Status (1002) et 1025 masqués par défaut.
+- 1007 et 1026 : images (`SS_BITMAP`), sans texte, donc rien de sensible.
+- Account (1003) contient `Demo` et `Real` : il sert de source au type de compte.
+- Zorro n'a pas réagi : aucune sélection ni valeur modifiée.
+
+Les fichiers produits ne sont pas versionnés (dépôt public) : ils contiennent la liste des
+scripts du demandeur.

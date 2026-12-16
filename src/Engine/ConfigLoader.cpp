@@ -115,7 +115,7 @@ std::vector<std::wstring> DescribeConfiguration(const Context& ctx)
         for (const auto& r : c.tradeRules) {
             auto list = [](const std::vector<std::wstring>& l) { return l.empty() ? std::wstring(L"tous") : Join(l, L","); };
             lines.push_back(L"    ligne " + std::to_wstring(r.line) + L" : Trade=" + ToString(r.right) +
-                            L"  Script=" + list(r.scripts) + L"  Broker=" + list(r.brokers) + L"  Compte=" + list(r.accounts));
+                            L"  Script=" + list(r.scripts) + L"  Broker=" + list(r.brokers));
         }
     }
     return lines;

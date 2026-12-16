@@ -9,7 +9,7 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.2. Socle C++, diagnostic en lecture seule, configuration .ini.**
+> **État : 2.0.0-alpha.3. Socle C++, diagnostic en lecture seule validé sur la VM, configuration .ini.**
 > Aucune commande ne modifie encore Zorro. Les actions (sélection de stratégie,
 > curseurs, Test/Train…) viendront après la validation de l'inventaire natif sur la VM.
 
@@ -82,6 +82,8 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.3** : inventaire validé sur la VM ; type de compte lu dans la liste Account ;
+  critère de compte retiré des sections `[Trade]`.
 - **2.0.0-alpha.2** : configuration `.ini` (analyseur UTF-8 strict, options, sections `[Trade]`),
   `-config`, `-trade-limit`, configuration effective dans `-dry-run`.
 - **2.0.0-alpha.1** (C++) : passage à une solution Visual C++ ; moteur complet

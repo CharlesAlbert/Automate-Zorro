@@ -34,6 +34,14 @@ const wchar_t* ToString(AccountKind k)
     return L"?";
 }
 
+AccountKind AccountKindFromText(const std::wstring& text)
+{
+    std::wstring v = ToLower(Trim(text));
+    if (v == L"demo") return AccountKind::Demo;
+    if (v == L"real") return AccountKind::Real;
+    return AccountKind::Unknown;
+}
+
 bool RightPermits(TradeRight right, AccountKind kind)
 {
     switch (right) {
@@ -50,7 +58,6 @@ namespace {
 struct ListKey { const wchar_t* singular; const wchar_t* plural; };
 const ListKey kScriptKey{ L"script", L"scripts" };
 const ListKey kBrokerKey{ L"broker", L"brokers" };
-const ListKey kAccountKey{ L"compte", L"comptes" };
 
 bool Is(const std::wstring& key, const ListKey& k) { return key == k.singular || key == k.plural; }
 
@@ -107,7 +114,7 @@ void ParseTrade(const IniSection& s, Configuration& c)
 {
     TradeRule rule;
     rule.line = s.line;
-    bool hasRight = false, seenScript = false, seenBroker = false, seenAccount = false;
+    bool hasRight = false, seenScript = false, seenBroker = false;
     for (const auto& e : s.entries) {
         std::wstring key = ToLower(e.key);
         auto err = [&](const std::wstring& m) { c.errors.push_back({ e.line, m }); };
@@ -127,10 +134,11 @@ void ParseTrade(const IniSection& s, Configuration& c)
             list(seenScript, rule.scripts, L"Script");
         } else if (Is(key, kBrokerKey)) {
             list(seenBroker, rule.brokers, L"Broker");
-        } else if (Is(key, kAccountKey)) {
-            list(seenAccount, rule.accounts, L"Compte");
+        } else if (key == L"compte" || key == L"comptes") {
+            err(L"Clé '" + e.key + L"' supprimée : les comptes ne sont pas visibles dans Zorro "
+                L"(le type Demo/Real est lu dans la liste Account). Retirer cette ligne.");
         } else {
-            err(L"Clé '" + e.key + L"' inconnue dans [Trade] (Trade, Script(s), Broker(s), Compte(s)).");
+            err(L"Clé '" + e.key + L"' inconnue dans [Trade] (Trade, Script(s), Broker(s)).");
         }
     }
     if (!hasRight) {
@@ -177,26 +185,26 @@ Configuration ParseConfiguration(const std::string& bytes, const std::wstring& p
 }
 
 TradeDecision Configuration::EvaluateTrade(const std::wstring& script, const std::wstring& broker,
-                                           const std::wstring& account, TradeRight limit) const
+                                           TradeRight limit) const
 {
     TradeDecision d;
     if (!fileFound) { d.reason = L"aucun fichier de configuration : ordres refusés"; return d; }
     if (!valid()) { d.reason = L"configuration invalide (" + path + L") : ordres refusés"; return d; }
     // Au moindre doute : une entité vide ou illisible ne doit pas correspondre à une liste « tous ».
-    if (Trim(script).empty() || Trim(broker).empty() || Trim(account).empty()) {
-        d.reason = L"script, broker ou compte vide ou illisible dans Zorro : ordres refusés";
+    if (Trim(script).empty() || Trim(broker).empty()) {
+        d.reason = L"script ou broker vide ou illisible dans Zorro : ordres refusés";
         return d;
     }
 
     for (const auto& r : tradeRules) {
-        if (Matches(r.scripts, script) && Matches(r.brokers, broker) && Matches(r.accounts, account)) {
+        if (Matches(r.scripts, script) && Matches(r.brokers, broker)) {
             d.right = r.right;
             d.ruleLine = r.line;
         }
     }
     if (d.ruleLine == 0) {
         d.reason = L"aucune section [Trade] ne correspond à script=" + script + L", broker=" + broker +
-                   L", compte=" + account + L" : ordres refusés";
+                   L" : ordres refusés";
         return d;
     }
     d.reason = L"section [Trade] ligne " + std::to_wstring(d.ruleLine) + L" : Trade=" + ToString(d.right);
@@ -208,9 +216,9 @@ TradeDecision Configuration::EvaluateTrade(const std::wstring& script, const std
 }
 
 OrderDecision Configuration::EvaluateOrder(const std::wstring& script, const std::wstring& broker,
-                                           const std::wstring& account, AccountKind kind, TradeRight limit) const
+                                           AccountKind kind, TradeRight limit) const
 {
-    TradeDecision t = EvaluateTrade(script, broker, account, limit);
+    TradeDecision t = EvaluateTrade(script, broker, limit);
     OrderDecision o;
     o.right = t.right;
     o.allowed = RightPermits(t.right, kind);

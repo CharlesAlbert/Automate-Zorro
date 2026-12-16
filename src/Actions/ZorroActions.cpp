@@ -331,7 +331,7 @@ ActionResult Status(Context& ctx, const Args&)
     std::vector<std::wstring> lines = {
         L"Fenêtre  : " + target->mainWindow.title + L" (PID " + std::to_wstring(target->pid) + L")",
         L"Broker   : " + text(zid::Broker),
-        L"Account  : " + text(zid::Account),
+        L"Account  : " + text(zid::Account) + L" (type : " + ToString(AccountKindFromText(text(zid::Account))) + L")",
         L"Script   : " + text(zid::Script),
         L"Asset    : " + text(zid::Asset),
         L"Action   : " + text(zid::Action),

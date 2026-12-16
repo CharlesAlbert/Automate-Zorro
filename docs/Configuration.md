@@ -55,20 +55,24 @@ position.
 | `Trade` | **Obligatoire.** `Non`, `Demo` ou `Real` |
 | `Script` / `Scripts` | Liste de scripts, séparés par des virgules |
 | `Broker` / `Brokers` | Liste de brokers |
-| `Compte` / `Comptes` | Liste de comptes |
+
+Il n'y a **pas de critère de compte** : les comptes ne sont pas visibles dans Zorro, seulement
+dans les scripts. `Compte=` / `Comptes=` sont refusés avec un message explicite (décision du
+demandeur du 16/12/2026).
 
 - Une liste **absente** signifie « tous ». Une liste vide (`Script=`) est une erreur.
 - Les sections sont lues **dans l'ordre du fichier**. Juste avant un ordre, AutomateZorro lira
-  dans Zorro le script, le broker et le compte affichés. Chaque section qui correspond à ces trois
+  dans Zorro le script et le broker affichés. Chaque section qui correspond à ces deux
   valeurs **remplace** le droit courant : **la dernière section qui correspond gagne**. Droit
   initial : `Non`.
-- Si le script, le broker ou le compte lu dans Zorro est vide ou illisible, l'ordre est refusé,
+- Si le script ou le broker lu dans Zorro est vide ou illisible, l'ordre est refusé,
   même si une section ne pose aucune condition sur cette entité.
 - Les noms sont comparés sans tenir compte des majuscules, sans joker ; les espaces autour des
   virgules sont ignorés.
 - **Droit et type de compte :** `Real` autorise les comptes démo et réels ; `Demo` autorise
-  seulement les comptes démo ; `Non` n'autorise rien. **Un compte dont le type ne peut pas être
-  déterminé avec certitude est traité comme réel**, donc refusé par `Trade=Demo`.
+  seulement les comptes démo ; `Non` n'autorise rien. Le type est lu dans la liste **Account**
+  de Zorro : `Demo` → démo, `Real` → réel. **Toute autre valeur, ou une valeur illisible, est
+  traitée comme réelle**, donc refusée par `Trade=Demo`.
 - La ligne de commande ne peut que **restreindre** ce droit : `-trade-limit non|demo|real`.
   Elle ne peut jamais l'élargir. **Exception : `-config`**, qui choisit le fichier lu sans modifier
   les droits qu'il contient.
@@ -80,8 +84,7 @@ Exemple, d'après le demandeur :
 Trade=Real
 Script=CA_Screener_SRD_Rejeu
 Broker=CA-Bourse,ITF_Finance
-Comptes=CTO_CA,PEA_CA
-; ce script, sur ces brokers et ces comptes
+; ce script, sur ces brokers
 
 [Trade]
 Trade=Non
@@ -90,14 +93,16 @@ Broker=ITF_Finance
 ; retire le droit sur ITF_Finance
 ```
 
-Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` avec `CTO_CA` → `Real` ; sur `ITF_Finance`
+Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` → `Real` ; sur `ITF_Finance`
 → `Non` ; tout autre script → `Non`. Un fichier complet commenté : `docs/AutomateZorro.exemple.ini`.
 
 ## Décisions du demandeur (16/12/2026)
 
 | Question | Décision |
 |---|---|
-| Noms des clés de liste | `Script`/`Scripts`, `Broker`/`Brokers`, `Compte`/`Comptes` synonymes ; toute autre clé est refusée (les deux formes dans une même section : erreur) |
+| Noms des clés de liste | `Script`/`Scripts`, `Broker`/`Brokers` synonymes ; toute autre clé est refusée (les deux formes dans une même section : erreur) |
+| Critère de compte | Supprimé : les comptes ne sont visibles que dans les scripts |
+| Type de compte | Lu dans la liste Account : `Demo` ou `Real` ; autre valeur = indéterminé |
 | `Trade=Real` et comptes démo | `Real` couvre `Demo` |
 | Type de compte incertain | Traité comme réel |
 | Comparaison des noms | Insensible à la casse, sans joker, espaces autour des virgules ignorés |
@@ -106,8 +111,4 @@ Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` avec `CTO_CA` → `Real` ; s
 | Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 5), pas seulement le trading |
 | `-config` | Conservé : le fichier désigné peut accorder des droits, y compris `Real` (acte délibéré) |
 
-## Point encore ouvert
-
-| Question | Choix provisoire |
-|---|---|
-| Comment savoir qu'un compte est réel ? | À établir avec l'inventaire `-inspect` sur la VM ; d'ici là, tout compte est « indéterminé », donc traité comme réel |
+Plus aucun point ouvert sur la configuration.
