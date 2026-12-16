@@ -403,3 +403,26 @@ TEST(Preflight_RefuseToutAvantLaPremiereAction)
     CHECK_EQ(h.Run(L"-dry-run -ok 1 -garde interdit"), ExitSyntaxError); // aussi en simulation
     CHECK_EQ(h.Run(L"-ok 1 -garde permis"), ExitSuccess);
 }
+
+TEST(Scenario_OptionLigneDeCommandeSeulement)
+{
+    Harness h;
+    CommandSpec cfg;
+    cfg.name = L"cfg"; cfg.category = L"T"; cfg.syntax = L"-cfg <f>"; cfg.minArgs = cfg.maxArgs = 1;
+    cfg.kind = CommandKind::Global; cfg.commandLineOnly = true;
+    cfg.run = [](Context&, const Args&) { return ActionResult::Success(); };
+    h.reg.Add(cfg);
+    ScenarioFile f("-ok 1\n-cfg autre.ini\n", "cfg.txt");
+    CHECK_EQ(h.Run(L"-scenario \"" + f.W() + L"\""), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"interdite dans un scénario"));
+    CHECK(h.calls.empty());
+    CHECK_EQ(h.Run(L"-cfg autre.ini -ok 1"), ExitSuccess); // sur la ligne de commande : permis
+}
+
+TEST(Scenario_ConfigReelleInterdite)
+{
+    Harness h; // -config est enregistrée par RegisterEngineActions
+    ScenarioFile f("-config autre.ini\n", "config.txt");
+    CHECK_EQ(h.Run(L"-scenario \"" + f.W() + L"\""), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"-config interdite dans un scénario"));
+}

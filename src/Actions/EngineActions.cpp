@@ -111,8 +111,10 @@ void RegisterEngineActions(Registry& r)
         s.details =
             L"    Sans -config, AutomateZorro cherche dans le dossier courant un fichier portant le nom\n"
             L"    de l'exécutable avec l'extension .ini (AutomateZorro.ini, ou Strat1.ini pour Strat1.exe).\n"
-            L"    Avec -config, le fichier doit exister. Voir docs/Configuration.md.";
-        s.kind = CommandKind::Global; s.minArgs = s.maxArgs = 1;
+            L"    Avec -config, le fichier doit exister. Interdite dans un scénario (le fichier\n"
+            L"    désigné peut accorder des droits) : sur la ligne de commande seulement.\n"
+            L"    Voir docs/Configuration.md.";
+        s.kind = CommandKind::Global; s.minArgs = s.maxArgs = 1; s.commandLineOnly = true;
         s.run = [](Context& c, const Args& a) { c.settings[L"config"] = a[0]; return ActionResult::Success(); };
         r.Add(s);
     }

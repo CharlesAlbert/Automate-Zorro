@@ -169,6 +169,12 @@ int Executor::Run(const std::wstring& text)
                     ++errors;
                     continue;
                 }
+                if (const CommandSpec* spec = registry_.Find(c.name); spec && spec->commandLineOnly) {
+                    log.Error(L"Option " + c.spelledName + L" interdite dans un scénario (" + origin +
+                              L") : la mettre sur la ligne de commande.");
+                    ++errors;
+                    continue;
+                }
                 items.push_back({ c, &lineText, masks, origin });
                 ++added;
             }

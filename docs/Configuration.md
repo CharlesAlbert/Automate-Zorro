@@ -140,7 +140,9 @@ Scripts=CA_Screener_SRD_Rejeu, CA_Swing_SRD
 | `-config` | Conservé : le fichier désigné peut accorder des droits, y compris `Real` (acte délibéré) |
 | Délai par défaut de `-test`/`-train` | 600 s, clé `RunTimeout` |
 | Protection de `-train` | Autorisation dans le `.ini`, sections `[Train]` |
-| Liste Action | `-action` seulement pour les éléments listés dans `ActionsAutorisees` ; sans `.ini` : refus |
+| Liste Action | `-action` seulement pour les éléments listés dans `ActionsAutorisees` (défaut : aucun) ; sans `.ini` : refus ; délai facultatif `-action <élément>, <secondes>` |
+| Action sans réaction visible en 5 s | Statut « lancée, sans suivi » (avertissement, colonne Statut du CSV), code de sortie 0 |
+| `-config` dans un scénario | Interdit : ligne de commande seulement |
 | Erreurs Zorro non bloquantes (ex. `Error 047` : historique d'une année absent) | Toute ligne « Error » fait échouer `-test`/`-train`, sauf les codes listés dans `ErreursTolerees` (journalisés en avertissement) |
 
 Plus aucun point ouvert sur la configuration.

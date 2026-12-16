@@ -189,8 +189,9 @@ AutomateZorro.exe -action Download, 1800
 - Mêmes garde-fous que les autres commandes (version validée, liste visible et active, Zorro
   au repos, nom exact, entrées `[..]` refusées).
 - Zorro est ensuite suivi comme pour `-test` (délai : second paramètre, sinon `RunTimeout`) ;
-  les lignes de messages sont journalisées. Une action qui ne lance ni calcul ni message
-  (graphique, éditeur) réussit au bout de 5 s.
+  les lignes de messages sont journalisées. Une action qui ne montre ni calcul ni message en
+  5 s (graphique, éditeur, action lente) est « lancée, sans suivi » : avertissement au journal,
+  statut `LANCÉE SANS SUIVI` dans `-results`, code de sortie 0 (décision du demandeur).
 
 ## Fichiers de scénario (-scenario)
 
@@ -215,7 +216,9 @@ AutomateZorro.exe -scenario Essais\Comparaison.txt
 - Toute la séquence (ligne de commande et scénarios) est validée avant la première action ;
   les erreurs citent le fichier et la ligne. `-dry-run` indique l'origine de chaque action.
 - UTF-8 (BOM facultatif), 1 Mo au plus ; chemin relatif au dossier courant. Un scénario ne
-  peut pas en appeler un autre. Pas de `--%` à prévoir : le fichier n'est pas réinterprété
+  peut pas en appeler un autre. `-config` y est interdit (le fichier désigné peut accorder
+  des droits) : il se met sur la ligne de commande ; `-trade-limit`, qui ne fait que
+  restreindre, reste permis. Pas de `--%` à prévoir : le fichier n'est pas réinterprété
   par PowerShell.
 
 ## Données sensibles

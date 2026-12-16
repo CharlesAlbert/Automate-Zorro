@@ -812,6 +812,7 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
 
     const std::wstring duration = std::to_wstring(static_cast<long long>(elapsed + 0.5)) + L" s";
     ActionResult result;
+    std::wstring csvStatus; // vide : OK / ÉCHEC selon le résultat
     switch (state) {
     case zorro::RunState::Finished:
         if (errors)
@@ -824,9 +825,15 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
                                            (tolerated ? L", " + std::to_wstring(tolerated) + L" erreur(s) tolérée(s)" : std::wstring()));
         break;
     case zorro::RunState::NoReaction:
-        result = opt.noReactionIsSuccess
-                     ? ActionResult::Success(label + L" lancé ; aucun calcul ni message dans Zorro en " + duration)
-                     : ActionResult::Failure(L"Zorro n'a pas réagi à " + label + L" en " + duration + L".");
+        if (opt.noReactionIsSuccess) {
+            // Décision du demandeur : statut distinct, code de sortie inchangé (0).
+            ctx.log.Warning(L"    " + label + L" : aucun calcul ni message dans Zorro en " + duration +
+                            L" ; issue inconnue (action lente ou sans trace). Vérifier dans Zorro.");
+            result = ActionResult::Success(label + L" lancée, sans suivi");
+            csvStatus = L"LANCÉE SANS SUIVI";
+        } else {
+            result = ActionResult::Failure(L"Zorro n'a pas réagi à " + label + L" en " + duration + L".");
+        }
         break;
     case zorro::RunState::TimedOut:
         result = ActionResult::Failure(label + L" toujours en cours après " + duration +
@@ -847,7 +854,7 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         zorro::ResultRow row;
         row.date = win::TimestampIso();
         row.command = opt.command;
-        row.status = result.ok ? L"OK" : L"ÉCHEC";
+        row.status = !csvStatus.empty() ? csvStatus : (result.ok ? L"OK" : L"ÉCHEC");
         row.durationSeconds = std::to_wstring(static_cast<long long>(elapsed + 0.5));
         row.script = rc.script; row.asset = rc.asset; row.period = rc.period;
         row.slider1 = rc.slider1; row.slider2 = rc.slider2; row.slider3 = rc.slider3; row.account = rc.account;
@@ -1133,7 +1140,8 @@ void RegisterZorroActions(Registry& r)
             L"    Exige que l'élément figure dans ActionsAutorisees ([AutomateZorro] du .ini) ;\n"
             L"    sans .ini : refus. Le choix dans la liste lance la commande dans Zorro, qui est\n"
             L"    ensuite suivi comme pour -test (délai : paramètre, sinon RunTimeout). Une action\n"
-            L"    sans calcul ni message (graphique, éditeur) réussit au bout de 5 s.";
+            L"    sans calcul ni message en 5 s est « lancée, sans suivi » : avertissement, statut\n"
+            L"    distinct dans -results, code de sortie 0.";
         s.minArgs = 1; s.maxArgs = 2; s.modifiesZorro = true;
         s.validate = [](const Args& a) -> std::optional<std::wstring> {
             if (auto e = zorro::ValidateItemName(a[0], L"action")) return e;

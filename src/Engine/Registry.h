@@ -39,6 +39,7 @@ struct CommandSpec {
     CommandKind kind = CommandKind::Sequenced;
     bool sensitiveArgs = false;     // les paramètres ne sont jamais journalisés
     bool modifiesZorro = false;     // agit sur l'interface Zorro (information pour -dry-run et l'aide)
+    bool commandLineOnly = false;   // interdite dans un fichier de scénario (ex. -config)
 
     // Validation des paramètres avant toute exécution : renvoie un message d'erreur ou rien.
     std::function<std::optional<std::wstring>(const Args&)> validate;
