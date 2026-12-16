@@ -35,6 +35,9 @@ std::wstring LastErrorText(unsigned long code);
 // Chemin inexistant : base + extension, ou base-2 + extension, base-3...
 std::filesystem::path UniquePath(const std::filesystem::path& dir, const std::wstring& base, const std::wstring& ext);
 
+// Chemin complet de l'exécutable d'un processus (QueryFullProcessImageNameW), nullopt si illisible.
+std::optional<std::filesystem::path> ProcessImagePath(unsigned long pid);
+
 // Session Windows du processus courant / d'un processus (nullopt si inconnue).
 std::optional<unsigned long> SessionOf(unsigned long pid);
 

@@ -173,6 +173,31 @@ virgule décimale (ouverture directe dans un tableur français), UTF-8 avec BOM.
 créé avec son en-tête ; un fichier existant dont l'en-tête diffère est refusé. Un calcul en
 échec est aussi enregistré (statut `ÉCHEC`, message).
 
+### Archivage des fichiers de Zorro (-archive)
+
+`-archive <dossier>` (positionnel) conserve, pour chaque `-test`, `-train` ou `-action` placé
+après lui, les fichiers que Zorro a écrits pendant le calcul. Sinon le Test suivant les écrase.
+
+```bat
+AutomateZorro.exe -archive Archives -results Essais.csv -test -period 240 -test
+```
+
+Chaque calcul reçoit un sous-dossier `AAAAMMJJ-HHMMSS_commande_script_actif_Pperiode`
+(exemple : `20261216-151154_test_CA_Swing_SRD_AC_P60`) contenant :
+
+- `contexte.txt` : date, commande, issue, script, actif, Period, sliders, compte, dossier de
+  Zorro, version d'AutomateZorro et résultat chiffré ;
+- les fichiers du dossier `Log` de Zorro dont le nom est celui du script, seul ou suivi de
+  `.` ou `_` (`CA_Swing_SRD.txt`, `CA_Swing_SRD_pnl.csv`…), modifiés depuis le lancement ;
+- pour `-train`, de même ceux du dossier `Data` (paramètres entraînés), préfixés `Data_` si
+  leur nom existe déjà.
+
+Le dossier de Zorro est celui de son exécutable. Un dossier relatif part du dossier courant.
+Rien n'est supprimé ni écrasé : deux calculs dans la même seconde donnent un suffixe `-2`.
+Aucun fichier mis à jour : avertissement et `contexte.txt` seul. Une copie impossible fait
+échouer un calcul par ailleurs réussi, comme une écriture impossible dans `-results`.
+Ces fichiers restent sur la VM : ils ne doivent pas être versionnés dans le dépôt public.
+
 ## Liste Action (-action)
 
 Choisir un élément de la liste Action de Zorro **lance** la commande correspondante (History,

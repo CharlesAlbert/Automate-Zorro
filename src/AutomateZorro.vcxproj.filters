@@ -60,6 +60,9 @@
     <ClCompile Include="Zorro\ControlMap.cpp">
       <Filter>Zorro</Filter>
     </ClCompile>
+    <ClCompile Include="Zorro\Archive.cpp">
+      <Filter>Zorro</Filter>
+    </ClCompile>
     <ClCompile Include="Zorro\Performance.cpp">
       <Filter>Zorro</Filter>
     </ClCompile>
@@ -125,6 +128,9 @@
       <Filter>WinApi</Filter>
     </ClInclude>
     <ClInclude Include="Zorro\ControlMap.h">
+      <Filter>Zorro</Filter>
+    </ClInclude>
+    <ClInclude Include="Zorro\Archive.h">
       <Filter>Zorro</Filter>
     </ClInclude>
     <ClInclude Include="Zorro\Performance.h">

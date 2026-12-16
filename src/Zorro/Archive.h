@@ -1,0 +1,48 @@
+#pragma once
+// Archivage des fichiers écrits par Zorro pendant un calcul (-archive). Sans dépendance à Windows.
+//
+// Après -test/-train/-action, les fichiers du dossier Log de Zorro (et Data pour -train) dont le
+// nom commence par le nom du script et qui ont été modifiés depuis le lancement sont copiés dans
+// un sous-dossier propre au calcul, avec un fichier contexte.txt (réglages et issue).
+
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace az::zorro {
+
+// Partie de nom de fichier sûre sous Windows : \ / : * ? " < > | et caractères de contrôle
+// remplacés par « _ », espaces et points de fin retirés, longueur bornée ; « _ » si vide.
+std::wstring SafeFileNamePart(const std::wstring& text, size_t maxLength = 60);
+
+// Nom du sous-dossier d'un calcul : 20261216-151154_test_CA_Swing_SRD_AC_P60.
+// stamp : « AAAAMMJJ-HHMMSS » (les caractères au-delà sont ignorés).
+std::wstring ArchiveFolderName(const std::wstring& stamp, const std::wstring& command, const std::wstring& script,
+                               const std::wstring& asset, const std::wstring& period);
+
+// Le fichier appartient-il au script ? Nom = script, ou script suivi de « . » ou « _ »
+// (CA_Swing_SRD.txt, CA_Swing_SRD_pnl.csv), sans tenir compte des majuscules.
+bool BelongsToScript(const std::wstring& fileName, const std::wstring& script);
+
+// Fichiers ordinaires de dir appartenant au script et modifiés à partir de since (triés par nom).
+// Dossier absent ou illisible : liste vide. Les sous-dossiers ne sont pas parcourus.
+std::vector<std::filesystem::path> FreshScriptFiles(const std::filesystem::path& dir, const std::wstring& script,
+                                                    std::filesystem::file_time_type since);
+
+struct ArchiveOutcome {
+    std::filesystem::path folder;           // sous-dossier créé
+    std::vector<std::wstring> copied;       // noms des fichiers copiés
+    std::wstring error;                     // vide si tout s'est bien passé
+};
+
+// Crée base/folderName (suffixe -2, -3... s'il existe), y écrit contexte.txt (UTF-8 avec BOM),
+// puis copie les fichiers. Deux fichiers de même nom (Log et Data) : le second est préfixé
+// par le nom de son dossier d'origine.
+ArchiveOutcome ArchiveFiles(const std::filesystem::path& base, const std::wstring& folderName,
+                            const std::vector<std::filesystem::path>& files, const std::wstring& contextText);
+
+// Validation du dossier de -archive.
+std::optional<std::wstring> ValidateArchivePath(const std::wstring& path);
+
+} // namespace az::zorro

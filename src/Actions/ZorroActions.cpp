@@ -5,6 +5,7 @@
 #include "../WinApi/Controls.h"
 #include "../WinApi/System.h"
 #include "../WinApi/WindowDiscovery.h"
+#include "../Zorro/Archive.h"
 #include "../Zorro/ControlMap.h"
 #include "../Zorro/Performance.h"
 #include "../Zorro/RunRules.h"
@@ -723,6 +724,10 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
     }
     const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
 
+    // Fichiers de Zorro écrits à partir de maintenant (-archive) ; marge pour l'arrondi des dates.
+    const auto filesSince = fs::file_time_type::clock::now() - std::chrono::seconds(2);
+    const std::wstring startStamp = win::TimestampForFile();
+
     if (auto problem = trigger()) return ActionResult::Failure(*problem);
 
     // Suivi : Zorro est au repos quand les trois boutons de lancement affichent leur libellé.
@@ -866,6 +871,47 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
             ctx.log.Error(L"    Résultat non enregistré : " + writeError);
         } else {
             ctx.log.Info(L"    Résultat ajouté à " + resultsFile);
+        }
+    }
+
+    // Archivage des fichiers de Zorro (-archive).
+    const std::wstring archiveDir = ctx.Setting(L"archive");
+    if (!archiveDir.empty()) {
+        std::wstring archiveError;
+        const auto image = win::ProcessImagePath(pid);
+        if (!image || !image->has_parent_path()) {
+            archiveError = L"dossier de Zorro introuvable (chemin du processus illisible).";
+        } else {
+            const fs::path zorroDir = image->parent_path();
+            std::vector<fs::path> files = zorro::FreshScriptFiles(zorroDir / L"Log", rc.script, filesSince);
+            if (opt.command == L"train") {
+                auto data = zorro::FreshScriptFiles(zorroDir / L"Data", rc.script, filesSince);
+                files.insert(files.end(), data.begin(), data.end());
+            }
+            std::wstring context;
+            context += L"Date      : " + win::TimestampIso() + L"\r\n";
+            context += L"Commande  : " + opt.command + L"\r\n";
+            context += L"Issue     : " + std::wstring(result.ok ? L"OK" : L"ÉCHEC") + L" : " + result.message + L"\r\n";
+            context += L"Script    : " + rc.script + L"\r\nActif     : " + rc.asset + L"\r\nPeriod    : " + rc.period + L"\r\n";
+            context += L"Sliders   : " + rc.slider1 + L" ; " + rc.slider2 + L" ; " + rc.slider3 + L"\r\n";
+            context += L"Compte    : " + rc.account + L"\r\n";
+            context += L"Zorro     : " + zorroDir.wstring() + L"\r\n";
+            context += L"Outil     : " + AutomateZorroIdentity() + L"\r\n";
+            if (perf.found) context += L"Résultat  : " + perf.Summary() + L"\r\n";
+            const zorro::ArchiveOutcome a = zorro::ArchiveFiles(
+                fs::path(archiveDir), zorro::ArchiveFolderName(startStamp, opt.command, rc.script, rc.asset, rc.period),
+                files, context);
+            if (!a.folder.empty())
+                ctx.log.Info(L"    Archivé dans " + a.folder.wstring() + L" : " +
+                             (a.copied.empty() ? std::wstring(L"aucun fichier de Zorro mis à jour, contexte seul")
+                                               : std::to_wstring(a.copied.size()) + L" fichier(s) (" + Join(a.copied, L", ") + L")"));
+            if (a.copied.empty() && a.error.empty() && result.ok && csvStatus.empty())
+                ctx.log.Warning(L"    Aucun fichier de " + rc.script + L" mis à jour dans " + (zorroDir / L"Log").wstring() + L".");
+            archiveError = a.error;
+        }
+        if (!archiveError.empty()) {
+            if (result.ok) return ActionResult::Failure(label + L" réussi, mais archivage incomplet : " + archiveError);
+            ctx.log.Error(L"    Archivage incomplet : " + archiveError);
         }
     }
     return result;
@@ -1129,6 +1175,25 @@ void RegisterZorroActions(Registry& r)
         s.run = [](Context& c, const Args& a) {
             c.settings[L"results"] = Trim(a[0]);
             return ActionResult::Success(L"résultats ajoutés à " + Trim(a[0]));
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"archive"; s.category = runs; s.syntax = L"-archive <dossier>";
+        s.summary = L"Copie les fichiers écrits par Zorro à chaque -test/-train/-action suivant dans ce dossier.";
+        s.details =
+            L"    Positionnel : s'applique aux calculs placés après lui. Pour chaque calcul, un\n"
+            L"    sous-dossier AAAAMMJJ-HHMMSS_commande_script_actif_Pperiode reçoit contexte.txt\n"
+            L"    (réglages, issue, résultat) et les fichiers du dossier Log de Zorro dont le nom\n"
+            L"    commence par le script et modifiés pendant le calcul (rapport, courbes...) ;\n"
+            L"    pour -train, aussi ceux du dossier Data (paramètres entraînés). Dossier relatif :\n"
+            L"    au dossier courant. Rien n'est jamais supprimé ni écrasé.";
+        s.minArgs = s.maxArgs = 1;
+        s.validate = [](const Args& a) { return zorro::ValidateArchivePath(a[0]); };
+        s.run = [](Context& c, const Args& a) {
+            c.settings[L"archive"] = Trim(a[0]);
+            return ActionResult::Success(L"fichiers de Zorro archivés dans " + Trim(a[0]));
         };
         r.Add(s);
     }

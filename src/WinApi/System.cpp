@@ -198,4 +198,17 @@ std::wstring LastErrorText(unsigned long code)
     return L"code " + std::to_wstring(code) + (msg.empty() ? L"" : L" (" + msg + L")");
 }
 
+std::optional<std::filesystem::path> ProcessImagePath(unsigned long pid)
+{
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) return std::nullopt;
+    std::wstring buffer(32768, L'\0');
+    DWORD size = static_cast<DWORD>(buffer.size());
+    const BOOL ok = QueryFullProcessImageNameW(process, 0, buffer.data(), &size);
+    CloseHandle(process);
+    if (!ok || size == 0) return std::nullopt;
+    buffer.resize(size);
+    return std::filesystem::path(buffer);
+}
+
 } // namespace az::win
