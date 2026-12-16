@@ -167,11 +167,34 @@ AutomateZorro.exe -results Essais.csv -select CA_Swing_SRD -test -period 240 -te
 ```
 
 Colonnes : `Date;Commande;Statut;Duree_s;Script;Actif;Period;Slider1;Slider2;Slider3;Compte;`
-`Profit_$;MI_$;DD_%;Capital_$;Trades;WinRate_%;Avg_p;Bars;CAGR_%;PF;SR;UI_%;R2;Message`
-(l'unité est dans l'en-tête, les valeurs sont écrites sans unité ; `p` : pips). Séparateur `;` et
-virgule décimale (ouverture directe dans un tableur français), UTF-8 avec BOM. Le fichier est
-créé avec son en-tête ; un fichier existant dont l'en-tête diffère est refusé. Un calcul en
-échec est aussi enregistré (statut `ÉCHEC`, message).
+`Profit_$;MI_$;DD_%;Capital_$;Trades;WinRate_%;Avg_p;Bars;CAGR_%;PF;SR;UI_%;R2;`, puis les
+colonnes du rapport complet (ci-dessous), `Archive` (sous-dossier de `-archive`, vide sinon) et
+`Message`. L'unité est dans l'en-tête, les valeurs sont écrites sans unité (`p` : pips).
+Séparateur `;` et virgule décimale (ouverture directe dans un tableur français), UTF-8 avec
+BOM. Le fichier est créé avec son en-tête ; un fichier existant dont l'en-tête diffère est
+refusé (un fichier créé par la version 2.0.0-alpha.8 ou antérieure : en prendre un nouveau).
+Un calcul en échec est aussi enregistré (statut `ÉCHEC`, message).
+
+### Rapport complet (Log\<script>.txt)
+
+Après un `-test` terminé, AutomateZorro lit le rapport de performance que Zorro écrit dans
+`Log\<script>.txt` (dossier de Zorro), **s'il a été réécrit pendant ce Test** (date ou taille
+changée) ; sinon, avertissement et colonnes vides. Le journal indique « Rapport lu : … ».
+
+- Les indicateurs de la synthèse absents des messages (le script n'affiche pas toujours les
+  lignes `Loss … MI …`) sont repris du rapport ; ceux des messages ont priorité.
+- Colonnes ajoutées au CSV : `Version_Zorro` (titre du rapport), `Bar_period` (période
+  réellement utilisée, ex. « 1 hour » : un script qui fixe BarPeriod s'y voit), `Periode_test`,
+  `Capital_investi_$`, `Gain_brut_$`, `Perte_brute_$`, `Profit_an_$`, `DD_max_$`, `MAE_$`,
+  `Temps_baisse_%`, `Baisse_max` (texte de Zorro), `Marge_max_$`, `Risque_max_$`, `Volume_$`,
+  `Spread_$`, `Slippage_$`, `Rollover_$`, `Commission_$`, `Trades_an`, `Gain_max_$`,
+  `Perte_max_$`, `Trade_moyen_$`, `Barres_max`, `Temps_marche_%`, `Trades_ouverts_max`,
+  `Pertes_suite_max`, `ROI_%`, `PRR`, `Reward_Risk`, `Sortino`.
+- Sans trade, Zorro n'écrit que l'en-tête du rapport : seules les premières colonnes sont
+  remplies.
+- Le tableau mensuel et l'analyse de portefeuille ne sont pas lus ; le fichier entier est
+  conservé par `-archive`.
+- `-train` et `-action` ne lisent pas de rapport : colonnes vides.
 
 ### Archivage des fichiers de Zorro (-archive)
 

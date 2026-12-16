@@ -1,4 +1,5 @@
 #include "Performance.h"
+#include "Report.h"
 #include "../Engine/Json.h"
 #include "../Engine/Text.h"
 
@@ -123,6 +124,8 @@ std::wstring ResultsHeader()
                                        L"Slider1", L"Slider2", L"Slider3", L"Compte" };
     // Unités dans l'en-tête : les valeurs sont écrites sans unité.
     for (const auto& k : PerformanceKeys()) cols.push_back(k + PerformanceUnitSuffix(k));
+    for (const auto& c : ReportColumns()) cols.push_back(c);
+    cols.push_back(L"Archive");
     cols.push_back(L"Message");
     return Join(cols, L";");
 }
@@ -135,6 +138,14 @@ std::wstring ResultsLine(const ResultRow& r)
         CsvNumberOrText(r.slider1), CsvNumberOrText(r.slider2), CsvNumberOrText(r.slider3), CsvField(r.account)
     };
     for (const auto& k : PerformanceKeys()) f.push_back(CsvNumberOrText(r.perf.Get(k)));
+    // Rapport : les nombres en virgule décimale ; les textes (périodes, version) entre guillemets.
+    // La version de Zorro (3.112) reste du texte, pour ne pas devenir le nombre 3,112.
+    const auto& reportCols = ReportColumns();
+    for (size_t i = 0; i < reportCols.size(); ++i) {
+        const std::wstring v = i < r.report.size() ? r.report[i] : std::wstring();
+        f.push_back(reportCols[i] == L"Version_Zorro" ? CsvField(v) : CsvNumberOrText(v));
+    }
+    f.push_back(CsvField(r.archive));
     f.push_back(CsvField(r.message));
     return Join(f, L";");
 }

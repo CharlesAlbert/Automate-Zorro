@@ -96,6 +96,7 @@
     <ClCompile Include="Zorro\ControlMap.cpp" />
     <ClCompile Include="Zorro\Archive.cpp" />
     <ClCompile Include="Zorro\Performance.cpp" />
+    <ClCompile Include="Zorro\Report.cpp" />
     <ClCompile Include="Zorro\RunRules.cpp" />
     <ClCompile Include="Zorro\WriteRules.cpp" />
     <ClCompile Include="Zorro\ZorroTarget.cpp" />
@@ -122,6 +123,7 @@
     <ClInclude Include="Zorro\ControlMap.h" />
     <ClInclude Include="Zorro\Archive.h" />
     <ClInclude Include="Zorro\Performance.h" />
+    <ClInclude Include="Zorro\Report.h" />
     <ClInclude Include="Zorro\RunRules.h" />
     <ClInclude Include="Zorro\WriteRules.h" />
     <ClInclude Include="Zorro\ZorroTarget.h" />
