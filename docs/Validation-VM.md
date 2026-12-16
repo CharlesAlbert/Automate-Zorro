@@ -306,7 +306,8 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
 - `Essais.csv` : en-tête et 2 lignes conformes (Period 60 puis 240, nombres en virgule
   décimale, perte rangée en Profit négatif -325).
 - Les deux Tests donnent exactement les mêmes chiffres en 60 et en 240 : `CA_Swing_SRD` ne
-  suit pas le réglage Period de la fenêtre (il fixe vraisemblablement BarPeriod lui-même).
+  suit pas le réglage Period de la fenêtre (son source fixe BarPeriod à 60,
+  vérifié par le demandeur).
   L'essai décisif ci-dessous montre que `-period` est bien pris en compte par Zorro pour le
   calcul.
 - `-action Chart`, avec `ActionsAutorisees=Chart` : sélection faite, aucune ligne de message
@@ -345,8 +346,9 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
 
 Le réglage de la fenêtre est vu par le script dès `main()`, et le déplacement fait par
 `-period` (240 vers 60) est repris par Zorro pour le Test suivant : **-period est validé pour
-le calcul**. Les chiffres identiques de `CA_Swing_SRD` viennent donc du script, qui ne suit
-pas le réglage Period de la fenêtre. Exe utilisé : 2.0.0-alpha.7 (avant l'affichage du
+le calcul**. Les chiffres identiques de `CA_Swing_SRD` viennent donc du script : le
+demandeur a vérifié que son source fixe BarPeriod à 60, ce qui l'emporte sur le réglage
+Period de la fenêtre. Exe utilisé : 2.0.0-alpha.7 (avant l'affichage du
 compilateur par `-version`).
 
 ### Version 2.0.0-alpha.8 compilée sur la VM (16/12/2026)
