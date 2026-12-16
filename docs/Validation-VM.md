@@ -380,3 +380,13 @@ Attendu :
    Test ?) » ; seules les premières colonnes du rapport sont remplies.
 
 Le dossier `Archives` et les CSV restent sur la VM : ne pas les versionner.
+
+### Résultat de l'essai (16/12/2026, version 2.0.0-alpha.9, Zorro 3.112, compte Demo)
+
+- Premier essai : rapport « non mis à jour » et archives réduites à `contexte.txt`. Zorro64.exe
+  est dans `<Zorro>\Zorro64\`, qui n'a pas de dossier `Log` ; Zorro écrit dans `<Zorro>\Log`.
+  Corrigé : `Log` et `Data` sont cherchés dans le dossier de l'exe et dans son parent.
+- Second essai, même commande : « Dossiers de Zorro surveillés : <Zorro>\Log ». Pour chaque
+  Test (Period 60 puis 240) : « Rapport lu : <Zorro>\Log\CA_Swing_SRD.txt (33 valeur(s)) »,
+  puis « Archivé dans Archives\AAAAMMJJ-HHMMSS_test_CA_Swing_SRD_AC_P60 : 2 fichier(s)
+  (CA_Swing_SRD.htm, CA_Swing_SRD.txt) » ; 8 actions réussies, 2 lignes dans le CSV.
