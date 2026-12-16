@@ -56,6 +56,21 @@ struct TradeDecision {
     std::wstring reason;     // explication lisible, pour le journal
 };
 
+// Règle issue d'une section [Train] : autorisation d'entraîner (Train réécrit les paramètres
+// entraînés du script, ce qui change le comportement des ordres réels suivants ; décision du
+// demandeur du 16/12/2026). Liste de scripts vide : tous.
+struct TrainRule {
+    bool allowed = false;
+    std::vector<std::wstring> scripts;
+    int line = 0; // ligne de l'en-tête [Train]
+};
+
+struct TrainDecision {
+    bool allowed = false;
+    int ruleLine = 0;
+    std::wstring reason;
+};
+
 struct ConfigValue {
     std::wstring value;
     int line = 0;            // ligne dans le .ini
@@ -64,8 +79,9 @@ struct ConfigValue {
 struct Configuration {
     std::wstring path;                            // fichier lu (vide : aucun fichier)
     bool fileFound = false;
-    std::map<std::wstring, ConfigValue> options;  // clés normalisées : on-error, timeout, log-dir, process
+    std::map<std::wstring, ConfigValue> options;  // clés normalisées : on-error, timeout, run-timeout, log-dir, process
     std::vector<TradeRule> tradeRules;
+    std::vector<TrainRule> trainRules;
     std::vector<IniError> errors;
 
     bool valid() const { return errors.empty(); }
@@ -75,6 +91,10 @@ struct Configuration {
     // courant (la dernière gagne). Droit initial : Non. limit : restriction de la ligne de commande.
     TradeDecision EvaluateTrade(const std::wstring& script, const std::wstring& broker,
                                 TradeRight limit = TradeRight::Real) const;
+
+    // Autorisation de -train pour le script lu dans Zorro juste avant le clic. Même principe que
+    // [Trade] : sections dans l'ordre du fichier, la dernière qui correspond gagne, défaut Non.
+    TrainDecision EvaluateTrain(const std::wstring& script) const;
 
     // Décision finale pour un ordre : droit calculé, puis confronté au type du compte.
     OrderDecision EvaluateOrder(const std::wstring& script, const std::wstring& broker,

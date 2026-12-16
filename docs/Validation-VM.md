@@ -210,7 +210,18 @@ Résultats attendus :
 Puis, pendant un Test lancé à la main : `-test` doit être refusé (« Zorro semble occupé »).
 Noter le libellé affiché par le bouton Test pendant le calcul.
 
-Enfin, si un script le permet : `-train 1800`, à observer de la même façon.
+Enfin, `-train` : sans `.ini`, il doit être refusé (« aucun fichier de configuration »).
+Pour l'essayer, créer un `AutomateZorro.ini` dans le dossier courant autorisant seulement un
+script dont les paramètres peuvent être perdus :
+
+```ini
+[Train]
+Train=Oui
+Script=<script d'essai>
+```
+
+puis `-select <script d'essai> -train 1800`, à observer de la même façon ; `-train` sur un
+autre script doit être refusé (« aucune section [Train] ne correspond »).
 
 À me signaler : les lignes journalisées correspondent-elles à la fenêtre de messages (ni en
 moins, ni en double) ? Un dialogue s'est-il ouvert ? Des lignes « Nouvelle fenêtre de Zorro

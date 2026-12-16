@@ -135,8 +135,8 @@ AutomateZorro.exe -select Workshop4 -asset EUR/USD -test 600
 
 - Clic sur le bouton (message `BN_CLICKED` posté à la fenêtre, sans bloquer), après les
   garde-fous habituels : version validée, bouton visible et actif, Zorro au repos.
-- Le paramètre facultatif est le délai maximal en secondes (sinon `-timeout`, 30 s par défaut :
-  prévoir plus pour un vrai calcul). Au-delà, la commande échoue **sans interrompre** le calcul ;
+- Le paramètre facultatif est le délai maximal en secondes ; sans lui, la clé `RunTimeout` du
+  `.ini` (600 s par défaut). Au-delà, la commande échoue **sans interrompre** le calcul ;
   aucun clic sur « Stop » n'est jamais envoyé.
 - Fin du calcul : le bouton est revenu à son libellé (« Test », « Train ») sur deux relevés
   successifs (toutes les 0,5 s) après avoir changé. Si le bouton n'a jamais été vu occupé
@@ -150,7 +150,8 @@ AutomateZorro.exe -select Workshop4 -asset EUR/USD -test 600
   intervention requise. Les autres nouvelles fenêtres (infobulle, graphique) sont seulement
   journalisées.
 - `-train` réécrit les paramètres entraînés du script dans les fichiers de Zorro : **non
-  réversible**. Un avertissement est journalisé.
+  réversible**. Il exige une section `[Train]` du `.ini` autorisant le script affiché dans Zorro
+  (voir docs/Configuration.md) ; sans `.ini`, il est refusé.
 
 ## Données sensibles
 

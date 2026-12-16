@@ -93,7 +93,8 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
 - **2.0.0-alpha.6** : `-test` et `-train` (clic, suivi jusqu'à la fin, lignes de messages
-  ajoutées pendant le calcul journalisées, erreurs « Error » détectées, jamais d'arrêt forcé).
+  ajoutées pendant le calcul journalisées, erreurs « Error » détectées, jamais d'arrêt forcé) ;
+  délai par défaut 600 s (`RunTimeout`) ; `-train` soumis aux sections `[Train]` du `.ini`.
 - **2.0.0-alpha.5** : `-period` (valeur convertie en position, relue, position d'origine rétablie
   en cas d'écart) et `-period-scale` pour relever l'échelle sur la VM.
 - **2.0.0-alpha.4** : réglages réversibles `-select`, `-asset`, `-slider`, avec garde-fous

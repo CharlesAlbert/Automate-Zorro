@@ -34,6 +34,9 @@ struct Context {
     ErrorPolicy onError = ErrorPolicy::Stop;
     double timeoutSeconds = 30.0;   // délai par défaut des attentes
 
+    // Délai par défaut de -test et -train (clé RunTimeout du .ini ; décision du demandeur : 600 s).
+    double runTimeoutSeconds = 600.0;
+
     // Questions posées à l'utilisateur pour la politique "ask".
     // Renvoie le caractère choisi (minuscule) ou 0 si aucune console interactive.
     std::function<wchar_t(const std::wstring& question)> prompt;

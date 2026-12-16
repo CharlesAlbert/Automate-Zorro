@@ -676,7 +676,7 @@ ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, co
 
     const auto root = lw->target.mainWindow.handle;
     const unsigned long pid = lw->target.pid;
-    const double runTimeout = zorro::RunTimeoutSeconds(a, ctx.timeoutSeconds);
+    const double runTimeout = zorro::RunTimeoutSeconds(a, ctx.runTimeoutSeconds);
 
     // Contexte journalisé : ce qui sera calculé.
     auto comboText = [&](int id) {
@@ -687,8 +687,13 @@ ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, co
     ctx.log.Info(L"    " + label + L" : script « " + comboText(zid::Script) + L" », actif « " + comboText(zid::Asset) +
                  L" », Period " + ReadDirectText(*lw, zid::PeriodEdit) + L", compte " + account + L" (" +
                  ToString(AccountKindFromText(account)) + L"), délai " + std::to_wstring(static_cast<long long>(runTimeout)) + L" s");
-    if (buttonId == zid::Train)
+    if (buttonId == zid::Train) {
+        // Autorisation du .ini pour le script lu juste avant le clic (décision du demandeur).
+        TrainDecision d = ctx.config.EvaluateTrain(comboText(zid::Script));
+        ctx.log.Info(L"    Autorisation Train : " + d.reason);
+        if (!d.allowed) return ActionResult::Failure(L"Train non autorisé : " + d.reason + L".");
         ctx.log.Warning(L"    Train réécrit les paramètres entraînés du script (fichiers de Zorro) : non réversible.");
+    }
 
     // État de la fenêtre de messages avant le clic.
     const win::WindowInfo* messages = nullptr;
@@ -943,8 +948,9 @@ void RegisterZorroActions(Registry& r)
         s.name = L"test"; s.category = runs; s.syntax = L"-test [secondes]";
         s.summary = L"Clique sur Test, attend la fin du calcul et journalise les messages de Zorro.";
         s.details =
-            L"    Délai maximal : le paramètre, sinon -timeout. Au-delà, échec SANS interrompre le\n"
-            L"    calcul. Échec aussi si Zorro ne réagit pas, ouvre un dialogue ou écrit une ligne\n"
+            L"    Délai maximal : le paramètre, sinon RunTimeout du .ini (600 s par défaut). Au-delà,\n"
+            L"    échec SANS interrompre le calcul.\n"
+            L"    Échec aussi si Zorro ne réagit pas, ouvre un dialogue ou écrit une ligne\n"
             L"    commençant par « Error ». Lancement refusé si Zorro est déjà occupé.";
         s.maxArgs = 1; s.modifiesZorro = true;
         s.validate = [](const Args& a) { return zorro::ValidateRunTimeout(a); };
@@ -956,8 +962,9 @@ void RegisterZorroActions(Registry& r)
         s.name = L"train"; s.category = runs; s.syntax = L"-train [secondes]";
         s.summary = L"Clique sur Train (réécrit les paramètres entraînés du script), comme -test.";
         s.details =
-            L"    Mêmes règles que -test. ATTENTION : l'entraînement réécrit les fichiers de\n"
-            L"    paramètres du script dans Zorro ; ce n'est pas réversible. Prévoir un délai long.";
+            L"    Mêmes règles que -test. Exige une section [Train] du .ini autorisant le script\n"
+            L"    affiché dans Zorro (Train=Oui) ; sans .ini : refus. ATTENTION : l'entraînement\n"
+            L"    réécrit les fichiers de paramètres du script ; ce n'est pas réversible.";
         s.maxArgs = 1; s.modifiesZorro = true;
         s.validate = [](const Args& a) { return zorro::ValidateRunTimeout(a); };
         s.run = [](Context& c, const Args& a) { return RunButton(c, zorro::id::Train, L"Train", a); };
