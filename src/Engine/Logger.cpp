@@ -38,7 +38,11 @@ void Logger::Write(LogLevel level, const std::wstring& message)
     // Le fichier reçoit tout, y compris le niveau Debug, pour faciliter l'analyse a posteriori.
     {
         std::wstring stamp = clock ? clock() : L"";
-        std::string line = ToUtf8(stamp + L" " + LevelTag(level) + L" " + message) + "\r\n";
+        std::wstring body;
+        for (wchar_t c : message) {
+            if (c == L'\n') body += L"\r\n"; else if (c != L'\r') body += c;
+        }
+        std::string line = ToUtf8(stamp + L" " + LevelTag(level) + L" " + body) + "\r\n";
         if (file_.is_open()) {
             file_ << line;
             file_.flush();

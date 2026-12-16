@@ -150,6 +150,7 @@ TEST(Exec_HelpListsCommands)
 }
 
 #include "../src/Engine/Json.h"
+#include "../src/Engine/CommandLine.h"
 
 TEST(Json_NestedAndEscaped)
 {
@@ -162,4 +163,111 @@ TEST(Json_NestedAndEscaped)
 TEST(Csv_QuotesAndNewlines)
 {
     CHECK(CsvField(L"a\"b\nc") == L"\"a\"\"b c\"");
+}
+
+// --- Confidentialité des paramètres sensibles dans les chemins d'erreur.
+
+namespace {
+bool Leaks(const Harness& h, const std::wstring& secret)
+{
+    return h.ConsoleContains(secret);
+}
+}
+
+TEST(Exec_SecretHiddenWhenLaterCommandUnknown)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret MonSecret -wiat 1"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+    CHECK(h.ConsoleContains(L"-wiat"));
+}
+
+TEST(Exec_SecretHiddenWhenEarlierCommandUnknown)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-wiat 1 -secret MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_UnknownCommandArgumentsHidden)
+{
+    Harness h; // une faute de frappe sur une commande sensible ne doit rien révéler
+    CHECK_EQ(h.Run(L"-secrte MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_SecretHiddenOnParseErrorInsideSecret)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret \"MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_SecretHiddenOnParseErrorAfterSecret)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret MonSecret -wait 1,,2"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_NothingShownAfterParseError)
+{
+    Harness h; // le texte non analysé qui suit l'erreur n'est pas recopié
+    CHECK_EQ(h.Run(L"-wait \"1 -secret MonSecret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_SecretHiddenOnArityError)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-secret Mon, Secret"), ExitSyntaxError);
+    CHECK(!Leaks(h, L"Mon"));
+}
+
+TEST(Exec_SecretHiddenOnDryRun)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-dry-run -secret MonSecret"), ExitSuccess);
+    CHECK(!Leaks(h, L"MonSecret"));
+}
+
+TEST(Exec_RepeatedGlobalWarns)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-log-dir a -log-dir b -ok"), ExitSuccess);
+    CHECK(h.ConsoleContains(L"répétée"));
+    CHECK(h.ctx.Setting(L"log-dir") == L"b");
+}
+
+TEST(Parse_NonAsciiCommandNameRejected)
+{
+    auto r = ParseCommandSequence(L"-étape 1");
+    CHECK(!r.ok());
+}
+
+TEST(Pointer_MasksAndLimit)
+{
+    std::wstring t = L"-secret abc -wait x";
+    std::wstring p = FormatErrorPointer(t, 12, { { 7, 12 } });
+    CHECK(p.find(L"abc") == std::wstring::npos);
+    CHECK(p.find(L"<masqué>") != std::wstring::npos);
+    std::wstring q = FormatErrorPointer(L"-wait 1 -x secret", 6, {}, 7);
+    CHECK(q.find(L"secret") == std::wstring::npos);
+}
+
+TEST(Csv_FormulaNeutralized)
+{
+    CHECK(CsvField(L"=1+1") == L"\"'=1+1\"");
+    CHECK(CsvField(L"-5") == L"\"'-5\"");
+    CHECK(CsvField(L"@x") == L"\"'@x\"");
+    CHECK(CsvField(L"abc") == L"\"abc\"");
+}
+
+#include "../src/Engine/Text.h"
+
+TEST(Utf8_RoundTrip)
+{
+    std::wstring s = L"écriture « Zorro » €";
+    CHECK(FromUtf8(ToUtf8(s)) == s);
+    CHECK(FromUtf8("\xC3") == std::wstring(1, static_cast<wchar_t>(0xFFFD)));
 }

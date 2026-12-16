@@ -31,7 +31,7 @@ int wmain()
         std::wstring dir = c.Setting(L"log-dir");
         std::filesystem::path base = dir.empty() ? win::ExecutableDirectory() / L"Logs" : std::filesystem::path(dir);
         std::wstring error;
-        if (!log.OpenFile(base / (L"AutomateZorro-" + win::TimestampForFile() + L".log"), error))
+        if (!log.OpenFile(win::UniquePath(base, L"AutomateZorro-" + win::TimestampForFile(), L".log"), error))
             win::ConsoleWrite(LogLevel::Warning, error + L" : journalisation à la console uniquement.");
     };
     ctx.afterGlobals = openLog;
@@ -52,9 +52,7 @@ int wmain()
         Executor executor(registry, ctx);
         code = executor.Run(sequence);
     } catch (const std::exception& e) {
-        std::wstring w;
-        for (const char* p = e.what(); *p; ++p) w += static_cast<wchar_t>(static_cast<unsigned char>(*p));
-        log.Error(L"Erreur interne : " + w);
+        log.Error(L"Erreur interne : " + FromUtf8(e.what()));
     } catch (...) {
         log.Error(L"Erreur interne inconnue.");
     }

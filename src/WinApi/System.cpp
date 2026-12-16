@@ -33,7 +33,8 @@ void WriteRaw(HANDLE h, const std::wstring& text)
 
 void InitConsole()
 {
-    SetConsoleOutputCP(CP_UTF8);
+    // Rien à régler : la console est écrite en UTF-16 (WriteConsoleW) et les sorties
+    // redirigées en UTF-8. La page de code de la console n'est pas modifiée.
 }
 
 void ConsoleWrite(LogLevel level, const std::wstring& text)
@@ -68,7 +69,10 @@ wchar_t ConsolePrompt(const std::wstring& question)
     WriteRaw(GetStdHandle(STD_OUTPUT_HANDLE), question);
     wchar_t buffer[64] = {};
     DWORD read = 0;
-    if (!ReadConsoleW(in, buffer, 63, &read, nullptr) || read == 0) return 0;
+    BOOL ok = ReadConsoleW(in, buffer, 63, &read, nullptr);
+    // Une saisie de plus de 63 caractères ne doit pas répondre aux questions suivantes.
+    FlushConsoleInputBuffer(in);
+    if (!ok || read == 0) return 0;
     for (DWORD i = 0; i < read; ++i) {
         if (!iswspace(buffer[i])) return static_cast<wchar_t>(towlower(buffer[i]));
     }
@@ -128,7 +132,7 @@ std::wstring TimestampIso()
 std::wstring TimestampForFile()
 {
     SYSTEMTIME t; GetLocalTime(&t);
-    return Format(L"%04u%02u%02u-%02u%02u%02u", t).substr(0, 15);
+    return Format(L"%04u%02u%02u-%02u%02u%02u-%03u", t) + L"-p" + std::to_wstring(GetCurrentProcessId());
 }
 
 static std::optional<bool> TokenElevated(HANDLE process)
@@ -159,6 +163,22 @@ std::optional<bool> IsProcessElevated(unsigned long pid)
     auto r = TokenElevated(p);
     CloseHandle(p);
     return r;
+}
+
+std::filesystem::path UniquePath(const std::filesystem::path& dir, const std::wstring& base, const std::wstring& ext)
+{
+    std::error_code ec;
+    std::filesystem::path p = dir / (base + ext);
+    for (int i = 2; std::filesystem::exists(p, ec) && i < 1000; ++i)
+        p = dir / (base + L"-" + std::to_wstring(i) + ext);
+    return p;
+}
+
+std::optional<unsigned long> SessionOf(unsigned long pid)
+{
+    DWORD session = 0;
+    if (!ProcessIdToSessionId(pid, &session)) return std::nullopt;
+    return session;
 }
 
 std::wstring LastErrorText(unsigned long code)

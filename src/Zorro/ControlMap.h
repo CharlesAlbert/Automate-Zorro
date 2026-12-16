@@ -44,7 +44,10 @@ enum class TextPolicy {
 
 // Politique de lecture du texte d'un contrôle.
 // Masquage par défaut des zones de saisie, liste blanche explicite pour les valeurs non sensibles.
-TextPolicy TextPolicyFor(int controlId, const std::wstring& className);
+// directChild : contrôle enfant direct de la fenêtre principale. Les IDs 1000/1001 ne
+// désignent Login et code secret qu'à ce niveau ; ailleurs, 1001 est notamment l'ID système
+// de la zone d'édition interne des ComboBox modifiables (masquée par défaut comme toute saisie).
+TextPolicy TextPolicyFor(int controlId, const std::wstring& className, bool directChild);
 
 const wchar_t* ToString(TextPolicy p);
 

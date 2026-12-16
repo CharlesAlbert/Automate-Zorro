@@ -43,7 +43,7 @@ AutomateZorro.exe -status
 AutomateZorro.exe -inspect
 ```
 
-`-inspect` écrit trois fichiers `Logs\AutomateZorro-Inspect-<date>.json/.csv/.txt`.
+`-inspect` écrit trois fichiers `Logs\AutomateZorro-Inspect-<date>-<ms>-p<PID>.json/.csv/.txt`.
 Chaque exécution écrit aussi un journal `Logs\AutomateZorro-<date>.log`.
 
 ## 4. Vérifications
@@ -52,6 +52,12 @@ Dans les fichiers produits :
 
 - [ ] Fenêtre, PID et titre corrects ; nombre de contrôles cohérent avec les 37 enfants vus par UIA.
 - [ ] **Les IDs 1000 et 1001 affichent `<masqué>` dans les trois fichiers, la console et le journal.**
+      Le TXT indique combien d'identifiants de connexion ont été trouvés : 2 attendus (Login, code secret).
+      D'autres contrôles d'ID 1001 peuvent apparaître sous une ComboBox : ce sont les zones d'édition
+      internes des listes modifiables (ID attribué par Windows), signalées comme telles et masquées par défaut.
+- [ ] **Les Static 1007 et 1026 (fonction inconnue) et l'Edit 1025 :** vérifier qu'aucun n'affiche un
+      numéro de compte, un solde ou un nom d'utilisateur. Ces Static sont lus en clair. Me le signaler si c'est le cas,
+      avant de m'envoyer les fichiers.
 - [ ] Les ComboBox (1017, 1003, 1031, 1027, 1023) donnent le bon élément sélectionné et la liste des éléments.
 - [ ] Les TrackBars (1053, 1041, 1043, 1050) donnent plage et position cohérentes avec l'écran.
 - [ ] Les Edit 1054, 1044, 1048, 1051 donnent les valeurs affichées de Period et Slider1-3.

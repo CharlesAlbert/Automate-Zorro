@@ -80,6 +80,34 @@ std::string ToUtf8(const std::wstring& s)
     return out;
 }
 
+std::wstring FromUtf8(const std::string& s)
+{
+    std::wstring out;
+    for (size_t i = 0; i < s.size();) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        unsigned long cp = 0xFFFD;
+        size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 0;
+        if (len == 0 || i + len > s.size()) { out += static_cast<wchar_t>(0xFFFD); ++i; continue; }
+        cp = len == 1 ? c : (c & (0xFF >> (len + 1)));
+        bool valid = true;
+        for (size_t k = 1; k < len; ++k) {
+            unsigned char cc = static_cast<unsigned char>(s[i + k]);
+            if ((cc >> 6) != 0x2) { valid = false; break; }
+            cp = (cp << 6) | (cc & 0x3F);
+        }
+        if (!valid) { out += static_cast<wchar_t>(0xFFFD); ++i; continue; }
+        i += len;
+        if (sizeof(wchar_t) == 2 && cp >= 0x10000) {
+            cp -= 0x10000;
+            out += static_cast<wchar_t>(0xD800 + (cp >> 10));
+            out += static_cast<wchar_t>(0xDC00 + (cp & 0x3FF));
+        } else {
+            out += static_cast<wchar_t>(cp);
+        }
+    }
+    return out;
+}
+
 std::optional<long long> ParseInt(const std::wstring& text)
 {
     std::wstring s = Trim(text);

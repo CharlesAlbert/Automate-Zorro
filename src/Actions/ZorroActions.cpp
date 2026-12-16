@@ -11,7 +11,6 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
-#include <stdexcept>
 
 namespace az {
 
@@ -45,7 +44,7 @@ ControlSnapshot Snapshot(const win::WindowInfo& w, std::uintptr_t root)
     if (w.parent == root) s.role = zorro::RoleOf(w.controlId);
     else if (w.parent != 0 && ToLower(win::DescribeWindow(w.parent).className) == L"combobox")
         s.role = L"(zone d'édition interne d'une ComboBox)";
-    s.policy = zorro::TextPolicyFor(w.controlId, w.className);
+    s.policy = zorro::TextPolicyFor(w.controlId, w.className, w.parent == root);
 
     s.isCombo = cls == L"combobox";
     s.isTrackBar = cls == L"msctls_trackbar32";
@@ -100,11 +99,12 @@ std::wstring ElevationText(std::optional<bool> e)
     return !e ? L"inconnu" : (*e ? L"oui" : L"non");
 }
 
-void WriteUtf8File(const fs::path& path, const std::string& content)
+bool WriteUtf8File(const fs::path& path, const std::string& content, std::wstring& error)
 {
     std::ofstream f(path, std::ios::binary | std::ios::trunc);
-    if (!f) throw std::runtime_error("écriture impossible : " + path.string());
-    f << "\xEF\xBB\xBF" << content;
+    if (f) f << "\xEF\xBB\xBF" << content;
+    if (!f) { error = L"écriture impossible : " + path.wstring(); return false; }
+    return true;
 }
 
 fs::path OutputDirectory(const Context& ctx, const Args& a)
@@ -134,14 +134,15 @@ ActionResult Inspect(Context& ctx, const Args& a)
     fs::path dir = OutputDirectory(ctx, a);
     std::error_code ec;
     fs::create_directories(dir, ec);
-    const std::wstring base = L"AutomateZorro-Inspect-" + win::TimestampForFile();
-    const fs::path jsonPath = dir / (base + L".json");
-    const fs::path csvPath = dir / (base + L".csv");
-    const fs::path txtPath = dir / (base + L".txt");
+    // Nom unique (millisecondes, PID, suffixe si besoin) : "-inspect -inspect" n'écrase rien.
+    const fs::path jsonPath = win::UniquePath(dir, L"AutomateZorro-Inspect-" + win::TimestampForFile(), L".json");
+    const fs::path csvPath = fs::path(jsonPath).replace_extension(L".csv");
+    const fs::path txtPath = fs::path(jsonPath).replace_extension(L".txt");
 
-    int readErrors = 0, masked = 0;
+    int readErrors = 0, masked = 0, credentials = 0;
     for (const auto& c : controls) {
         if (!c.readError.empty()) ++readErrors;
+        if (c.policy == TextPolicy::MaskCredential) ++credentials;
         if (c.policy == TextPolicy::MaskCredential || c.policy == TextPolicy::MaskByDefault) ++masked;
     }
 
@@ -218,7 +219,8 @@ ActionResult Inspect(Context& ctx, const Args& a)
         j.EndObject();
     }
     j.EndArray().EndObject();
-    WriteUtf8File(jsonPath, j.Str() + "\n");
+    std::wstring writeError;
+    if (!WriteUtf8File(jsonPath, j.Str() + "\n", writeError)) return ActionResult::Failure(writeError);
 
     // --- CSV
     std::wstring csv = L"Index;Profondeur;ControlId;Role;Classe;Texte;PolitiqueTexte;Visible;Actif;X;Y;Largeur;Hauteur;Handle;Parent;Style;Detail;ErreurLecture\r\n";
@@ -241,7 +243,7 @@ ActionResult Inspect(Context& ctx, const Args& a)
         for (size_t i = 0; i < f.size(); ++i) csv += (i ? L";" : L"") + CsvField(f[i]);
         csv += L"\r\n";
     }
-    WriteUtf8File(csvPath, ToUtf8(csv));
+    if (!WriteUtf8File(csvPath, ToUtf8(csv), writeError)) return ActionResult::Failure(writeError);
 
     // --- TXT
     std::wstring txt;
@@ -254,7 +256,8 @@ ActionResult Inspect(Context& ctx, const Args& a)
     txt += L"Élévation          : automate " + std::wstring(selfElevated ? L"oui" : L"non") +
            L", Zorro " + ElevationText(zorroElevated) + L"\r\n";
     txt += L"Contrôles enfants  : " + std::to_wstring(controls.size()) + L"\r\n";
-    txt += L"Textes masqués     : " + std::to_wstring(masked) + L" (IDs 1000 et 1001 jamais lus ; saisies hors liste blanche)\r\n";
+    txt += L"Textes masqués     : " + std::to_wstring(masked) + L", dont " + std::to_wstring(credentials) +
+           L" identifiant(s) de connexion (IDs 1000/1001 enfants directs, jamais lus) ; les autres sont des saisies hors liste blanche\r\n";
     txt += L"Erreurs de lecture : " + std::to_wstring(readErrors) + L"\r\n";
     txt += L"Autres fenêtres    : " + std::to_wstring(target->otherWindows.size()) + L"\r\n\r\n";
     for (const auto& c : controls) {
@@ -274,7 +277,7 @@ ActionResult Inspect(Context& ctx, const Args& a)
         txt += line + L"\r\n";
     }
     txt += L"\r\nJSON : " + jsonPath.wstring() + L"\r\nCSV  : " + csvPath.wstring() + L"\r\n";
-    WriteUtf8File(txtPath, ToUtf8(txt));
+    if (!WriteUtf8File(txtPath, ToUtf8(txt), writeError)) return ActionResult::Failure(writeError);
 
     ctx.log.Info(L"    Fenêtre : " + mainWnd.title + L" (PID " + std::to_wstring(target->pid) + L")");
     ctx.log.Info(L"    Contrôles : " + std::to_wstring(controls.size()) + L", textes masqués : " + std::to_wstring(masked) +
@@ -378,7 +381,7 @@ void RegisterZorroActions(Registry& r)
         s.kind = CommandKind::Global; s.minArgs = s.maxArgs = 1;
         s.validate = [](const Args& a) -> std::optional<std::wstring> {
             auto v = ParseInt(a[0]);
-            if (!v || *v <= 0) return L"'" + a[0] + L"' n'est pas un PID valide.";
+            if (!v || *v <= 0 || *v > 0xFFFFFFFFLL) return L"'" + a[0] + L"' n'est pas un PID valide.";
             return std::nullopt;
         };
         s.run = [](Context& c, const Args& a) { c.settings[L"pid"] = Trim(a[0]); return ActionResult::Success(); };

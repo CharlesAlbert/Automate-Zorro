@@ -1,5 +1,7 @@
 #include "ZorroTarget.h"
 #include "../Engine/Text.h"
+#include "../WinApi/System.h"
+#include "../WinApi/WinInclude.h"
 
 #include <algorithm>
 
@@ -11,19 +13,30 @@ std::optional<Target> FindTarget(const Context& ctx, std::wstring& error)
     const std::wstring pidText = ctx.Setting(L"pid");
 
     auto processes = win::FindProcesses(processName);
+    // Seule la session interactive courante est pilotable : ignorer les autres sessions (RDP...).
+    const auto mySession = win::SessionOf(GetCurrentProcessId());
+    const size_t before = processes.size();
+    if (mySession) {
+        processes.erase(std::remove_if(processes.begin(), processes.end(),
+                                       [&](const win::ProcessInfo& p) { return win::SessionOf(p.pid) != mySession; }),
+                        processes.end());
+    }
+    const size_t otherSessions = before - processes.size();
     if (!pidText.empty()) {
         unsigned long wanted = static_cast<unsigned long>(ParseInt(pidText).value_or(0));
         processes.erase(std::remove_if(processes.begin(), processes.end(),
                                        [wanted](const win::ProcessInfo& p) { return p.pid != wanted; }),
                         processes.end());
         if (processes.empty()) {
-            error = L"Aucun processus '" + processName + L"' avec le PID " + pidText + L".";
+            error = L"Aucun processus '" + processName + L"' avec le PID " + pidText + L" dans cette session Windows.";
             return std::nullopt;
         }
     }
     if (processes.empty()) {
         error = L"Aucun processus '" + processName + L"' n'est en cours d'exécution dans cette session. "
                 L"Démarrer Zorro, ou préciser le nom avec -process.";
+        if (otherSessions)
+            error += L" (" + std::to_wstring(otherSessions) + L" instance(s) dans d'autres sessions Windows, non pilotables d'ici.)";
         return std::nullopt;
     }
     if (processes.size() > 1) {

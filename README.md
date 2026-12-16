@@ -66,7 +66,12 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 - Les champs **Login (1000)** et **code secret (1001)** ne reçoivent **aucun** message de
   lecture. Les autres zones de saisie sont masquées par défaut (liste blanche explicite),
   et le contenu de la liste des messages n'est pas lu.
-- Les paramètres des futures commandes de saisie seront déclarés sensibles et jamais journalisés.
+- Les paramètres des commandes déclarées sensibles ne sont jamais journalisés, y compris dans les
+  messages d'erreur de syntaxe : l'extrait de la ligne affiché les remplace par `<masqué>`, et
+  rien n'est recopié au-delà d'une erreur d'analyse.
+- **Aucun secret sur la ligne de commande.** Elle reste lisible par la session (Gestionnaire des
+  tâches, WMI, journaux d'audit, fichiers .bat). La future connexion lira le mot de passe dans le
+  Gestionnaire d'identification Windows (`CredReadW`) ou le demandera par une saisie masquée.
 - Les répertoires `Logs/` et `Screenshots/` sont exclus du dépôt.
 - La future commande `-trade` exigera une autorisation explicite et vérifiera le compte.
 

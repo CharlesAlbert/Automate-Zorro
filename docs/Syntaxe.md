@@ -11,7 +11,8 @@ AutomateZorro.exe -commande1 p1, p2 -commande2 -commande3 p1 ...
 ```
 
 - Une **commande** commence par `-` suivi d'une lettre, hors guillemets, en début de ligne
-  ou après un espace. Le nom contient lettres, chiffres, `-` et `_` (`-wait-ready`).
+  ou après un espace. Le nom contient lettres ASCII, chiffres, `-` et `_` (`-wait-ready`) ;
+  pas de lettres accentuées.
 - Les noms sont **insensibles à la casse** (`-Test` = `-test`).
 - Tout ce qui suit le nom, jusqu'à la commande suivante, forme ses **paramètres**,
   séparés par des **virgules**.
@@ -41,7 +42,8 @@ suggestion), nombre ou forme de paramètres incorrects.
 ## Options globales et réglages positionnels
 
 - **Options globales** : elles s'appliquent à toute la séquence, quelle que soit leur
-  position : `-dry-run`, `-verbose`, `-log-dir`, `-process`, `-pid`.
+  position : `-dry-run`, `-verbose`, `-log-dir`, `-process`, `-pid`. Si l'une est répétée,
+  la dernière occurrence s'applique et un avertissement est affiché.
 - **Réglages positionnels** : ils prennent effet à leur place et valent pour les actions
   suivantes : `-on-error`, `-timeout`. Exemple :
 
@@ -74,6 +76,14 @@ L'exécutable lit la ligne brute (`GetCommandLineW`), sans passer par `argv`.
 ```
 
   Le jeton `--%` est retiré par PowerShell avant l'appel.
+
+## Données sensibles
+
+Aucun mot de passe ne doit figurer sur la ligne de commande, qui reste visible dans la
+session (Gestionnaire des tâches, WMI, journal d'audit 4688, historique, fichiers .bat).
+Les commandes déclarées sensibles ont leurs paramètres masqués partout : journal, `-dry-run`
+et extraits affichés avec les erreurs. Les paramètres d'une commande inconnue sont aussi
+masqués dans ces extraits, car une faute de frappe peut viser une commande sensible.
 
 ## Points restant à trancher
 

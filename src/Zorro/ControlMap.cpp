@@ -36,13 +36,14 @@ std::wstring RoleOf(int c)
     }
 }
 
-TextPolicy TextPolicyFor(int c, const std::wstring& className)
+TextPolicy TextPolicyFor(int c, const std::wstring& className, bool directChild)
 {
-    if (c == id::Login || c == id::Password) return TextPolicy::MaskCredential;
+    if (directChild && (c == id::Login || c == id::Password)) return TextPolicy::MaskCredential;
 
     std::wstring cls = ToLower(className);
     if (cls == L"listbox") return TextPolicy::CountOnly;
     if (cls == L"edit" || StartsWith(cls, L"richedit")) {
+        if (!directChild) return TextPolicy::MaskByDefault;
         switch (c) {
         case id::PeriodEdit:
         case id::Slider1Edit:

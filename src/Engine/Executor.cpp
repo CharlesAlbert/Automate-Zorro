@@ -2,6 +2,7 @@
 #include "CommandLine.h"
 #include "Text.h"
 
+#include <algorithm>
 #include <exception>
 
 namespace az {
@@ -31,12 +32,26 @@ ActionResult SafeRun(const CommandSpec& spec, Context& ctx, const Args& args)
     try {
         return spec.run(ctx, args);
     } catch (const std::exception& e) {
-        std::wstring w;
-        for (const char* p = e.what(); *p; ++p) w += static_cast<wchar_t>(static_cast<unsigned char>(*p));
-        return ActionResult::Failure(L"Exception : " + w);
+        return ActionResult::Failure(L"Exception : " + FromUtf8(e.what()));
     } catch (...) {
         return ActionResult::Failure(L"Exception inconnue.");
     }
+}
+
+// Paramètres à masquer dans les extraits de la ligne : ceux des commandes sensibles,
+// et ceux des commandes inconnues (une faute de frappe peut viser une commande sensible).
+bool MustHideArgs(const Registry& reg, const std::wstring& name)
+{
+    const CommandSpec* s = reg.Find(name);
+    return !s || s->sensitiveArgs;
+}
+
+std::vector<MaskRange> SensitiveRanges(const Registry& reg, const std::vector<ParsedCommand>& cmds)
+{
+    std::vector<MaskRange> r;
+    for (const auto& c : cmds)
+        if (c.argsEnd > c.argsBegin && MustHideArgs(reg, c.name)) r.push_back({ c.argsBegin, c.argsEnd });
+    return r;
 }
 
 } // namespace
@@ -48,9 +63,13 @@ int Executor::Run(const std::wstring& text)
     // 1. Analyse syntaxique.
     ParseResult parsed = ParseCommandSequence(text);
     if (!parsed.ok()) {
-        log.Error(L"Erreur de syntaxe au caractère " + std::to_wstring(parsed.error->offset + 1) +
-                  L" : " + parsed.error->message);
-        log.Error(L"\n" + FormatErrorPointer(text, parsed.error->offset));
+        const ParseError& pe = *parsed.error;
+        log.Error(L"Erreur de syntaxe au caractère " + std::to_wstring(pe.offset + 1) + L" : " + pe.message);
+        // Extrait : jamais au-delà de l'erreur (texte non analysé), jamais d'extrait si la
+        // commande en cours d'analyse est sensible ou inconnue (ses paramètres ne sont pas délimités).
+        if (pe.commandName.empty() || !MustHideArgs(registry_, pe.commandName)) {
+            log.Error(L"\n" + FormatErrorPointer(text, pe.offset, SensitiveRanges(registry_, parsed.commands), pe.offset + 1));
+        }
         log.Error(L"Aucune action n'a été exécutée.");
         return ExitSyntaxError;
     }
@@ -65,7 +84,7 @@ int Executor::Run(const std::wstring& text)
             std::wstring sugg = registry_.Suggest(cmd.name);
             if (!sugg.empty()) msg += L" Vouliez-vous dire -" + sugg + L" ?";
             log.Error(msg);
-            log.Error(L"\n" + FormatErrorPointer(text, cmd.offset));
+            log.Error(L"\n" + FormatErrorPointer(text, cmd.offset, SensitiveRanges(registry_, parsed.commands)));
             ++errors;
             continue;
         }
@@ -78,7 +97,9 @@ int Executor::Run(const std::wstring& text)
         }
         if (spec->validate) {
             if (auto problem = spec->validate(cmd.args)) {
-                log.Error(L"Paramètre invalide pour la " + Position(cmd) + L" : " + *problem +
+                // Le message de validation peut citer la valeur : pas pour une commande sensible.
+                log.Error(L"Paramètre invalide pour la " + Position(cmd) + L" : " +
+                          (spec->sensitiveArgs ? std::wstring(L"valeur refusée.") : *problem) +
                           L" Syntaxe : " + spec->syntax);
                 ++errors;
                 continue;
@@ -93,8 +114,12 @@ int Executor::Run(const std::wstring& text)
 
     // 3. Options globales.
     std::vector<Step> sequence;
+    std::vector<std::wstring> seenGlobals;
     for (const auto& s : steps) {
         if (s.spec->kind == CommandKind::Global) {
+            if (std::find(seenGlobals.begin(), seenGlobals.end(), s.spec->name) != seenGlobals.end() && !s.spec->sensitiveArgs)
+                log.Warning(L"Option -" + s.spec->name + L" répétée : la dernière occurrence (" + Position(s.cmd) + L") s'applique.");
+            seenGlobals.push_back(s.spec->name);
             ActionResult r = SafeRun(*s.spec, ctx_, s.cmd.args);
             if (!r.ok) {
                 log.Error(L"Option " + DescribeInvocation(*s.spec, s.cmd.args) + L" : " + r.message);

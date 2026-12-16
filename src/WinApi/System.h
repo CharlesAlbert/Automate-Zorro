@@ -23,12 +23,18 @@ std::filesystem::path ExecutableDirectory();
 // Horodatages locaux.
 std::wstring TimestampForLog();     // 2026-12-16 10:42:07.123
 std::wstring TimestampIso();        // 2026-12-16T10:42:07.123+01:00
-std::wstring TimestampForFile();    // 20261216-104207
+std::wstring TimestampForFile();    // 20261216-104207-123-p4321 (millisecondes et PID : unique par exécution)
 
 // Élévation (administrateur) du processus courant / d'un autre processus.
 bool IsCurrentProcessElevated();
 std::optional<bool> IsProcessElevated(unsigned long pid);
 
 std::wstring LastErrorText(unsigned long code);
+
+// Chemin inexistant : base + extension, ou base-2 + extension, base-3...
+std::filesystem::path UniquePath(const std::filesystem::path& dir, const std::wstring& base, const std::wstring& ext);
+
+// Session Windows du processus courant / d'un processus (nullopt si inconnue).
+std::optional<unsigned long> SessionOf(unsigned long pid);
 
 } // namespace az::win

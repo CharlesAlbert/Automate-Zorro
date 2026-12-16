@@ -8,8 +8,10 @@ namespace az {
 
 namespace {
 
-bool IsNameStart(wchar_t c) { return std::iswalpha(c) != 0; }
-bool IsNameChar(wchar_t c) { return std::iswalnum(c) != 0 || c == L'-' || c == L'_'; }
+// Noms de commande en ASCII uniquement : iswalpha dépend de la locale et de la bibliothèque C.
+bool IsAsciiLetter(wchar_t c) { return (c >= L'a' && c <= L'z') || (c >= L'A' && c <= L'Z'); }
+bool IsNameStart(wchar_t c) { return IsAsciiLetter(c); }
+bool IsNameChar(wchar_t c) { return IsAsciiLetter(c) || (c >= L'0' && c <= L'9') || c == L'-' || c == L'_'; }
 
 // Une commande commence par '-' suivi d'une lettre, hors guillemets,
 // en début de texte ou après un blanc. "-5" ou "-0.5" restent des paramètres.
@@ -50,8 +52,10 @@ ParseResult ParseCommandSequence(const std::wstring& t)
     size_t i = 0;
     const size_t n = t.size();
 
+    std::wstring currentName;
+    size_t currentOffset = 0;
     auto fail = [&](size_t off, const std::wstring& msg) {
-        result.error = ParseError{ off, msg };
+        result.error = ParseError{ off, msg, currentName, currentOffset };
         return result;
     };
 
@@ -66,10 +70,12 @@ ParseResult ParseCommandSequence(const std::wstring& t)
 
         ParsedCommand cmd;
         cmd.offset = i;
+        currentOffset = i;
         cmd.index = result.commands.size() + 1;
         size_t nameStart = i + 1;
         size_t j = nameStart;
         while (j < n && IsNameChar(t[j])) ++j;
+        currentName = ToLower(t.substr(nameStart, j - nameStart));
         if (j < n && !std::iswspace(t[j])) {
             return fail(j, L"Caractère inattendu dans le nom de commande '" +
                                t.substr(i, j - i) + L"'. Séparer la commande de ses paramètres par un espace.");
@@ -149,20 +155,46 @@ ParseResult ParseCommandSequence(const std::wstring& t)
                 cmd.args.push_back(p.value);
             }
         }
+        cmd.argsBegin = j;
+        cmd.argsEnd = k;
         result.commands.push_back(std::move(cmd));
+        currentName.clear();
         i = k;
     }
     return result;
 }
 
-std::wstring FormatErrorPointer(const std::wstring& text, size_t offset)
+std::wstring FormatErrorPointer(const std::wstring& text, size_t offset,
+                                const std::vector<MaskRange>& masks, size_t limit)
 {
-    // Afficher une fenêtre de texte autour de l'erreur pour les lignes longues.
+    // Texte affichable : plages masquées remplacées, coupé à limit.
+    const std::wstring hidden = L"<masqué>";
+    const size_t stop = std::min(limit, text.size());
+    std::wstring shown;
+    size_t shownOffset = std::wstring::npos;
+    for (size_t i = 0; i < stop;) {
+        const MaskRange* m = nullptr;
+        for (const auto& r : masks)
+            if (i == r.begin && r.end > r.begin) { m = &r; break; }
+        if (m) {
+            // Conserver le blanc qui sépare la commande de ses paramètres.
+            if (shownOffset == std::wstring::npos && offset >= i && offset < m->end) shownOffset = shown.size();
+            shown += L" " + hidden + L" ";
+            i = std::min(m->end, stop);
+            continue;
+        }
+        if (i == offset) shownOffset = shown.size();
+        shown += text[i];
+        ++i;
+    }
+    if (shownOffset == std::wstring::npos) shownOffset = shown.size();
+
+    // Fenêtre autour de l'erreur pour les lignes longues.
     const size_t before = 50, after = 30;
-    size_t start = offset > before ? offset - before : 0;
-    size_t end = std::min(text.size(), offset + after);
-    std::wstring line = (start > 0 ? L"..." : L"") + text.substr(start, end - start) + (end < text.size() ? L"..." : L"");
-    size_t caret = (offset - start) + (start > 0 ? 3 : 0);
+    size_t start = shownOffset > before ? shownOffset - before : 0;
+    size_t end = std::min(shown.size(), shownOffset + after);
+    std::wstring line = (start > 0 ? L"..." : L"") + shown.substr(start, end - start) + (end < shown.size() ? L"..." : L"");
+    size_t caret = (shownOffset - start) + (start > 0 ? 3 : 0);
     return L"  " + line + L"\n  " + std::wstring(caret, L' ') + L"^";
 }
 
