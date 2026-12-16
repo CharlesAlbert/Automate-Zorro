@@ -121,4 +121,69 @@ std::optional<std::wstring> WriteRefusalForTitle(const std::wstring& title)
            L") : modification refusée. Lancer -inspect et faire valider la cartographie des contrôles.";
 }
 
+const PeriodScale& ValidatedPeriodScale()
+{
+    // Relevé par -period-scale sur la VM le 16/12/2026 (Zorro64 3.11), positions 1..19.
+    static const PeriodScale scale{ 1, { L"1", L"2", L"3", L"4", L"5", L"10", L"15", L"20", L"30", L"45",
+                                         L"60", L"90", L"120", L"180", L"240", L"360", L"480", L"720", L"1440" } };
+    return scale;
+}
+
+bool SameDisplayedValue(const std::wstring& a, const std::wstring& b)
+{
+    auto x = ParseDouble(Trim(a));
+    auto y = ParseDouble(Trim(b));
+    if (x && y) return *x == *y;
+    return IEquals(Trim(a), Trim(b));
+}
+
+std::optional<std::wstring> ValidatePeriodValue(const std::wstring& value)
+{
+    auto v = ParseDouble(Trim(value));
+    if (!v || !(*v > 0)) return L"'" + value + L"' : période positive attendue (valeur affichée par Zorro, ex. 60).";
+    return std::nullopt;
+}
+
+std::optional<std::wstring> ScaleProblem(const std::vector<std::wstring>& values)
+{
+    for (size_t i = 0; i < values.size(); ++i)
+        for (size_t j = i + 1; j < values.size(); ++j)
+            if (SameDisplayedValue(values[i], values[j]))
+                return L"échelle ambiguë : la valeur « " + Trim(values[i]) + L" » apparaît aux rangs " +
+                       std::to_wstring(i + 1) + L" et " + std::to_wstring(j + 1) + L".";
+    return std::nullopt;
+}
+
+PeriodLookup PositionForPeriod(const PeriodScale& scale, long trackMin, long trackMax, const std::wstring& wanted)
+{
+    PeriodLookup r;
+    if (scale.values.empty()) {
+        r.error = L"échelle du curseur Period non relevée pour cette version de Zorro : lancer -period-scale "
+                  L"et transmettre le résultat pour qu'elle soit validée.";
+        return r;
+    }
+    if (auto problem = ScaleProblem(scale.values)) { r.error = *problem + L" Conversion refusée."; return r; }
+    const long last = scale.firstPosition + static_cast<long>(scale.values.size()) - 1;
+    if (trackMin != scale.firstPosition || trackMax != last) {
+        r.error = L"la plage du curseur Period (" + std::to_wstring(trackMin) + L".." + std::to_wstring(trackMax) +
+                  L") ne correspond pas à l'échelle validée (" + std::to_wstring(scale.firstPosition) + L".." +
+                  std::to_wstring(last) + L") : refus. Relancer -period-scale.";
+        return r;
+    }
+    for (size_t i = 0; i < scale.values.size(); ++i) {
+        if (SameDisplayedValue(scale.values[i], wanted)) {
+            r.ok = true;
+            r.position = scale.firstPosition + static_cast<long>(i);
+            return r;
+        }
+    }
+    r.error = L"période « " + Trim(wanted) + L" » absente de l'échelle de Zorro : " + FormatPeriodScale(scale.values) + L".";
+    return r;
+}
+
+std::wstring FormatPeriodScale(const std::vector<std::wstring>& values)
+{
+    return Join(values, L", ");
+}
+
 } // namespace az::zorro

@@ -479,6 +479,34 @@ SliderIds SliderControls(int number)
     return { zid::Slider3Label, zid::Slider3, zid::Slider3Edit };
 }
 
+// Texte d'un contrôle enfant direct non sensible (libellé, valeur affichée d'un curseur).
+std::wstring ReadDirectText(const LiveWindow& lw, int id)
+{
+    auto it = lw.byId.find(id);
+    if (it == lw.byId.end()) return L"<absent>";
+    auto t = win::ReadControlText(it->second.handle);
+    return t ? *t : L"<illisible>";
+}
+
+// Déplace un curseur : TBM_SETPOS, notification à Zorro, attente, relecture de la position.
+// Renvoie un message d'erreur, ou rien si la position relue est celle demandée.
+std::optional<std::wstring> MoveTrackBar(Context& ctx, const LiveWindow& lw, const win::WindowInfo& track,
+                                         const std::wstring& name, long position)
+{
+    win::MessageResult set = win::SetTrackBarPosition(track.handle, position);
+    if (!set.ok) return Uncertain(L"positionnement du curseur " + name, set);
+    win::MessageResult notify = win::NotifyTrackBarPosition(lw.target.mainWindow.handle, track.handle, position,
+                                                            win::IsVerticalTrackBar(track.style), NotifyTimeoutMs(ctx));
+    if (!notify.ok) return Uncertain(L"Zorro n'a pas traité le déplacement de " + name, notify);
+    if (ctx.sleep) ctx.sleep(kSettleSeconds);
+    win::TrackBarState after = win::ReadTrackBar(track.handle);
+    if (!after.ok) return L"relecture du curseur " + name + L" : " + after.error;
+    if (after.position != position)
+        return L"Zorro n'a pas conservé la position : " + name + L" est en " + std::to_wstring(after.position) +
+               L" au lieu de " + std::to_wstring(position) + L".";
+    return std::nullopt;
+}
+
 ActionResult SetSlider(Context& ctx, const Args& a)
 {
     std::wstring error;
@@ -493,14 +521,7 @@ ActionResult SetSlider(Context& ctx, const Args& a)
     const win::WindowInfo* track = Usable(*lw, ids.track, L"Le curseur " + name, L"msctls_trackbar32", failure);
     if (!track) return failure;
     if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Modification refusée.");
-
-    auto readText = [&](int id) -> std::wstring {
-        auto it = lw->byId.find(id);
-        if (it == lw->byId.end()) return L"<absent>";
-        auto t = win::ReadControlText(it->second.handle);
-        return t ? *t : L"<illisible>";
-    };
-    const std::wstring label = readText(ids.label);
+    const std::wstring label = ReadDirectText(*lw, ids.label);
 
     win::TrackBarState before = win::ReadTrackBar(track->handle);
     if (!before.ok) return ActionResult::Failure(L"lecture du curseur " + name + L" : " + before.error);
@@ -510,23 +531,114 @@ ActionResult SetSlider(Context& ctx, const Args& a)
                                      std::to_wstring(before.maximum) + L".");
     if (req->position == before.position)
         return ActionResult::Success(name + L" (« " + label + L" ») déjà en position " + std::to_wstring(req->position) +
-                                     L", valeur affichée " + readText(ids.edit) + L" : rien à faire");
+                                     L", valeur affichée " + ReadDirectText(*lw, ids.edit) + L" : rien à faire");
 
     ctx.log.Info(L"    " + name + L" (« " + label + L" ») : position " + std::to_wstring(before.position) + L" -> " +
-                 std::to_wstring(req->position) + L" (valeur affichée avant : " + readText(ids.edit) + L")");
-    win::MessageResult set = win::SetTrackBarPosition(track->handle, req->position);
-    if (!set.ok) return ActionResult::Failure(Uncertain(L"positionnement du curseur " + name, set));
-    win::MessageResult notify = win::NotifyTrackBarPosition(lw->target.mainWindow.handle, track->handle, req->position,
-                                                            win::IsVerticalTrackBar(track->style), NotifyTimeoutMs(ctx));
-    if (!notify.ok) return ActionResult::Failure(Uncertain(L"Zorro n'a pas traité le déplacement de " + name, notify));
+                 std::to_wstring(req->position) + L" (valeur affichée avant : " + ReadDirectText(*lw, ids.edit) + L")");
+    if (auto e = MoveTrackBar(ctx, *lw, *track, name, req->position)) return ActionResult::Failure(*e);
+    return ActionResult::Success(name + L" = position " + std::to_wstring(req->position) + L", valeur affichée " +
+                                 ReadDirectText(*lw, ids.edit));
+}
 
-    if (ctx.sleep) ctx.sleep(kSettleSeconds);
-    win::TrackBarState after = win::ReadTrackBar(track->handle);
-    if (!after.ok) return ActionResult::Failure(L"relecture du curseur " + name + L" : " + after.error);
-    if (after.position != req->position)
-        return ActionResult::Failure(L"Zorro n'a pas conservé la position : " + name + L" est en " +
-                                     std::to_wstring(after.position) + L" au lieu de " + std::to_wstring(req->position) + L".");
-    return ActionResult::Success(name + L" = position " + std::to_wstring(req->position) + L", valeur affichée " + readText(ids.edit));
+// ---------------------------------------------------------------------------
+// -period-scale et -period
+
+constexpr long kMaxScalePositions = 100; // au-delà, curseur inattendu : refus
+
+ActionResult PeriodScaleScan(Context& ctx, const Args&)
+{
+    namespace zid = zorro::id;
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const win::WindowInfo* track = Usable(*lw, zid::PeriodSlider, L"Le curseur Period", L"msctls_trackbar32", failure);
+    if (!track) return failure;
+    if (!lw->byId.count(zid::PeriodEdit)) return ActionResult::Failure(L"valeur du curseur Period (ID 1054) introuvable.");
+    if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Relevé refusé.");
+
+    win::TrackBarState before = win::ReadTrackBar(track->handle);
+    if (!before.ok) return ActionResult::Failure(L"lecture du curseur Period : " + before.error);
+    if (before.maximum < before.minimum || before.maximum - before.minimum + 1 > kMaxScalePositions)
+        return ActionResult::Failure(L"plage du curseur Period inattendue (" + std::to_wstring(before.minimum) + L".." +
+                                     std::to_wstring(before.maximum) + L") : relevé refusé.");
+    const std::wstring originalValue = ReadDirectText(*lw, zid::PeriodEdit);
+    ctx.log.Info(L"    Period : position " + std::to_wstring(before.position) + L", valeur " + originalValue +
+                 L" ; relevé des positions " + std::to_wstring(before.minimum) + L".." + std::to_wstring(before.maximum));
+
+    std::vector<std::wstring> values;
+    std::optional<std::wstring> problem;
+    for (long p = before.minimum; p <= before.maximum && !problem; ++p) {
+        // Zorro revérifié avant chaque déplacement : un Test lancé pendant le relevé l'interrompt.
+        if (auto busy = NotIdle(*lw)) {
+            const std::wstring where = p == before.minimum ? std::wstring(L"avant le premier déplacement")
+                                                           : L"en position " + std::to_wstring(p - 1);
+            return ActionResult::Failure(*busy + L" Relevé interrompu " + where + L" ; le curseur n'est plus déplacé pendant un calcul. Remettre Period à " +
+                                         originalValue + L" (position " + std::to_wstring(before.position) +
+                                         L") une fois Zorro au repos.");
+        }
+        problem = MoveTrackBar(ctx, *lw, *track, L"Period", p);
+        if (problem) break;
+        values.push_back(Trim(ReadDirectText(*lw, zid::PeriodEdit)));
+        ctx.log.Info(L"    position " + std::to_wstring(p) + L" : " + values.back());
+    }
+
+    // Retour à la position d'origine, même après un échec, si Zorro est toujours au repos.
+    if (auto busy = NotIdle(*lw))
+        return ActionResult::Failure(*busy + L" Retour à la position d'origine non tenté : remettre Period à " +
+                                     originalValue + L" (position " + std::to_wstring(before.position) + L") une fois Zorro au repos.");
+    std::optional<std::wstring> restore = MoveTrackBar(ctx, *lw, *track, L"Period", before.position);
+    const std::wstring restoredValue = ReadDirectText(*lw, zid::PeriodEdit);
+    if (restore)
+        return ActionResult::Failure((problem ? *problem + L" " : std::wstring()) + L"Retour à la position d'origine " +
+                                     std::to_wstring(before.position) + L" impossible : " + *restore);
+    if (!zorro::SameDisplayedValue(restoredValue, originalValue))
+        return ActionResult::Failure(L"curseur remis en position " + std::to_wstring(before.position) + L" mais la valeur affichée est " +
+                                     restoredValue + L" au lieu de " + originalValue + L" : vérifier Zorro.");
+    if (problem) return ActionResult::Failure(*problem + L" Curseur remis en position d'origine.");
+
+    if (auto ambiguous = zorro::ScaleProblem(values)) ctx.log.Warning(L"    " + *ambiguous + L" Elle ne pourra pas être validée en l'état.");
+    ctx.log.Info(L"    Échelle (positions " + std::to_wstring(before.minimum) + L".." + std::to_wstring(before.maximum) +
+                 L") : " + zorro::FormatPeriodScale(values));
+    return ActionResult::Success(L"échelle relevée (" + std::to_wstring(values.size()) + L" positions), Period remis à " +
+                                 restoredValue);
+}
+
+ActionResult SetPeriod(Context& ctx, const Args& a)
+{
+    namespace zid = zorro::id;
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const win::WindowInfo* track = Usable(*lw, zid::PeriodSlider, L"Le curseur Period", L"msctls_trackbar32", failure);
+    if (!track) return failure;
+    if (!lw->byId.count(zid::PeriodEdit)) return ActionResult::Failure(L"valeur du curseur Period (ID 1054) introuvable.");
+    if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Modification refusée.");
+
+    win::TrackBarState before = win::ReadTrackBar(track->handle);
+    if (!before.ok) return ActionResult::Failure(L"lecture du curseur Period : " + before.error);
+    zorro::PeriodLookup lookup = zorro::PositionForPeriod(zorro::ValidatedPeriodScale(), before.minimum, before.maximum, a[0]);
+    if (!lookup.ok) return ActionResult::Failure(lookup.error);
+
+    const std::wstring shownBefore = ReadDirectText(*lw, zid::PeriodEdit);
+    if (lookup.position == before.position) {
+        if (!zorro::SameDisplayedValue(shownBefore, a[0]))
+            return ActionResult::Failure(L"Period en position " + std::to_wstring(before.position) + L" affiche " + shownBefore +
+                                         L" au lieu de " + Trim(a[0]) + L" : échelle à revérifier (-period-scale).");
+        return ActionResult::Success(L"Period déjà à " + shownBefore + L" : rien à faire");
+    }
+
+    ctx.log.Info(L"    Period : " + shownBefore + L" (position " + std::to_wstring(before.position) + L") -> " + Trim(a[0]) +
+                 L" (position " + std::to_wstring(lookup.position) + L")");
+    if (auto e = MoveTrackBar(ctx, *lw, *track, L"Period", lookup.position)) return ActionResult::Failure(*e);
+    const std::wstring shownAfter = ReadDirectText(*lw, zid::PeriodEdit);
+    if (!zorro::SameDisplayedValue(shownAfter, a[0])) {
+        // Échelle fausse : on remet la position d'origine plutôt que de laisser une valeur inattendue.
+        auto restore = MoveTrackBar(ctx, *lw, *track, L"Period", before.position);
+        return ActionResult::Failure(L"Period affiche " + shownAfter + L" au lieu de " + Trim(a[0]) + L" : échelle à revérifier (-period-scale). " +
+                                     (restore ? L"Retour à la position d'origine impossible : " + *restore
+                                              : L"Position d'origine rétablie (" + ReadDirectText(*lw, zid::PeriodEdit) + L")."));
+    }
+    return ActionResult::Success(L"Period = " + shownAfter);
 }
 
 } // namespace
@@ -534,7 +646,7 @@ ActionResult SetSlider(Context& ctx, const Args& a)
 void RegisterZorroActions(Registry& r)
 {
     const std::wstring global = L"1. Moteur";
-    const std::wstring diag = L"2. Diagnostic Zorro (lecture seule)";
+    const std::wstring diag = L"2. Diagnostic Zorro";
     {
         CommandSpec s;
         s.name = L"process"; s.category = global; s.syntax = L"-process <nom>";
@@ -625,6 +737,32 @@ void RegisterZorroActions(Registry& r)
             return std::nullopt;
         };
         s.run = SetSlider;
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"period"; s.category = settings; s.syntax = L"-period <valeur>";
+        s.summary = L"Règle le curseur Period sur une valeur affichée par Zorro (ex. 60).";
+        s.details =
+            L"    La valeur est convertie en position d'après l'échelle validée (relevée par\n"
+            L"    -period-scale), puis relue : si Zorro affiche autre chose, la position d'origine\n"
+            L"    est rétablie et la commande échoue.";
+        s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidatePeriodValue(a[0]); };
+        s.run = SetPeriod;
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"period-scale"; s.category = diag; s.syntax = L"-period-scale";
+        s.summary = L"Relève l'échelle du curseur Period ; DÉPLACE temporairement le curseur.";
+        s.details =
+            L"    Parcourt chaque position du curseur, note la valeur affichée par Zorro, puis\n"
+            L"    rétablit la position d'origine et vérifie la valeur. Sert à valider l'échelle\n"
+            L"    utilisée par -period pour une version de Zorro. À lancer sur compte Demo,\n"
+            L"    script à l'arrêt ; le relevé s'interrompt si Zorro devient occupé.";
+        s.modifiesZorro = true;
+        s.run = PeriodScaleScan;
         r.Add(s);
     }
 }

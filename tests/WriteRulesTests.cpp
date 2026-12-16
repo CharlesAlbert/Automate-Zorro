@@ -102,3 +102,69 @@ TEST(Write_VersionValideeSeulement)
     CHECK(WriteRefusalForTitle(L"Zorro 3.11 - x").has_value());  // 32 bits : non validé
     CHECK(WriteRefusalForTitle(L"Sans titre").has_value());
 }
+
+TEST(Period_ValeurAffichee)
+{
+    CHECK(SameDisplayedValue(L"60", L" 60 "));
+    CHECK(SameDisplayedValue(L"60", L"60.0"));
+    CHECK(!SameDisplayedValue(L"60", L"6"));
+    CHECK(SameDisplayedValue(L"1D", L"1d"));
+    CHECK(!ValidatePeriodValue(L"60").has_value());
+    CHECK(!ValidatePeriodValue(L"0.5").has_value());
+    CHECK(ValidatePeriodValue(L"0").has_value());
+    CHECK(ValidatePeriodValue(L"-5").has_value());
+    CHECK(ValidatePeriodValue(L"1h").has_value());
+}
+
+TEST(Period_RechercheDansEchelle)
+{
+    PeriodScale scale{ 1, { L"1", L"5", L"15", L"60", L"240", L"1440" } };
+    auto r = PositionForPeriod(scale, 1, 6, L"60");
+    CHECK(r.ok);
+    CHECK_EQ(r.position, 4L);
+    CHECK_EQ(PositionForPeriod(scale, 1, 6, L"1").position, 1L);
+    auto absent = PositionForPeriod(scale, 1, 6, L"30");
+    CHECK(!absent.ok);
+    CHECK(absent.error.find(L"1, 5, 15, 60, 240, 1440") != std::wstring::npos);
+    // Plage du curseur différente de l'échelle : refus.
+    CHECK(!PositionForPeriod(scale, 1, 19, L"60").ok);
+    CHECK(!PositionForPeriod(scale, 0, 5, L"60").ok);
+}
+
+TEST(Period_EchelleNonReleveeRefusee)
+{
+    PeriodScale empty{ 1, {} };
+    auto r = PositionForPeriod(empty, 1, 19, L"60");
+    CHECK(!r.ok);
+    CHECK(r.error.find(L"-period-scale") != std::wstring::npos);
+}
+
+TEST(Period_EchelleAmbigueRefusee)
+{
+    CHECK(!ScaleProblem({ L"1", L"5", L"60" }).has_value());
+    CHECK(!ScaleProblem({}).has_value());
+    auto dup = ScaleProblem({ L"1", L"60", L"60.0" });
+    CHECK(dup.has_value() && dup->find(L"rangs 2 et 3") != std::wstring::npos);
+    PeriodScale scale{ 1, { L"1", L"60", L"60" } };
+    auto r = PositionForPeriod(scale, 1, 3, L"1");
+    CHECK(!r.ok);
+    CHECK(r.error.find(L"ambiguë") != std::wstring::npos);
+}
+
+TEST(Period_EchelleValideeSansDoublon)
+{
+    CHECK(!ScaleProblem(ValidatedPeriodScale().values).has_value());
+}
+
+TEST(Period_EchelleZorro311)
+{
+    const PeriodScale& scale = ValidatedPeriodScale();
+    CHECK_EQ(scale.values.size(), size_t(19));
+    // Point connu par l'inventaire du 16/12/2026 : position 11 -> 60.
+    auto r = PositionForPeriod(scale, 1, 19, L"60");
+    CHECK(r.ok);
+    CHECK_EQ(r.position, 11L);
+    CHECK_EQ(PositionForPeriod(scale, 1, 19, L"1").position, 1L);
+    CHECK_EQ(PositionForPeriod(scale, 1, 19, L"1440").position, 19L);
+    CHECK(!PositionForPeriod(scale, 1, 19, L"25").ok);
+}

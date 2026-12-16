@@ -51,6 +51,9 @@ jobs:
           Expect 3 '-slider 4, 10'
           Expect 3 '-slider 1, 2.5'
           Expect 2 '-process AucunProcessus -select Workshop4'
+          Expect 0 '-dry-run -period 60 -period-scale'
+          Expect 3 '-period abc'
+          Expect 3 '-period 0'
 
       - name: Tests de fumée (configuration .ini)
         shell: pwsh

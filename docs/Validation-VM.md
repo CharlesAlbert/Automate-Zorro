@@ -141,3 +141,48 @@ commandes de la procédure ci-dessus ont donné le résultat attendu.
 - Zorro réagit comme après un choix à la souris (seule la notification `CBN_SELCHANGE`
   est envoyée) ; Test lancé à la main ensuite sur le script choisi ; `-select` refusé
   pendant un Test (« Zorro semble occupé »).
+
+## Essai de Period (version 2.0.0-alpha.5)
+
+Mêmes précautions : **Account sur Demo**, aucun script en cours, noter la valeur de Period.
+Sous PowerShell, garder `--%`.
+
+```powershell
+.\AutomateZorro.exe --% -status -period-scale -status
+.\AutomateZorro.exe --% -period 60
+```
+
+Résultats attendus :
+1. `-period-scale` parcourt les positions 1 à 19, affiche la valeur de chacune, puis remet
+   Period à sa valeur d'origine ; les deux `-status` montrent la même valeur de Period ;
+2. `-period 60` est refusé : « échelle du curseur Period non relevée » (normal à ce stade).
+
+À me renvoyer : la ligne « Échelle (positions 1..19) : … » du journal. Je l'inscrirai dans le
+programme ; `-period` sera alors utilisable et sera essayé dans un second temps.
+
+À observer : aucun dialogue ne s'ouvre ; la fenêtre de messages ne montre pas d'erreur
+pendant le relevé.
+
+### Résultat du relevé (16/12/2026, Zorro64 3.11)
+
+`-period-scale` : « Échelle (positions 1..19) : 1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60, 90,
+120, 180, 240, 360, 480, 720, 1440 ». Cohérent avec l'inventaire (position 11 -> 60).
+Échelle inscrite dans `ValidatedPeriodScale()`.
+
+### Essai de -period (échelle inscrite)
+
+```powershell
+.\AutomateZorro.exe --% -status -period 240 -status
+.\AutomateZorro.exe --% -period 240
+.\AutomateZorro.exe --% -period 25
+.\AutomateZorro.exe --% -period 60 -status
+```
+
+Résultats attendus : Period passe à 240 (le second `-status` le montre) ; « déjà à 240 :
+rien à faire » ; refus de 25 avec la liste des valeurs possibles ; retour à 60.
+
+### Résultat de l'essai de -period (16/12/2026, Zorro64 3.11)
+
+Essai réalisé par le demandeur (compte Demo, PowerShell avec `--%`) : les quatre commandes
+ont donné le résultat attendu (passage à 240 confirmé par `-status`, « rien à faire »,
+refus de 25 avec la liste des valeurs, retour à 60).
