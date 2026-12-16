@@ -305,17 +305,16 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
   complète et « Résultat ajouté à Essais.csv ».
 - `Essais.csv` : en-tête et 2 lignes conformes (Period 60 puis 240, nombres en virgule
   décimale, perte rangée en Profit négatif -325).
-- Les deux Tests donnent exactement les mêmes chiffres en 60 et en 240. Period a bien été
-  changé dans la fenêtre : la valeur affichée par Zorro (relue) est passée à 240, ce que Zorro
-  écrit lui-même en réponse au déplacement. **Cause non confirmée** : soit le script fixe
-  lui-même BarPeriod (qui l'emporte sur la fenêtre), soit Zorro n'a pas repris la période
-  dans son état interne malgré l'affichage. Tant que l'essai ci-dessous n'est pas fait,
-  `-period` n'est pas considéré comme validé pour le calcul.
+- Les deux Tests donnent exactement les mêmes chiffres en 60 et en 240 : `CA_Swing_SRD` ne
+  suit pas le réglage Period de la fenêtre (son source fixe BarPeriod à 60,
+  vérifié par le demandeur).
+  L'essai décisif ci-dessous montre que `-period` est bien pris en compte par Zorro pour le
+  calcul.
 - `-action Chart`, avec `ActionsAutorisees=Chart` : sélection faite, aucune ligne de message
   ni calcul en 5 s, d'où l'avertissement puis « OK : Action Chart lancée, sans suivi »
   (code 0). Ce comportement est celui décidé pour une action sans trace.
 
-### Essai décisif de -period (à faire)
+### Essai décisif de -period
 
 1. Chercher `BarPeriod =` dans le source de `CA_Swing_SRD` (`.cpp`). S'il y figure, la
    première cause est la bonne.
@@ -333,3 +332,27 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
    Attendu : « AZ_Period : BarPeriod 240 » puis « AZ_Period : BarPeriod 60 ». Si la souris
    donnait 240 et que l'outil donne 60, la notification envoyée par `-period` ne suffit pas
    et sera revue.
+
+### Résultat de l'essai décisif (16/12/2026, Zorro64 3.11, compte Demo)
+
+`AZ_Period.cpp` compilé en DLL par le demandeur, Period déjà à 240 dans la fenêtre :
+
+```text
+.\AutomateZorro.exe --% -select AZ_Period -period 240 -test 30 -period 60 -test 30
+[3/5] -test 30   ->  AZ_Period : BarPeriod 240   (Test terminé en 4 s)
+[4/5] -period 60 ->  Period : 240 (position 15) -> 60 (position 11)
+[5/5] -test 30   ->  AZ_Period : BarPeriod 60    (Test terminé en 4 s)
+```
+
+Le réglage de la fenêtre est vu par le script dès `main()`, et le déplacement fait par
+`-period` (240 vers 60) est repris par Zorro pour le Test suivant : **-period est validé pour
+le calcul**. Les chiffres identiques de `CA_Swing_SRD` viennent donc du script : le
+demandeur a vérifié que son source fixe BarPeriod à 60, ce qui l'emporte sur le réglage
+Period de la fenêtre. Exe utilisé : 2.0.0-alpha.7 (avant l'affichage du
+compilateur par `-version`).
+
+### Version 2.0.0-alpha.8 compilée sur la VM (16/12/2026)
+
+- Compilée avec VS 2026 sans reciblage : après ouverture puis fermeture de la solution,
+  `git status` ne montre ni `.sln` ni `.vcxproj` modifié.
+- `-version` : « AutomateZorro 2.0.0-alpha.8 (MSVC 19.52.37029) » (outils v145).
