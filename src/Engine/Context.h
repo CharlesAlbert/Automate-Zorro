@@ -8,6 +8,7 @@
 
 #include <map>
 #include <string>
+#include <vector>
 #include <functional>
 
 namespace az {
@@ -36,6 +37,10 @@ struct Context {
 
     // Délai par défaut de -test et -train (clé RunTimeout du .ini ; décision du demandeur : 600 s).
     double runTimeoutSeconds = 600.0;
+
+    // Codes d'erreur Zorro tolérés par -test/-train (clé ErreursTolerees, ex. « 047 »).
+    // Défaut : aucun, toute ligne « Error » fait échouer la commande.
+    std::vector<std::wstring> toleratedErrors;
 
     // Questions posées à l'utilisateur pour la politique "ask".
     // Renvoie le caractère choisi (minuscule) ou 0 si aucune console interactive.

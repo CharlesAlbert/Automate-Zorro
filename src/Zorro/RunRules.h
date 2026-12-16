@@ -64,10 +64,15 @@ private:
 int NewLinesStart(int countBefore, const std::optional<std::wstring>& lastBefore, int countAfter,
                   const std::optional<std::wstring>& lineNow);
 
-enum class MessageKind { Info, Warning, Error };
+enum class MessageKind { Info, Warning, Error, ToleratedError };
+
+// Code à trois chiffres d'une ligne « Error 047: ... » (« 047 »), ou std::nullopt.
+std::optional<std::wstring> ZorroErrorCode(const std::wstring& line);
 
 // Les messages d'erreur de Zorro commencent par « Error » (ex. « Error 047: ... »),
-// les avertissements par « Warning ».
-MessageKind ClassifyMessage(const std::wstring& line);
+// les avertissements par « Warning ». Une erreur dont le code figure dans tolerated
+// (clé ErreursTolerees du .ini, codes sur trois chiffres) est ToleratedError : signalée
+// sans faire échouer la commande. Une erreur sans code n'est jamais tolérée.
+MessageKind ClassifyMessage(const std::wstring& line, const std::vector<std::wstring>& tolerated = {});
 
 } // namespace az::zorro

@@ -102,6 +102,10 @@ void ParseGeneral(const IniSection& s, Configuration& c)
             auto d = ParseDouble(e.value);
             if (!d || !(*d > 0) || *d > 86400) { err(L"RunTimeout : '" + e.value + L"' n'est pas une durée en secondes (supérieure à 0, au plus 86400)."); continue; }
             c.options[L"run-timeout"] = { Trim(e.value), e.line };
+        } else if (key == L"erreurstolerees") {
+            auto codes = ParseErrorCodes(e.value);
+            if (!codes) { err(L"ErreursTolerees : '" + e.value + L"' n'est pas une liste de codes d'erreur Zorro (ex. 047, 048)."); continue; }
+            c.options[L"tolerated-errors"] = { Join(*codes, L","), e.line };
         } else if (key == L"logdir") {
             if (e.value.empty()) { err(L"LogDir : valeur vide."); continue; }
             c.options[L"log-dir"] = { e.value, e.line };
@@ -109,7 +113,7 @@ void ParseGeneral(const IniSection& s, Configuration& c)
             if (e.value.empty()) { err(L"Process : valeur vide."); continue; }
             c.options[L"process"] = { e.value, e.line };
         } else {
-            err(L"Clé '" + e.key + L"' inconnue dans [AutomateZorro] (OnError, Timeout, RunTimeout, LogDir, Process).");
+            err(L"Clé '" + e.key + L"' inconnue dans [AutomateZorro] (OnError, Timeout, RunTimeout, ErreursTolerees, LogDir, Process).");
         }
     }
 }
@@ -183,6 +187,21 @@ void ParseTrain(const IniSection& s, Configuration& c)
 }
 
 } // namespace
+
+std::optional<std::vector<std::wstring>> ParseErrorCodes(const std::wstring& value)
+{
+    auto items = SplitList(value);
+    if (!items) return std::nullopt;
+    std::vector<std::wstring> codes;
+    for (const auto& item : *items) {
+        if (item.empty() || item.size() > 3) return std::nullopt;
+        for (wchar_t ch : item)
+            if (ch < L'0' || ch > L'9') return std::nullopt;
+        std::wstring code = std::wstring(3 - item.size(), L'0') + item;
+        if (std::find(codes.begin(), codes.end(), code) == codes.end()) codes.push_back(code);
+    }
+    return codes;
+}
 
 Configuration NoConfiguration()
 {

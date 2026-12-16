@@ -72,10 +72,29 @@ int NewLinesStart(int countBefore, const std::optional<std::wstring>& lastBefore
     return countBefore;
 }
 
-MessageKind ClassifyMessage(const std::wstring& line)
+std::optional<std::wstring> ZorroErrorCode(const std::wstring& line)
 {
     const std::wstring t = ToLower(Trim(line));
-    if (StartsWith(t, L"error")) return MessageKind::Error;
+    if (!StartsWith(t, L"error")) return std::nullopt;
+    size_t i = 5;
+    while (i < t.size() && t[i] == L' ') ++i;
+    size_t j = i;
+    while (j < t.size() && t[j] >= L'0' && t[j] <= L'9') ++j;
+    if (j == i || j - i > 3) return std::nullopt;
+    if (j < t.size() && t[j] != L':' && t[j] != L' ') return std::nullopt;
+    std::wstring code = t.substr(i, j - i);
+    return std::wstring(3 - code.size(), L'0') + code;
+}
+
+MessageKind ClassifyMessage(const std::wstring& line, const std::vector<std::wstring>& tolerated)
+{
+    const std::wstring t = ToLower(Trim(line));
+    if (StartsWith(t, L"error")) {
+        if (auto code = ZorroErrorCode(line))
+            for (const auto& c : tolerated)
+                if (c == *code) return MessageKind::ToleratedError;
+        return MessageKind::Error;
+    }
     if (StartsWith(t, L"warning")) return MessageKind::Warning;
     return MessageKind::Info;
 }

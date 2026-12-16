@@ -116,3 +116,18 @@ TEST(Run_TypeDeMessage)
     CHECK(ClassifyMessage(L"Test: Workshop4 EUR/USD 2020..2024") == MessageKind::Info);
     CHECK(ClassifyMessage(L"No error") == MessageKind::Info);
 }
+
+TEST(Run_CodeErreurEtTolerance)
+{
+    CHECK(ZorroErrorCode(L"Error 047: AC no 2024 history") == std::optional<std::wstring>(L"047"));
+    CHECK(ZorroErrorCode(L"error 47 : x") == std::optional<std::wstring>(L"047"));
+    CHECK(!ZorroErrorCode(L"Error: file not found").has_value());
+    CHECK(!ZorroErrorCode(L"Error 1234: x").has_value());
+    CHECK(!ZorroErrorCode(L"Error 04x: x").has_value());
+    CHECK(!ZorroErrorCode(L"Test: Workshop4").has_value());
+    const std::vector<std::wstring> tol = { L"047" };
+    CHECK(ClassifyMessage(L"Error 047: AC no 2024 history (History\\AC_2024.t6)....", tol) == MessageKind::ToleratedError);
+    CHECK(ClassifyMessage(L"Error 048: x", tol) == MessageKind::Error);
+    CHECK(ClassifyMessage(L"Error: sans code", tol) == MessageKind::Error);
+    CHECK(ClassifyMessage(L"Error 047: x") == MessageKind::Error); // défaut : rien n'est toléré
+}

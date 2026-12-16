@@ -227,3 +227,13 @@ autre script doit être refusé (« aucune section [Train] ne correspond »).
 moins, ni en double) ? Un dialogue s'est-il ouvert ? Des lignes « Nouvelle fenêtre de Zorro
 … ignorée » sont-elles apparues (classe et titre) ? Au premier lancement d'un script (compilation),
 `-test` a-t-il bien attendu la fin réelle du calcul ?
+
+### Premier essai de -test (16/12/2026, Zorro64 3.11, compte Demo)
+
+- `-test 60` sur CA_Swing_SRD : clic, fin détectée en 9 s, 14 lignes de messages journalisées ;
+  échec à cause de `Error 047: AC no 2024 history` alors que le backtest a continué (2025..2026)
+  jusqu'au résultat. Décision du demandeur : clé `ErreursTolerees` dans le `.ini`, avec `047`.
+- `-test 5` : « toujours en cours après 5 s : calcul NON interrompu », conforme.
+
+À refaire avec `ErreursTolerees=047` dans `[AutomateZorro]` : `-test 60` doit réussir, la ligne
+Error 047 apparaissant en avertissement « erreur tolérée ».

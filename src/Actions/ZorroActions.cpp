@@ -766,7 +766,7 @@ ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, co
     const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 
     // Lignes ajoutées pendant le calcul.
-    int errors = 0, warnings = 0;
+    int errors = 0, warnings = 0, tolerated = 0;
     std::wstring firstError;
     int newLines = 0;
     if (messages) {
@@ -781,13 +781,17 @@ ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, co
             if (start == 0 && countBefore > 0) ctx.log.Info(L"    (fenêtre de messages vidée ou renouvelée : toutes les lignes sont reprises)");
             ctx.log.Info(L"    Messages de Zorro (" + std::to_wstring(lines.lines.size()) + L" ligne(s)) :");
             for (const auto& line : lines.lines) {
-                switch (zorro::ClassifyMessage(line)) {
+                switch (zorro::ClassifyMessage(line, ctx.toleratedErrors)) {
                 case zorro::MessageKind::Error:
                     ++errors;
                     if (firstError.empty()) firstError = line;
                     ctx.log.Error(L"    | " + line);
                     break;
                 case zorro::MessageKind::Warning: ++warnings; ctx.log.Warning(L"    | " + line); break;
+                case zorro::MessageKind::ToleratedError:
+                    ++tolerated;
+                    ctx.log.Warning(L"    | " + line + L"   [erreur tolérée : ErreursTolerees]");
+                    break;
                 default: ctx.log.Info(L"    | " + line); break;
                 }
             }
@@ -803,7 +807,8 @@ ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, co
             return ActionResult::Failure(label + L" terminé en " + duration + L" avec " + std::to_wstring(errors) +
                                          L" erreur(s) signalée(s) par Zorro : " + firstError);
         return ActionResult::Success(label + L" terminé en " + duration + L", " + std::to_wstring(newLines) + L" ligne(s) de messages" +
-                                     (warnings ? L", " + std::to_wstring(warnings) + L" avertissement(s)" : std::wstring()));
+                                     (warnings ? L", " + std::to_wstring(warnings) + L" avertissement(s)" : std::wstring()) +
+                                     (tolerated ? L", " + std::to_wstring(tolerated) + L" erreur(s) tolérée(s)" : std::wstring()));
     case zorro::RunState::NoReaction:
         return ActionResult::Failure(L"Zorro n'a pas réagi au clic sur " + label + L" en " + duration + L".");
     case zorro::RunState::TimedOut:
@@ -951,7 +956,8 @@ void RegisterZorroActions(Registry& r)
             L"    Délai maximal : le paramètre, sinon RunTimeout du .ini (600 s par défaut). Au-delà,\n"
             L"    échec SANS interrompre le calcul.\n"
             L"    Échec aussi si Zorro ne réagit pas, ouvre un dialogue ou écrit une ligne\n"
-            L"    commençant par « Error ». Lancement refusé si Zorro est déjà occupé.";
+            L"    commençant par « Error » (sauf codes de la clé ErreursTolerees du .ini).\n"
+            L"    Lancement refusé si Zorro est déjà occupé.";
         s.maxArgs = 1; s.modifiesZorro = true;
         s.validate = [](const Args& a) { return zorro::ValidateRunTimeout(a); };
         s.run = [](Context& c, const Args& a) { return RunButton(c, zorro::id::Test, L"Test", a); };

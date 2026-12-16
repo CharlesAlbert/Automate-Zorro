@@ -478,3 +478,25 @@ TEST(RunTimeout_DefautEtIni)
     CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
     CHECK_EQ(h.ctx.runTimeoutSeconds, 1200.0);
 }
+
+TEST(ErreursTolerees_Option)
+{
+    CHECK(ParseErrorCodes(L"047") == std::optional<std::vector<std::wstring>>(std::vector<std::wstring>{ L"047" }));
+    CHECK(ParseErrorCodes(L" 47 , 048,47") == std::optional<std::vector<std::wstring>>(std::vector<std::wstring>{ L"047", L"048" }));
+    CHECK(!ParseErrorCodes(L"").has_value());
+    CHECK(!ParseErrorCodes(L"047,").has_value());
+    CHECK(!ParseErrorCodes(L"E047").has_value());
+    CHECK(!ParseErrorCodes(L"1234").has_value());
+    CHECK(Cfg("[AutomateZorro]\nErreursTolerees=047\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\nErreursTolerees=tout\n").valid());
+}
+
+TEST(ErreursTolerees_DefautEtIni)
+{
+    LoaderHarness h;
+    CHECK(h.ctx.toleratedErrors.empty());
+    TempDir d;
+    d.Write("AutomateZorro.ini", "[AutomateZorro]\nErreursTolerees=47\n");
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    CHECK(h.ctx.toleratedErrors == std::vector<std::wstring>{ L"047" });
+}

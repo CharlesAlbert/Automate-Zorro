@@ -144,8 +144,9 @@ AutomateZorro.exe -select Workshop4 -asset EUR/USD -test 600
   en plus 3 s sans nouvelle ligne, pour ne pas prendre une compilation pour un calcul
   terminé. Sans aucune réaction dans les 15 premières secondes : échec.
 - Les lignes ajoutées à la fenêtre de messages pendant le calcul sont recopiées dans le journal
-  (1000 au plus). Une ligne commençant par « Error » fait échouer la commande ; « Warning » est
-  signalé.
+  (1000 au plus). Une ligne commençant par « Error » fait échouer la commande, sauf si son code
+  figure dans la clé `ErreursTolerees` du `.ini` (ex. `047`, historique d'une année absent) :
+  elle est alors signalée comme avertissement. « Warning » est signalé.
 - Si Zorro ouvre une boîte de dialogue (classe `#32770`) pendant le calcul : échec,
   intervention requise. Les autres nouvelles fenêtres (infobulle, graphique) sont seulement
   journalisées.
