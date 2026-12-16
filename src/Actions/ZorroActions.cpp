@@ -735,8 +735,14 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
     std::vector<zorro::FileSnapshot> snapshotsBefore;
     if (auto image = win::ProcessImagePath(pid); image && image->has_parent_path()) {
         zorroDir = image->parent_path();
-        watchedDirs.push_back(*zorroDir / L"Log");
-        if (!archiveDir.empty() && opt.command == L"train") watchedDirs.push_back(*zorroDir / L"Data");
+        // Log et Data dans le dossier de l'exécutable ou dans son parent (Zorro64.exe peut être
+        // dans un sous-dossier Zorro64 et écrire dans le Log du dossier de Zorro).
+        for (const auto& root : zorro::ZorroRootCandidates(*zorroDir)) {
+            std::error_code ec;
+            if (fs::is_directory(root / L"Log", ec)) watchedDirs.push_back(root / L"Log");
+            if (!archiveDir.empty() && opt.command == L"train" && fs::is_directory(root / L"Data", ec))
+                watchedDirs.push_back(root / L"Data");
+        }
         for (const auto& d : watchedDirs) snapshotsBefore.push_back(zorro::SnapshotScriptFiles(d, rc.script));
     }
 
@@ -836,14 +842,17 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
     // Rapport complet de Zorro (Log\<script>.txt), après un Test seulement.
     std::vector<std::wstring> reportValues;
     if (opt.command == L"test" && state == zorro::RunState::Finished) {
-        const fs::path reportFile = zorroDir ? *zorroDir / L"Log" / (rc.script + L".txt") : fs::path();
-        const bool rewritten = zorroDir && std::any_of(changedFiles.begin(), changedFiles.end(), [&](const fs::path& f) {
-            return IEquals(f.filename().wstring(), reportFile.filename().wstring());
-        });
+        const auto found = zorro::FindReportFile(changedFiles, rc.script);
+        const fs::path reportFile = found ? *found : fs::path();
+        std::vector<std::wstring> logDirs;
+        for (const auto& d : watchedDirs) if (IEquals(d.filename().wstring(), L"Log")) logDirs.push_back(d.wstring());
         if (!zorroDir) {
             ctx.log.Warning(L"    Rapport de Zorro non lu : dossier de Zorro introuvable (chemin du processus illisible).");
-        } else if (!rewritten) {
-            ctx.log.Warning(L"    Rapport de Zorro non mis à jour pendant le Test : " + reportFile.wstring() + L" non lu.");
+        } else if (logDirs.empty()) {
+            ctx.log.Warning(L"    Rapport de Zorro non lu : aucun dossier Log près de " + zorroDir->wstring() + L".");
+        } else if (!found) {
+            ctx.log.Warning(L"    Rapport de Zorro non mis à jour pendant le Test : " + rc.script + L".txt non réécrit dans " +
+                            Join(logDirs, L" ni ") + L".");
         } else {
             std::wstring readError;
             if (auto lines = zorro::ReadReportLines(reportFile, readError)) {
@@ -932,7 +941,7 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
             }
             // -action : une action n'écrit pas forcément de fichier au nom du script ; pas d'avertissement.
             if (a.copied.empty() && a.error.empty() && result.ok && opt.command.rfind(L"action", 0) != 0)
-                ctx.log.Warning(L"    Aucun fichier de " + rc.script + L" mis à jour dans " + (*zorroDir / L"Log").wstring() + L".");
+                ctx.log.Warning(L"    Aucun fichier de " + rc.script + L" mis à jour dans les dossiers Log (et Data) de Zorro.");
             archiveError = a.error;
         }
     }

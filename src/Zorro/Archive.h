@@ -53,6 +53,14 @@ struct ArchiveOutcome {
 ArchiveOutcome ArchiveFiles(const std::filesystem::path& base, const std::wstring& folderName,
                             const std::vector<std::filesystem::path>& files, const std::wstring& contextText);
 
+// Dossiers où chercher Log et Data : celui de l'exécutable de Zorro, puis son parent.
+// Relevé VM (16/12/2026) : Zorro64.exe est dans <Zorro>\Zorro64\ et écrit dans <Zorro>\Log.
+std::vector<std::filesystem::path> ZorroRootCandidates(const std::filesystem::path& exeDir);
+
+// Parmi des fichiers modifiés, le rapport du script : <dossier>\Log\<script>.txt.
+std::optional<std::filesystem::path> FindReportFile(const std::vector<std::filesystem::path>& changed,
+                                                    const std::wstring& script);
+
 // Valeur de la colonne Archive du CSV : le dossier ; « <dossier> (incomplète) » si une copie
 // a échoué ; « ÉCHEC : <motif> » si le dossier n'a pas pu être créé.
 std::wstring ArchiveColumnValue(const ArchiveOutcome& outcome);

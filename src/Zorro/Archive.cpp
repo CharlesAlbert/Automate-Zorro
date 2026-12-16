@@ -103,6 +103,22 @@ ArchiveOutcome ArchiveFiles(const fs::path& base, const std::wstring& folderName
     return out;
 }
 
+std::vector<fs::path> ZorroRootCandidates(const fs::path& exeDir)
+{
+    std::vector<fs::path> r = { exeDir };
+    const fs::path parent = exeDir.parent_path();
+    if (!parent.empty() && parent != exeDir) r.push_back(parent);
+    return r;
+}
+
+std::optional<fs::path> FindReportFile(const std::vector<fs::path>& changed, const std::wstring& script)
+{
+    const std::wstring name = Trim(script) + L".txt";
+    for (const auto& f : changed)
+        if (IEquals(f.filename().wstring(), name) && IEquals(f.parent_path().filename().wstring(), L"Log")) return f;
+    return std::nullopt;
+}
+
 std::wstring ArchiveColumnValue(const ArchiveOutcome& o)
 {
     if (o.folder.empty()) return o.error.empty() ? std::wstring() : L"ÉCHEC : " + o.error;

@@ -150,3 +150,21 @@ TEST(Archive_ColonneDuCsv)
     CHECK(ArchiveColumnValue(none) == L"ÉCHEC : création du dossier impossible.");
     CHECK(ArchiveColumnValue(ArchiveOutcome{}).empty());
 }
+
+TEST(Archive_DossiersDeZorroEtRapport)
+{
+    const fs::path exe = fs::path("C:") / "Zorro" / "Zorro64";
+    const auto roots = ZorroRootCandidates(exe);
+    CHECK_EQ(roots.size(), 2u);
+    if (roots.size() == 2) {
+        CHECK(roots[0] == exe);
+        CHECK(roots[1] == exe.parent_path());
+    }
+    const fs::path root = fs::path("Z");
+    const std::vector<fs::path> changed = { root / "Log" / "S_pnl.csv", root / "Data" / "S.txt", root / "Log" / "s.TXT" };
+    auto r = FindReportFile(changed, L"S");
+    CHECK(r.has_value());
+    if (r) CHECK(*r == root / "Log" / "s.TXT");
+    CHECK(!FindReportFile({ root / "Data" / "S.txt" }, L"S").has_value());
+    CHECK(!FindReportFile({}, L"S").has_value());
+}

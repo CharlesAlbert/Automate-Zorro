@@ -178,7 +178,8 @@ Un calcul en échec est aussi enregistré (statut `ÉCHEC`, message).
 ### Rapport complet (Log\<script>.txt)
 
 Après un `-test` terminé, AutomateZorro lit le rapport de performance que Zorro écrit dans
-`Log\<script>.txt` (dossier de Zorro), **s'il a été réécrit pendant ce Test** (date ou taille
+`Log\<script>.txt` (dossier de l'exécutable de Zorro ou son parent), **s'il a été réécrit
+pendant ce Test** (date ou taille
 changée) ; sinon, avertissement et colonnes vides. Le journal indique « Rapport lu : … ».
 
 - Les indicateurs de la synthèse absents des messages (le script n'affiche pas toujours les
@@ -224,7 +225,8 @@ Chart…) n'écrit pas forcément de fichier à ce nom : l'archive contient alor
 les fichiers `CA_…` d'un autre script, s'ils sont modifiés pendant le calcul (cas d'un autre
 calcul lancé en parallèle).
 
-Le dossier de Zorro est celui de son exécutable. Un dossier relatif part du dossier courant.
+Les dossiers `Log` et `Data` sont cherchés dans le dossier de l'exécutable de Zorro et dans
+son parent (sur la VM, `Zorro64.exe` est dans `<Zorro>\Zorro64\` et écrit dans `<Zorro>\Log`). Un dossier relatif part du dossier courant.
 Rien n'est supprimé ni écrasé : deux calculs dans la même seconde donnent un suffixe `-2`.
 Aucun fichier mis à jour : avertissement et `contexte.txt` seul. Une copie impossible ou un
 dossier impossible à créer donne un **simple avertissement** (décision du demandeur) : le
