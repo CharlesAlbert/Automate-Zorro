@@ -76,6 +76,7 @@ jobs:
           Expect 3 '-account "[x]"'
           Expect 0 '-dry-run -launch C:\Zorro\Zorro64.exe, 30'
           Expect 3 '-launch C:\Zorro\Zorro64.txt'
+          Expect 3 '-launch C:\Windows\System32\cmd.exe'
           Expect 2 '-process AucunProcessus -status etat.json'
           Expect 3 '-status etat.txt'
           Expect 3 '-archive "a*b"'

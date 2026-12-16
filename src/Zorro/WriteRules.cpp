@@ -186,4 +186,22 @@ std::wstring FormatPeriodScale(const std::vector<std::wstring>& values)
     return Join(values, L", ");
 }
 
+const std::vector<std::wstring>& LaunchableExecutables()
+{
+    static const std::vector<std::wstring> names = { L"Zorro64.exe" };
+    return names;
+}
+
+std::optional<std::wstring> LaunchRefusal(const std::wstring& exeFileName, const std::wstring& processSetting)
+{
+    const std::wstring name = Trim(exeFileName);
+    bool listed = false;
+    for (const auto& n : LaunchableExecutables()) listed = listed || IEquals(name, n);
+    if (!listed) return L"« " + name + L" » : seul Zorro64.exe peut être lancé.";
+    const std::wstring process = Trim(processSetting);
+    if (!process.empty() && !IEquals(process, L"Zorro64") && !IEquals(process, L"Zorro64.exe"))
+        return L"-launch refusé : le réglage -process vise « " + process + L" », pas Zorro64.";
+    return std::nullopt;
+}
+
 } // namespace az::zorro

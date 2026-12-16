@@ -1107,16 +1107,15 @@ ActionResult WaitIdle(Context& ctx, const Args& a)
 // fenêtre et son repos.
 ActionResult Launch(Context& ctx, const Args& a)
 {
+    const fs::path exe(Trim(a[0]));
+    if (auto refusal = zorro::LaunchRefusal(exe.filename().wstring(), ctx.Setting(L"process", L"Zorro64")))
+        return ActionResult::Failure(*refusal);
     {
         std::wstring error;
         if (auto t = zorro::FindTarget(ctx, error))
-            return ActionResult::Success(L"Zorro déjà lancé (PID " + std::to_wstring(t->pid) + L") : rien à faire");
+            return ActionResult::Success(L"Zorro déjà lancé (PID " + std::to_wstring(t->pid) +
+                                         L", instance déjà ouverte, quel que soit son dossier) : rien à faire");
     }
-    const fs::path exe(Trim(a[0]));
-    const std::wstring process = ctx.Setting(L"process", L"Zorro64");
-    if (!IEquals(exe.filename().wstring(), process + L".exe"))
-        return ActionResult::Failure(L"« " + exe.filename().wstring() + L" » : seul " + process +
-                                     L".exe peut être lancé (réglage -process).");
     std::error_code ec;
     if (!fs::is_regular_file(exe, ec)) return ActionResult::Failure(L"fichier introuvable : " + exe.wstring());
     const double limit = a.size() > 1 ? zorro::RunTimeoutSeconds(Args(a.begin() + 1, a.end()), 60) : 60.0;
@@ -1288,7 +1287,8 @@ void RegisterZorroActions(Registry& r)
         s.summary = L"Affiche l'état des contrôles connus (stratégie, actif, curseurs, boutons).";
         s.details =
             L"    Avec un fichier .json : écrit aussi l'état en JSON (UTF-8) pour un autre\n"
-            L"    programme : version, compte et type, script, actif, Period, sliders, boutons,\n"
+            L"    programme ; un fichier existant est remplacé (c'est un état, pas un historique) :\n"
+            L"    version, compte et type, script, actif, Period, sliders, boutons,\n"
             L"    auRepos et occupation, nombre de lignes de messages. Login et code secret ne\n"
             L"    sont jamais lus ; le contenu de la fenêtre de messages n'est pas lu.";
         s.maxArgs = 1;
@@ -1468,14 +1468,16 @@ void RegisterZorroActions(Registry& r)
         s.name = L"launch"; s.category = runs; s.syntax = L"-launch <chemin de Zorro64.exe> [, secondes]";
         s.summary = L"Démarre Zorro s'il n'est pas ouvert, puis attend sa fenêtre et son repos.";
         s.details =
-            L"    Seul l'exécutable du réglage -process (Zorro64.exe) est accepté ; il est lancé\n"
-            L"    sans aucun paramètre (jamais de mode Trade). Déjà ouvert : rien à faire.\n"
+            L"    Seul Zorro64.exe est accepté (liste fixe ; refus si -process vise un autre\n"
+            L"    processus) ; il est lancé sans aucun paramètre (jamais de mode Trade). Une\n"
+            L"    instance de Zorro64 déjà ouverte, quel que soit son dossier : rien à faire.\n"
             L"    Dossier de travail : celui de l'exe, ou son parent s'il contient seul Strategy.\n"
             L"    Délai : 60 s par défaut. Il n'existe pas de commande pour fermer Zorro.";
         s.minArgs = 1; s.maxArgs = 2; s.modifiesZorro = true;
         s.validate = [](const Args& a) -> std::optional<std::wstring> {
             const std::wstring t = Trim(a[0]);
-            if (t.empty() || !IEquals(fs::path(t).extension().wstring(), L".exe")) return L"'" + t + L"' : chemin d'un .exe attendu.";
+            if (t.empty()) return L"chemin de Zorro64.exe attendu.";
+            if (auto refusal = zorro::LaunchRefusal(fs::path(t).filename().wstring(), L"")) return refusal;
             return zorro::ValidateRunTimeout(Args(a.begin() + 1, a.end()));
         };
         s.run = Launch;

@@ -86,4 +86,11 @@ PeriodLookup PositionForPeriod(const PeriodScale& scale, long trackMin, long tra
 // « 1, 2, 5... » : échelle lisible, prête à être recopiée dans ValidatedPeriodScale().
 std::wstring FormatPeriodScale(const std::vector<std::wstring>& values);
 
+// -launch : seuls ces exécutables peuvent être lancés (liste fixe, indépendante de -process).
+const std::vector<std::wstring>& LaunchableExecutables();
+
+// Refus de -launch : nom de fichier hors de la liste fixe, ou réglage -process changé vers un
+// autre processus (l'outil ne pilote que Zorro64). nullopt : lancement permis.
+std::optional<std::wstring> LaunchRefusal(const std::wstring& exeFileName, const std::wstring& processSetting);
+
 } // namespace az::zorro

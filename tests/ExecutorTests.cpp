@@ -475,6 +475,13 @@ TEST(Sweep_AnalyseDesValeurs)
     CHECK(!ParseSweep({ L"slider1", L"1..5/0" }, err));
     CHECK(!ParseSweep({ L"slider1", L"a..b" }, err));
     CHECK(!ParseSweep({ L"slider1", L"0..200" }, err)); // plus de 100 valeurs
+    // Bornes proches de LLONG_MAX : pas de dépassement (sortie de boucle avant l'addition).
+    p = ParseSweep({ L"slider1", L"9223372036854775800..9223372036854775807/10" }, err);
+    CHECK(p && p->values == (std::vector<std::wstring>{ L"9223372036854775800" }));
+    p = ParseSweep({ L"slider1", L"9223372036854775806..9223372036854775807" }, err);
+    CHECK(p && p->values == (std::vector<std::wstring>{ L"9223372036854775806", L"9223372036854775807" }));
+    p = ParseSweep({ L"slider1", L"1..7/3" }, err);
+    CHECK(p && p->values == (std::vector<std::wstring>{ L"1", L"4", L"7" }));
     CHECK(ParseSweep({ L"slider1", L"-10..-5" }, err).has_value());
 }
 

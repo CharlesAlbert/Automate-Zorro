@@ -19,12 +19,13 @@ std::optional<std::vector<std::wstring>> ExpandRange(const std::wstring& v, std:
     if (*s <= 0) { error = L"plage « " + v + L" » : pas strictement positif attendu."; return std::vector<std::wstring>{}; }
     if (*a > *b) { error = L"plage « " + v + L" » : début supérieur à la fin."; return std::vector<std::wstring>{}; }
     std::vector<std::wstring> r;
-    for (long long x = *a; x <= *b; x += *s) {
+    for (long long x = *a;; x += *s) {
         if (r.size() >= kMaxSweepValues) {
             error = L"plage « " + v + L" » : plus de " + std::to_wstring(kMaxSweepValues) + L" valeurs.";
             return std::vector<std::wstring>{};
         }
         r.push_back(std::to_wstring(x));
+        if (*b - x < *s) break; // sortie avant l'addition : pas de dépassement près de LLONG_MAX
     }
     return r;
 }

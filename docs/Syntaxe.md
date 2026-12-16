@@ -261,6 +261,9 @@ AutomateZorro.exe -test 120 -expect PF>1, DD<50, Trades>=100
   planifiée ou une intégration continue.
 - Un calcul qui échoue avant d'avoir un résultat (Zorro occupé, Train refusé…) efface le
   résultat précédent : `-expect` ne juge jamais un calcul plus ancien.
+- `-expect` juge le **dernier calcul**, même si d'autres commandes (`-slider`, `-status`,
+  `-wait-idle`…) le séparent de lui : `-test -slider 1, 30 -expect PF>1` juge le Test fait
+  avant le changement de slider.
 - Sous PowerShell, placer `--%` (les `>` et `<` seraient sinon des redirections) ; en `.bat`,
   écrire `^>` et `^<`, ou mettre la condition entre guillemets : `"PF>1"`.
 
@@ -306,11 +309,13 @@ attend sa fenêtre et son repos (60 s par défaut) :
 AutomateZorro.exe -launch "C:\Zorro\Zorro64\Zorro64.exe" -select CA_Swing_SRD -test 120
 ```
 
-- Seul l'exécutable du réglage `-process` (`Zorro64.exe` par défaut) est accepté.
+- Seul `Zorro64.exe` est accepté : liste fixe, indépendante du réglage `-process` (l'outil
+  ne pilote que Zorro64). Si `-process` vise un autre processus, `-launch` est refusé.
 - Zorro est lancé **sans aucun paramètre** : jamais en mode Trade.
 - Dossier de travail : celui de l'exe, ou son parent s'il est le seul à contenir `Strategy`
   (cas de la VM : `<Zorro>\Zorro64\Zorro64.exe`, qui travaille dans `<Zorro>`).
-- Zorro déjà ouvert : rien à faire. Fenêtre absente dans le délai : échec (un dialogue de
+- Une instance de Zorro64 déjà ouverte, **quel que soit son dossier**, suffit : rien à faire
+  (le PID est affiché ; il peut s'agir d'une autre installation que le chemin donné). Fenêtre absente dans le délai : échec (un dialogue de
   Zorro attend peut-être une réponse).
 - Il n'y a volontairement pas de commande pour fermer Zorro.
 
@@ -342,6 +347,9 @@ BOM), pour un autre programme : `outil`, `date`, `processus`, `pid`, `fenetre`,
 `action`, `period` et `slider1..3` (`libelle`, `position`, `minimum`, `maximum`, `valeur`),
 `boutonsActifs`, `auRepos`, `occupation`, `lignesMessages` (nombre seulement). Login et code
 secret ne sont jamais lus ; le contenu de la fenêtre de messages n'est pas lu.
+
+Un fichier existant est **remplacé** (c'est un instantané de l'état), contrairement à
+`-results` et `-archive` qui n'effacent jamais rien.
 
 ## Fichiers de scénario (-scenario)
 
