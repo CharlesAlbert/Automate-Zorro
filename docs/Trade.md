@@ -99,14 +99,25 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 3. Compte **réel** : uniquement sur décision explicite du demandeur, après les deux étapes
    précédentes.
 
-## À observer sur la VM avant le code
+## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 
-1. Pendant une session Trade (clic manuel, compte Demo) : libellés et états des boutons, et
-   la sortie de `-status` ; vérifier que le libellé du bouton Trade est bien reconnu comme
-   « hors repos » (`-status` doit indiquer Zorro occupé).
-2. Au clic sur Stop : texte exact du dialogue sur les positions ouvertes et de ses boutons.
-3. Messages de Zorro au démarrage (connexion au broker), pour fixer le délai de suivi par
-   défaut et reconnaître un échec de connexion.
+1. **Démarrage** (messages de Zorro) : `<script> start`, `Login 0 <broker>..`, messages du
+   plugin préfixés par `!<broker> :` (connexion, « session obtenue »), puis
+   `Trade: <script> <actif> <date>` : cette ligne marque le démarrage de la session.
+2. **Pendant la session** : le bouton Trade affiche « Stop » (actif), Test et Train sont
+   inactifs, le titre de la fenêtre se termine par le type de compte (`… <script> Demo`).
+   `-status` donne `auRepos` faux et `occupation` « le bouton Trade affiche « Stop » … » :
+   NotIdle reconnaît déjà la session, toute commande qui modifie Zorro est refusée.
+3. **Arrêt par Stop** : dialogue `Zorro64` « **Stop trading?** » (boutons Oui / Non). Après
+   Oui, aucun autre dialogue (script sans position ouverte) ; Zorro écrit `[Stop] at hh:mm`,
+   le script termine sa boucle, puis `Logout.. ok`, et le bouton revient à « Trade ».
+   Le dialogue sur les positions ouvertes, s'il existe, sera observé à l'étape 2 de la
+   validation (Demo avec ordres) ; d'ici là, `-stop` ne répond à aucun autre dialogue.
+4. **Fin naturelle** : sans `[Stop]` ni dialogue ; dernières lignes du script, puis
+   `Logout.. ok`. `-trade` doit accepter une session qui se termine d'elle-même pendant le
+   suivi (« session terminée d'elle-même »), sauf erreur ; `-stop` répond alors « rien à faire ».
+5. **Journal** : en Trade, Zorro écrit `Log\<script>_demo.log` (type de compte dans le nom) ;
+   il contient la liste des actifs : jamais commité.
 
 ## Décisions du demandeur (16/12/2026)
 
