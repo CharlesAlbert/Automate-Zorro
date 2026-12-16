@@ -71,8 +71,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dir | Out-Null
           function Run([int]$code, [string]$line, [string]$mustContain) {
             $out = Join-Path $env:RUNNER_TEMP 'sortie.txt'
-            $p = Start-Process -FilePath $exe -ArgumentList $line -WorkingDirectory $dir -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out
-            $text = Get-Content -Raw -Encoding UTF8 $out
+            $err = Join-Path $env:RUNNER_TEMP 'erreurs.txt'
+            $p = Start-Process -FilePath $exe -ArgumentList $line -WorkingDirectory $dir -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+            $text = (Get-Content -Raw -Encoding UTF8 $out) + (Get-Content -Raw -Encoding UTF8 $err)
             if ($p.ExitCode -ne $code) { throw "« $line » : code $($p.ExitCode), attendu $code`n$text" }
             if ($mustContain -and -not $text.Contains($mustContain)) { throw "« $line » : « $mustContain » absent de la sortie`n$text" }
             Write-Host "OK ($code) : $line"
