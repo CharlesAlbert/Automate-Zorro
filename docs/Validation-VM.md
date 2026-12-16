@@ -180,3 +180,9 @@ pendant le relevé.
 
 Résultats attendus : Period passe à 240 (le second `-status` le montre) ; « déjà à 240 :
 rien à faire » ; refus de 25 avec la liste des valeurs possibles ; retour à 60.
+
+### Résultat de l'essai de -period (16/12/2026, Zorro64 3.11)
+
+Essai réalisé par le demandeur (compte Demo, PowerShell avec `--%`) : les quatre commandes
+ont donné le résultat attendu (passage à 240 confirmé par `-status`, « rien à faire »,
+refus de 25 avec la liste des valeurs, retour à 60).
