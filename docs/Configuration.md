@@ -13,7 +13,9 @@
 - Son nom est celui de l'exécutable (obtenu par `GetModuleFileNameW`), avec `.ini` à la place de
   `.exe` : `AutomateZorro.exe` lit `AutomateZorro.ini`, et un exécutable renommé `Strat1.exe`
   lit `Strat1.ini`.
-- `-config <fichier>` désigne un autre fichier, qui doit alors exister.
+- `-config <fichier>` désigne un autre fichier, qui doit alors exister. Ce fichier peut accorder
+  des droits `[Trade]`, y compris `Real` : désigner un fichier est un acte délibéré (décision du
+  demandeur).
 - Le chemin du fichier lu, ou « aucun fichier », est inscrit au journal à chaque exécution.
 - `-dry-run` affiche la configuration effective et l'origine de chaque valeur.
 
@@ -68,7 +70,8 @@ position.
   seulement les comptes démo ; `Non` n'autorise rien. **Un compte dont le type ne peut pas être
   déterminé avec certitude est traité comme réel**, donc refusé par `Trade=Demo`.
 - La ligne de commande ne peut que **restreindre** ce droit : `-trade-limit non|demo|real`.
-  Elle ne peut jamais l'élargir.
+  Elle ne peut jamais l'élargir. **Exception : `-config`**, qui choisit le fichier lu sans modifier
+  les droits qu'il contient.
 
 Exemple, d'après le demandeur :
 
@@ -99,12 +102,12 @@ Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` avec `CTO_CA` → `Real` ; s
 | Type de compte incertain | Traité comme réel |
 | Comparaison des noms | Insensible à la casse, sans joker, espaces autour des virgules ignorés |
 | Liste vide `Script=`, section sans `Trade=` | Erreur : fichier refusé, motif au journal |
-| « Dossier d'exécution » | Dossier courant au lancement (confirmé le 16/12/2026) |
+| « Dossier d'exécution » | Dossier courant au lancement |
+| Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 5), pas seulement le trading |
+| `-config` | Conservé : le fichier désigné peut accorder des droits, y compris `Real` (acte délibéré) |
 
-## Points encore ouverts
+## Point encore ouvert
 
 | Question | Choix provisoire |
 |---|---|
 | Comment savoir qu'un compte est réel ? | À établir avec l'inventaire `-inspect` sur la VM ; d'ici là, tout compte est « indéterminé », donc traité comme réel |
-| Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 5), pas seulement le trading |
-| `-config` : la ligne de commande désigne un fichier qui peut accorder Real | Question soumise au demandeur |
