@@ -143,6 +143,16 @@ std::optional<std::wstring> ValidatePeriodValue(const std::wstring& value)
     return std::nullopt;
 }
 
+std::optional<std::wstring> ScaleProblem(const std::vector<std::wstring>& values)
+{
+    for (size_t i = 0; i < values.size(); ++i)
+        for (size_t j = i + 1; j < values.size(); ++j)
+            if (SameDisplayedValue(values[i], values[j]))
+                return L"échelle ambiguë : la valeur « " + Trim(values[i]) + L" » apparaît aux rangs " +
+                       std::to_wstring(i + 1) + L" et " + std::to_wstring(j + 1) + L".";
+    return std::nullopt;
+}
+
 PeriodLookup PositionForPeriod(const PeriodScale& scale, long trackMin, long trackMax, const std::wstring& wanted)
 {
     PeriodLookup r;
@@ -151,6 +161,7 @@ PeriodLookup PositionForPeriod(const PeriodScale& scale, long trackMin, long tra
                   L"et transmettre le résultat pour qu'elle soit validée.";
         return r;
     }
+    if (auto problem = ScaleProblem(scale.values)) { r.error = *problem + L" Conversion refusée."; return r; }
     const long last = scale.firstPosition + static_cast<long>(scale.values.size()) - 1;
     if (trackMin != scale.firstPosition || trackMax != last) {
         r.error = L"la plage du curseur Period (" + std::to_wstring(trackMin) + L".." + std::to_wstring(trackMax) +

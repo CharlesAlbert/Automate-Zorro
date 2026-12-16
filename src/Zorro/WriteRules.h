@@ -69,13 +69,17 @@ bool SameDisplayedValue(const std::wstring& a, const std::wstring& b);
 // Validation préalable de -period : nombre strictement positif.
 std::optional<std::wstring> ValidatePeriodValue(const std::wstring& value);
 
+// Défaut d'une échelle : deux positions affichant la même valeur rendent la conversion ambiguë.
+// Renvoie le problème, ou rien si l'échelle est utilisable (une échelle vide n'a pas de doublon).
+std::optional<std::wstring> ScaleProblem(const std::vector<std::wstring>& values);
+
 struct PeriodLookup {
     bool ok = false;
     long position = 0;
     std::wstring error;
 };
 
-// Position du curseur pour une valeur, d'après l'échelle. Refuse si l'échelle est vide,
+// Position du curseur pour une valeur, d'après l'échelle. Refuse si l'échelle est vide ou ambiguë,
 // si la plage réelle du curseur ne correspond pas à l'échelle, ou si la valeur est absente.
 PeriodLookup PositionForPeriod(const PeriodScale& scale, long trackMin, long trackMax, const std::wstring& wanted);
 

@@ -568,13 +568,23 @@ ActionResult PeriodScaleScan(Context& ctx, const Args&)
     std::vector<std::wstring> values;
     std::optional<std::wstring> problem;
     for (long p = before.minimum; p <= before.maximum && !problem; ++p) {
+        // Zorro revérifié avant chaque déplacement : un Test lancé pendant le relevé l'interrompt.
+        if (auto busy = NotIdle(*lw)) {
+            return ActionResult::Failure(*busy + L" Relevé interrompu en position " + std::to_wstring(p - 1) +
+                                         L" ; le curseur n'est plus déplacé pendant un calcul. Remettre Period à " +
+                                         originalValue + L" (position " + std::to_wstring(before.position) +
+                                         L") une fois Zorro au repos.");
+        }
         problem = MoveTrackBar(ctx, *lw, *track, L"Period", p);
         if (problem) break;
         values.push_back(Trim(ReadDirectText(*lw, zid::PeriodEdit)));
         ctx.log.Info(L"    position " + std::to_wstring(p) + L" : " + values.back());
     }
 
-    // Retour à la position d'origine, même après un échec.
+    // Retour à la position d'origine, même après un échec, si Zorro est toujours au repos.
+    if (auto busy = NotIdle(*lw))
+        return ActionResult::Failure(*busy + L" Retour à la position d'origine non tenté : remettre Period à " +
+                                     originalValue + L" (position " + std::to_wstring(before.position) + L") une fois Zorro au repos.");
     std::optional<std::wstring> restore = MoveTrackBar(ctx, *lw, *track, L"Period", before.position);
     const std::wstring restoredValue = ReadDirectText(*lw, zid::PeriodEdit);
     if (restore)
@@ -585,6 +595,7 @@ ActionResult PeriodScaleScan(Context& ctx, const Args&)
                                      restoredValue + L" au lieu de " + originalValue + L" : vérifier Zorro.");
     if (problem) return ActionResult::Failure(*problem + L" Curseur remis en position d'origine.");
 
+    if (auto ambiguous = zorro::ScaleProblem(values)) ctx.log.Warning(L"    " + *ambiguous + L" Elle ne pourra pas être validée en l'état.");
     ctx.log.Info(L"    Échelle (positions " + std::to_wstring(before.minimum) + L".." + std::to_wstring(before.maximum) +
                  L") : " + zorro::FormatPeriodScale(values));
     return ActionResult::Success(L"échelle relevée (" + std::to_wstring(values.size()) + L" positions), Period remis à " +
@@ -634,7 +645,7 @@ ActionResult SetPeriod(Context& ctx, const Args& a)
 void RegisterZorroActions(Registry& r)
 {
     const std::wstring global = L"1. Moteur";
-    const std::wstring diag = L"2. Diagnostic Zorro (lecture seule)";
+    const std::wstring diag = L"2. Diagnostic Zorro";
     {
         CommandSpec s;
         s.name = L"process"; s.category = global; s.syntax = L"-process <nom>";
@@ -742,12 +753,13 @@ void RegisterZorroActions(Registry& r)
     }
     {
         CommandSpec s;
-        s.name = L"period-scale"; s.category = settings; s.syntax = L"-period-scale";
-        s.summary = L"Relève l'échelle du curseur Period (toutes les positions), puis le remet en place.";
+        s.name = L"period-scale"; s.category = diag; s.syntax = L"-period-scale";
+        s.summary = L"Relève l'échelle du curseur Period ; DÉPLACE temporairement le curseur.";
         s.details =
             L"    Parcourt chaque position du curseur, note la valeur affichée par Zorro, puis\n"
             L"    rétablit la position d'origine et vérifie la valeur. Sert à valider l'échelle\n"
-            L"    utilisée par -period pour une version de Zorro.";
+            L"    utilisée par -period pour une version de Zorro. À lancer sur compte Demo,\n"
+            L"    script à l'arrêt ; le relevé s'interrompt si Zorro devient occupé.";
         s.modifiesZorro = true;
         s.run = PeriodScaleScan;
         r.Add(s);

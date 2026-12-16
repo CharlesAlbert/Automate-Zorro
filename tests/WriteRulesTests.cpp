@@ -138,3 +138,20 @@ TEST(Period_EchelleNonReleveeRefusee)
     CHECK(!r.ok);
     CHECK(r.error.find(L"-period-scale") != std::wstring::npos);
 }
+
+TEST(Period_EchelleAmbigueRefusee)
+{
+    CHECK(!ScaleProblem({ L"1", L"5", L"60" }).has_value());
+    CHECK(!ScaleProblem({}).has_value());
+    auto dup = ScaleProblem({ L"1", L"60", L"60.0" });
+    CHECK(dup.has_value() && dup->find(L"rangs 2 et 3") != std::wstring::npos);
+    PeriodScale scale{ 1, { L"1", L"60", L"60" } };
+    auto r = PositionForPeriod(scale, 1, 3, L"1");
+    CHECK(!r.ok);
+    CHECK(r.error.find(L"ambiguë") != std::wstring::npos);
+}
+
+TEST(Period_EchelleValideeSansDoublon)
+{
+    CHECK(!ScaleProblem(ValidatedPeriodScale().values).has_value());
+}

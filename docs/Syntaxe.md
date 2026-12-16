@@ -119,6 +119,11 @@ désignent des valeurs prédéfinies (la position 11 affiche 60).
   affichée, puis rétablit la position d'origine et vérifie la valeur. Il sert à valider
   l'échelle d'une nouvelle version de Zorro ; tant qu'elle n'est pas inscrite dans le
   programme, `-period` refuse d'agir.
+  C'est une commande de diagnostic qui **déplace temporairement** le curseur : à lancer sur
+  compte Demo, script à l'arrêt. Zorro est revérifié avant chaque position ; s'il devient
+  occupé, le relevé s'arrête et le curseur n'est plus touché (la valeur d'origine est
+  indiquée pour la remettre à la main).
+- Une échelle où deux positions affichent la même valeur est refusée (conversion ambiguë).
 
 ## Données sensibles
 
