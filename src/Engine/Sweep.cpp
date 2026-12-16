@@ -25,7 +25,9 @@ std::optional<std::vector<std::wstring>> ExpandRange(const std::wstring& v, std:
             return std::vector<std::wstring>{};
         }
         r.push_back(std::to_wstring(x));
-        if (*b - x < *s) break; // sortie avant l'addition : pas de dépassement près de LLONG_MAX
+        // Sortie avant l'addition ; écart calculé en non signé (x <= b) : aucun dépassement,
+        // même avec des bornes extrêmes de signes opposés.
+        if (static_cast<unsigned long long>(*b) - static_cast<unsigned long long>(x) < static_cast<unsigned long long>(*s)) break;
     }
     return r;
 }

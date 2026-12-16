@@ -480,6 +480,9 @@ TEST(Sweep_AnalyseDesValeurs)
     CHECK(p && p->values == (std::vector<std::wstring>{ L"9223372036854775800" }));
     p = ParseSweep({ L"slider1", L"9223372036854775806..9223372036854775807" }, err);
     CHECK(p && p->values == (std::vector<std::wstring>{ L"9223372036854775806", L"9223372036854775807" }));
+    CHECK(!ParseSweep({ L"slider1", L"-9223372036854775807..9223372036854775807" }, err)); // > 100 valeurs
+    p = ParseSweep({ L"slider1", L"-9223372036854775807..9223372036854775807/9223372036854775807" }, err);
+    CHECK(p && p->values == (std::vector<std::wstring>{ L"-9223372036854775807", L"0", L"9223372036854775807" }));
     p = ParseSweep({ L"slider1", L"1..7/3" }, err);
     CHECK(p && p->values == (std::vector<std::wstring>{ L"1", L"4", L"7" }));
     CHECK(ParseSweep({ L"slider1", L"-10..-5" }, err).has_value());
