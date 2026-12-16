@@ -99,6 +99,7 @@ Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` avec `CTO_CA` → `Real` ; s
 | Type de compte incertain | Traité comme réel |
 | Comparaison des noms | Insensible à la casse, sans joker, espaces autour des virgules ignorés |
 | Liste vide `Script=`, section sans `Trade=` | Erreur : fichier refusé, motif au journal |
+| « Dossier d'exécution » | Dossier courant au lancement (confirmé le 16/12/2026) |
 
 ## Points encore ouverts
 
@@ -107,4 +108,3 @@ Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` avec `CTO_CA` → `Real` ; s
 | Comment savoir qu'un compte est réel ? | À établir avec l'inventaire `-inspect` sur la VM ; d'ici là, tout compte est « indéterminé », donc traité comme réel |
 | Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 5), pas seulement le trading |
 | `-config` : la ligne de commande désigne un fichier qui peut accorder Real | Question soumise au demandeur |
-| « Dossier d'exécution » | Dossier courant au lancement (à confirmer) |
