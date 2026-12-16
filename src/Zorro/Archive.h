@@ -54,8 +54,8 @@ ArchiveOutcome ArchiveFiles(const std::filesystem::path& base, const std::wstrin
                             const std::vector<std::filesystem::path>& files, const std::wstring& contextText);
 
 // Dossiers où chercher Log et Data : celui de l'exécutable de Zorro, puis son parent.
-// Sur la VM, Zorro64.exe est dans <Zorro>\Zorro64\ ; qu'il écrive dans <Zorro>\Log est une
-// hypothèse, à confirmer (16/12/2026).
+// Constat VM (16/12/2026) : Zorro64.exe est dans <Zorro>\Zorro64\, qui n'a pas de dossier Log ;
+// le rapport est écrit dans <Zorro>\Log.
 std::vector<std::filesystem::path> ZorroRootCandidates(const std::filesystem::path& exeDir);
 
 // Parmi des fichiers modifiés, le rapport du script : <dossier>\Log\<script>.txt.
