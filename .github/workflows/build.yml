@@ -54,6 +54,10 @@ jobs:
           Expect 0 '-dry-run -period 60 -period-scale'
           Expect 3 '-period abc'
           Expect 3 '-period 0'
+          Expect 0 '-dry-run -test 600 -train'
+          Expect 3 '-test 0'
+          Expect 3 '-train abc'
+          Expect 2 '-process AucunProcessus -test'
 
       - name: Tests de fumée (configuration .ini)
         shell: pwsh

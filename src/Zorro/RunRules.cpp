@@ -1,0 +1,80 @@
+#include "RunRules.h"
+#include "../Engine/Text.h"
+
+namespace az::zorro {
+
+namespace {
+constexpr double kMaxRunSeconds = 86400.0; // une journée
+}
+
+std::optional<std::wstring> ValidateRunTimeout(const std::vector<std::wstring>& args)
+{
+    if (args.empty()) return std::nullopt;
+    auto v = ParseDouble(Trim(args[0]));
+    if (!v || !(*v > 0) || *v > kMaxRunSeconds)
+        return L"'" + args[0] + L"' : délai en secondes attendu (supérieur à 0, au plus 86400).";
+    return std::nullopt;
+}
+
+double RunTimeoutSeconds(const std::vector<std::wstring>& args, double defaultSeconds)
+{
+    if (!args.empty())
+        if (auto v = ParseDouble(Trim(args[0]))) return *v;
+    return defaultSeconds;
+}
+
+const wchar_t* ToString(RunState s)
+{
+    switch (s) {
+    case RunState::WaitingStart: return L"en attente de démarrage";
+    case RunState::Running: return L"en cours";
+    case RunState::Finished: return L"terminé";
+    case RunState::NoReaction: return L"aucune réaction";
+    case RunState::TimedOut: return L"délai dépassé";
+    case RunState::Dialog: return L"dialogue ouvert";
+    }
+    return L"?";
+}
+
+RunMonitor::RunMonitor(double startTimeoutSeconds, double runTimeoutSeconds, int stableIdlePolls)
+    : startTimeout_(startTimeoutSeconds), runTimeout_(runTimeoutSeconds), stablePolls_(stableIdlePolls < 1 ? 1 : stableIdlePolls)
+{
+}
+
+RunState RunMonitor::Feed(const RunObservation& o)
+{
+    if (state_ == RunState::Finished || state_ == RunState::NoReaction || state_ == RunState::TimedOut ||
+        state_ == RunState::Dialog)
+        return state_;
+    if (o.newDialog) return state_ = RunState::Dialog;
+    if (!o.buttonIdle) sawBusy_ = true;
+    const bool started = sawBusy_ || o.messagesChanged;
+
+    if (!started) {
+        if (o.elapsed >= startTimeout_) return state_ = RunState::NoReaction;
+        return state_ = RunState::WaitingStart;
+    }
+    idleStreak_ = o.buttonIdle ? idleStreak_ + 1 : 0;
+    if (idleStreak_ >= stablePolls_) return state_ = RunState::Finished;
+    if (o.elapsed >= runTimeout_) return state_ = RunState::TimedOut;
+    return state_ = RunState::Running;
+}
+
+int NewLinesStart(int countBefore, const std::optional<std::wstring>& lastBefore, int countAfter,
+                  const std::optional<std::wstring>& lineNow)
+{
+    if (countBefore <= 0) return 0;
+    if (countAfter < countBefore) return 0;               // liste vidée
+    if (!lastBefore || !lineNow || *lastBefore != *lineNow) return 0; // liste vidée puis remplie, ou défilement
+    return countBefore;
+}
+
+MessageKind ClassifyMessage(const std::wstring& line)
+{
+    const std::wstring t = ToLower(Trim(line));
+    if (StartsWith(t, L"error")) return MessageKind::Error;
+    if (StartsWith(t, L"warning")) return MessageKind::Warning;
+    return MessageKind::Info;
+}
+
+} // namespace az::zorro

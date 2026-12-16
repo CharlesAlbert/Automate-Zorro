@@ -6,10 +6,13 @@
 #include "../WinApi/System.h"
 #include "../WinApi/WindowDiscovery.h"
 #include "../Zorro/ControlMap.h"
+#include "../Zorro/RunRules.h"
 #include "../Zorro/WriteRules.h"
 #include "../Zorro/ZorroTarget.h"
 
 #include <algorithm>
+#include <chrono>
+#include <set>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -641,6 +644,164 @@ ActionResult SetPeriod(Context& ctx, const Args& a)
     return ActionResult::Success(L"Period = " + shownAfter);
 }
 
+// ---------------------------------------------------------------------------
+// -test et -train : clic sur le bouton, attente de la fin du calcul, lignes de messages.
+//
+// Lecture de la fenêtre de messages (1028) autorisée par le demandeur le 16/12/2026, pour
+// les lignes ajoutées pendant le calcul uniquement ; -inspect et -status n'en lisent que le
+// nombre de lignes. Aucun clic sur « Stop » : un calcul trop long n'est jamais interrompu.
+
+constexpr double kPollSeconds = 0.5;
+constexpr double kStartTimeoutSeconds = 15.0;
+constexpr double kHeartbeatSeconds = 30.0;
+constexpr int kMaxMessageLines = 1000;
+
+std::set<std::uintptr_t> VisibleTopLevel(unsigned long pid)
+{
+    std::set<std::uintptr_t> handles;
+    for (const auto& w : win::TopLevelWindows({ pid }))
+        if (w.visible) handles.insert(w.handle);
+    return handles;
+}
+
+ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, const Args& a)
+{
+    namespace zid = zorro::id;
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const win::WindowInfo* button = Usable(*lw, buttonId, L"Le bouton " + label, L"Button", failure);
+    if (!button) return failure;
+    if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Lancement refusé.");
+
+    const auto root = lw->target.mainWindow.handle;
+    const unsigned long pid = lw->target.pid;
+    const double runTimeout = zorro::RunTimeoutSeconds(a, ctx.timeoutSeconds);
+
+    // Contexte journalisé : ce qui sera calculé.
+    auto comboText = [&](int id) {
+        auto it = lw->byId.find(id);
+        return it == lw->byId.end() ? std::wstring(L"<absent>") : win::ReadCombo(it->second.handle, kMaxComboItems).selectedText;
+    };
+    const std::wstring account = comboText(zid::Account);
+    ctx.log.Info(L"    " + label + L" : script « " + comboText(zid::Script) + L" », actif « " + comboText(zid::Asset) +
+                 L" », Period " + ReadDirectText(*lw, zid::PeriodEdit) + L", compte " + account + L" (" +
+                 ToString(AccountKindFromText(account)) + L"), délai " + std::to_wstring(static_cast<long long>(runTimeout)) + L" s");
+    if (buttonId == zid::Train)
+        ctx.log.Warning(L"    Train réécrit les paramètres entraînés du script (fichiers de Zorro) : non réversible.");
+
+    // État de la fenêtre de messages avant le clic.
+    const win::WindowInfo* messages = nullptr;
+    if (auto it = lw->byId.find(zid::Messages); it != lw->byId.end()) messages = &it->second;
+    int countBefore = 0;
+    std::optional<std::wstring> lastBefore;
+    if (messages) {
+        win::ListBoxState st = win::ReadListBoxCount(messages->handle);
+        if (st.ok) {
+            countBefore = st.count;
+            if (countBefore > 0) lastBefore = win::ReadListBoxLine(messages->handle, countBefore - 1);
+        }
+    } else {
+        ctx.log.Warning(L"    Fenêtre de messages (ID 1028) introuvable : le résultat ne pourra pas être lu.");
+    }
+    const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
+
+    // Clic.
+    win::MessageResult click = win::PostButtonClick(root, buttonId, button->handle);
+    if (!click.ok) return ActionResult::Failure(L"clic sur " + label + L" impossible : " + win::DescribeFailure(click));
+    ctx.log.Info(L"    Clic sur " + label + L" envoyé ; attente de la fin du calcul.");
+
+    // Suivi.
+    zorro::RunMonitor monitor(std::min(kStartTimeoutSeconds, runTimeout), runTimeout);
+    const auto t0 = std::chrono::steady_clock::now();
+    double nextHeartbeat = kHeartbeatSeconds;
+    std::wstring dialogTitle;
+    zorro::RunState state = zorro::RunState::WaitingStart;
+    while (true) {
+        win::SleepSeconds(kPollSeconds);
+        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (!win::IsWindowAlive(root)) return ActionResult::Failure(L"la fenêtre de Zorro a disparu pendant le calcul.");
+
+        zorro::RunObservation o;
+        o.elapsed = elapsed;
+        auto text = win::ReadControlText(button->handle);
+        o.buttonIdle = text && !zorro::BusyReason(label, *text);
+        if (messages) {
+            win::ListBoxState st = win::ReadListBoxCount(messages->handle);
+            if (st.ok) {
+                std::optional<std::wstring> lastNow = st.count > 0 ? win::ReadListBoxLine(messages->handle, st.count - 1) : std::nullopt;
+                o.messagesChanged = st.count != countBefore || lastNow != lastBefore;
+            }
+        }
+        for (const auto& w : win::TopLevelWindows({ pid })) {
+            if (w.visible && w.handle != root && !windowsBefore.count(w.handle)) {
+                o.newDialog = true;
+                dialogTitle = w.title;
+                break;
+            }
+        }
+        state = monitor.Feed(o);
+        if (state != zorro::RunState::WaitingStart && state != zorro::RunState::Running) break;
+        if (elapsed >= nextHeartbeat) {
+            ctx.log.Info(L"    " + label + L" " + zorro::ToString(state) + L" (" + std::to_wstring(static_cast<long long>(elapsed)) + L" s)");
+            nextHeartbeat += kHeartbeatSeconds;
+        }
+    }
+    const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+
+    // Lignes ajoutées pendant le calcul.
+    int errors = 0, warnings = 0;
+    std::wstring firstError;
+    int newLines = 0;
+    if (messages) {
+        win::ListBoxState st = win::ReadListBoxCount(messages->handle);
+        std::optional<std::wstring> lineNow;
+        if (st.ok && countBefore > 0 && st.count >= countBefore) lineNow = win::ReadListBoxLine(messages->handle, countBefore - 1);
+        const int start = st.ok ? zorro::NewLinesStart(countBefore, lastBefore, st.count, lineNow) : 0;
+        win::ListBoxLines lines = win::ReadListBoxLines(messages->handle, messages->style, start, kMaxMessageLines);
+        if (!lines.ok || !lines.error.empty()) {
+            ctx.log.Warning(L"    Messages de Zorro illisibles : " + lines.error);
+        } else {
+            if (start == 0 && countBefore > 0) ctx.log.Info(L"    (fenêtre de messages vidée ou renouvelée : toutes les lignes sont reprises)");
+            ctx.log.Info(L"    Messages de Zorro (" + std::to_wstring(lines.lines.size()) + L" ligne(s)) :");
+            for (const auto& line : lines.lines) {
+                switch (zorro::ClassifyMessage(line)) {
+                case zorro::MessageKind::Error:
+                    ++errors;
+                    if (firstError.empty()) firstError = line;
+                    ctx.log.Error(L"    | " + line);
+                    break;
+                case zorro::MessageKind::Warning: ++warnings; ctx.log.Warning(L"    | " + line); break;
+                default: ctx.log.Info(L"    | " + line); break;
+                }
+            }
+            if (lines.truncated) ctx.log.Warning(L"    (au-delà de " + std::to_wstring(kMaxMessageLines) + L" lignes, la suite n'est pas reprise)");
+            newLines = static_cast<int>(lines.lines.size());
+        }
+    }
+
+    const std::wstring duration = std::to_wstring(static_cast<long long>(elapsed + 0.5)) + L" s";
+    switch (state) {
+    case zorro::RunState::Finished:
+        if (errors)
+            return ActionResult::Failure(label + L" terminé en " + duration + L" avec " + std::to_wstring(errors) +
+                                         L" erreur(s) signalée(s) par Zorro : " + firstError);
+        return ActionResult::Success(label + L" terminé en " + duration + L", " + std::to_wstring(newLines) + L" ligne(s) de messages" +
+                                     (warnings ? L", " + std::to_wstring(warnings) + L" avertissement(s)" : std::wstring()));
+    case zorro::RunState::NoReaction:
+        return ActionResult::Failure(L"Zorro n'a pas réagi au clic sur " + label + L" en " + duration + L".");
+    case zorro::RunState::TimedOut:
+        return ActionResult::Failure(label + L" toujours en cours après " + duration +
+                                     L" : calcul NON interrompu. Attendre sa fin ou l'arrêter dans Zorro ; augmenter le délai (-" +
+                                     ToLower(label) + L" <secondes>).");
+    case zorro::RunState::Dialog:
+        return ActionResult::Failure(L"Zorro a ouvert un dialogue pendant " + label + L" (« " + dialogTitle +
+                                     L" ») : intervention requise dans Zorro.");
+    default:
+        return ActionResult::Failure(L"état inattendu du suivi de " + label + L".");
+    }
+}
+
 } // namespace
 
 void RegisterZorroActions(Registry& r)
@@ -763,6 +924,32 @@ void RegisterZorroActions(Registry& r)
             L"    script à l'arrêt ; le relevé s'interrompt si Zorro devient occupé.";
         s.modifiesZorro = true;
         s.run = PeriodScaleScan;
+        r.Add(s);
+    }
+    const std::wstring runs = L"4. Calculs Zorro";
+    {
+        CommandSpec s;
+        s.name = L"test"; s.category = runs; s.syntax = L"-test [secondes]";
+        s.summary = L"Clique sur Test, attend la fin du calcul et journalise les messages de Zorro.";
+        s.details =
+            L"    Délai maximal : le paramètre, sinon -timeout. Au-delà, échec SANS interrompre le\n"
+            L"    calcul. Échec aussi si Zorro ne réagit pas, ouvre un dialogue ou écrit une ligne\n"
+            L"    commençant par « Error ». Lancement refusé si Zorro est déjà occupé.";
+        s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidateRunTimeout(a); };
+        s.run = [](Context& c, const Args& a) { return RunButton(c, zorro::id::Test, L"Test", a); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"train"; s.category = runs; s.syntax = L"-train [secondes]";
+        s.summary = L"Clique sur Train (réécrit les paramètres entraînés du script), comme -test.";
+        s.details =
+            L"    Mêmes règles que -test. ATTENTION : l'entraînement réécrit les fichiers de\n"
+            L"    paramètres du script dans Zorro ; ce n'est pas réversible. Prévoir un délai long.";
+        s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidateRunTimeout(a); };
+        s.run = [](Context& c, const Args& a) { return RunButton(c, zorro::id::Train, L"Train", a); };
         r.Add(s);
     }
 }

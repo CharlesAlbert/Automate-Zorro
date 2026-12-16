@@ -80,6 +80,32 @@ MessageResult SetTrackBarPosition(std::uintptr_t trackBar, long position);
 MessageResult NotifyTrackBarPosition(std::uintptr_t parent, std::uintptr_t trackBar, long position, bool vertical,
                                      unsigned timeoutMs);
 
+// ---------------------------------------------------------------------------
+// Lancement d'un calcul (Test, Train) et lecture de la fenêtre de messages.
+
+// PostMessageW : ne bloque pas, même si Zorro calcule dans le traitement du message.
+MessageResult PostMessageSafe(std::uintptr_t hwnd, unsigned msg, std::uintptr_t wParam, std::intptr_t lParam);
+
+// Clic sur un bouton : WM_COMMAND BN_CLICKED posté à la fenêtre parente.
+// L'appelant vérifie avant que le bouton est visible et actif (le message ne le vérifie pas).
+MessageResult PostButtonClick(std::uintptr_t parent, int controlId, std::uintptr_t button);
+
+struct ListBoxLines {
+    bool ok = false;
+    int count = 0;                    // nombre total de lignes
+    std::vector<std::wstring> lines;  // lignes lues, à partir de l'indice demandé
+    bool truncated = false;
+    std::wstring error;
+};
+
+// Lit les lignes [from, from+maxLines) d'une ListBox standard (LB_GETTEXT).
+// style : style de la fenêtre ; une liste dessinée par son propriétaire sans LBS_HASSTRINGS
+// n'a pas de texte lisible et donne une erreur.
+ListBoxLines ReadListBoxLines(std::uintptr_t hwnd, unsigned long style, int from, int maxLines);
+
+// Une seule ligne (std::nullopt si illisible ou hors limites).
+std::optional<std::wstring> ReadListBoxLine(std::uintptr_t hwnd, int index);
+
 // Style TBS_VERT.
 bool IsVerticalTrackBar(unsigned long style);
 

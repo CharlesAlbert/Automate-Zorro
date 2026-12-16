@@ -94,6 +94,7 @@
     <ClCompile Include="WinApi\System.cpp" />
     <ClCompile Include="WinApi\WindowDiscovery.cpp" />
     <ClCompile Include="Zorro\ControlMap.cpp" />
+    <ClCompile Include="Zorro\RunRules.cpp" />
     <ClCompile Include="Zorro\WriteRules.cpp" />
     <ClCompile Include="Zorro\ZorroTarget.cpp" />
     <ClCompile Include="main.cpp" />
@@ -117,6 +118,7 @@
     <ClInclude Include="WinApi\WinInclude.h" />
     <ClInclude Include="WinApi\WindowDiscovery.h" />
     <ClInclude Include="Zorro\ControlMap.h" />
+    <ClInclude Include="Zorro\RunRules.h" />
     <ClInclude Include="Zorro\WriteRules.h" />
     <ClInclude Include="Zorro\ZorroTarget.h" />
   </ItemGroup>

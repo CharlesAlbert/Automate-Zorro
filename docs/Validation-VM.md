@@ -186,3 +186,31 @@ rien à faire » ; refus de 25 avec la liste des valeurs possibles ; retour à 6
 Essai réalisé par le demandeur (compte Demo, PowerShell avec `--%`) : les quatre commandes
 ont donné le résultat attendu (passage à 240 confirmé par `-status`, « rien à faire »,
 refus de 25 avec la liste des valeurs, retour à 60).
+
+## Essai de -test et -train (version 2.0.0-alpha.6)
+
+Précautions : **Account sur Demo**, aucun script en cours. Choisir un script court à tester
+(quelques secondes à quelques minutes). `-train` réécrit les paramètres entraînés du script :
+ne l'essayer que sur un script dont les paramètres peuvent être perdus (ou après sauvegarde du
+dossier `Data` de Zorro).
+
+```powershell
+.\AutomateZorro.exe --% -dry-run -test 600 -train 1800
+.\AutomateZorro.exe --% -select <script court> -test 600
+.\AutomateZorro.exe --% -test 5
+```
+
+Résultats attendus :
+1. plan de 2 actions, rien n'est lancé ;
+2. le Test démarre dans Zorro ; à la fin, « Test terminé en N s » et les lignes de la fenêtre de
+   messages dans la console et le journal, identiques à celles affichées par Zorro ;
+3. avec un script plus long que 5 s : « toujours en cours après 5 s : calcul NON interrompu » ;
+   le Test continue dans Zorro jusqu'à sa fin.
+
+Puis, pendant un Test lancé à la main : `-test` doit être refusé (« Zorro semble occupé »).
+Noter le libellé affiché par le bouton Test pendant le calcul.
+
+Enfin, si un script le permet : `-train 1800`, à observer de la même façon.
+
+À me signaler : les lignes journalisées correspondent-elles à la fenêtre de messages (ni en
+moins, ni en double) ? Un dialogue s'est-il ouvert ?

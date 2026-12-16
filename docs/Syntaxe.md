@@ -127,6 +127,27 @@ désignent des valeurs prédéfinies (la position 11 affiche 60).
   indiquée pour la remettre à la main).
 - Une échelle où deux positions affichent la même valeur est refusée (conversion ambiguë).
 
+## Calculs (-test, -train)
+
+```bat
+AutomateZorro.exe -select Workshop4 -asset EUR/USD -test 600
+```
+
+- Clic sur le bouton (message `BN_CLICKED` posté à la fenêtre, sans bloquer), après les
+  garde-fous habituels : version validée, bouton visible et actif, Zorro au repos.
+- Le paramètre facultatif est le délai maximal en secondes (sinon `-timeout`, 30 s par défaut :
+  prévoir plus pour un vrai calcul). Au-delà, la commande échoue **sans interrompre** le calcul ;
+  aucun clic sur « Stop » n'est jamais envoyé.
+- Fin du calcul : le bouton est revenu à son libellé (« Test », « Train ») sur deux relevés
+  successifs (toutes les 0,5 s), après avoir changé ou après une modification de la fenêtre de
+  messages. Sans aucune réaction dans les 15 premières secondes : échec.
+- Les lignes ajoutées à la fenêtre de messages pendant le calcul sont recopiées dans le journal
+  (1000 au plus). Une ligne commençant par « Error » fait échouer la commande ; « Warning » est
+  signalé.
+- Si Zorro ouvre une nouvelle fenêtre (dialogue) pendant le calcul : échec, intervention requise.
+- `-train` réécrit les paramètres entraînés du script dans les fichiers de Zorro : **non
+  réversible**. Un avertissement est journalisé.
+
 ## Données sensibles
 
 Aucun mot de passe ne doit figurer sur la ligne de commande, qui reste visible dans la

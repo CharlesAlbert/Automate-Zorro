@@ -149,6 +149,58 @@ MessageResult NotifyTrackBarPosition(std::uintptr_t parent, std::uintptr_t track
     return SendMessageSafe(parent, msg, MAKEWPARAM(TB_ENDTRACK, 0), lp, timeoutMs);
 }
 
+MessageResult PostMessageSafe(std::uintptr_t hwnd, unsigned msg, std::uintptr_t wParam, std::intptr_t lParam)
+{
+    MessageResult r;
+    SetLastError(0);
+    if (!PostMessageW(H(hwnd), msg, static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam))) {
+        r.error = GetLastError();
+        if (r.error == 0) r.error = ERROR_GEN_FAILURE;
+        return r;
+    }
+    r.ok = true;
+    return r;
+}
+
+MessageResult PostButtonClick(std::uintptr_t parent, int controlId, std::uintptr_t button)
+{
+    return PostMessageSafe(parent, WM_COMMAND, MAKEWPARAM(static_cast<WORD>(controlId), BN_CLICKED),
+                           static_cast<std::intptr_t>(button));
+}
+
+std::optional<std::wstring> ReadListBoxLine(std::uintptr_t hwnd, int index)
+{
+    if (index < 0) return std::nullopt;
+    MessageResult len = SendMessageSafe(hwnd, LB_GETTEXTLEN, static_cast<std::uintptr_t>(index), 0);
+    if (!len.ok || len.value < 0 || len.value > 65535) return std::nullopt;
+    std::wstring b(static_cast<size_t>(len.value) + 1, L'\0');
+    MessageResult got = SendMessageSafe(hwnd, LB_GETTEXT, static_cast<std::uintptr_t>(index), reinterpret_cast<std::intptr_t>(b.data()));
+    if (!got.ok || got.value < 0) return std::nullopt;
+    b.resize(static_cast<size_t>(std::min<std::intptr_t>(got.value, len.value)));
+    return b;
+}
+
+ListBoxLines ReadListBoxLines(std::uintptr_t hwnd, unsigned long style, int from, int maxLines)
+{
+    ListBoxLines s;
+    if ((style & (LBS_OWNERDRAWFIXED | LBS_OWNERDRAWVARIABLE)) && !(style & LBS_HASSTRINGS)) {
+        s.error = L"liste dessinée par Zorro sans texte (LBS_HASSTRINGS absent) : contenu illisible";
+        return s;
+    }
+    MessageResult c = SendMessageSafe(hwnd, LB_GETCOUNT, 0, 0);
+    if (!c.ok) { s.error = L"LB_GETCOUNT : " + DescribeFailure(c); return s; }
+    s.ok = true;
+    s.count = static_cast<int>(c.value);
+    const int start = std::clamp(from, 0, s.count);
+    const int end = std::min(s.count, start + std::max(0, maxLines));
+    s.truncated = end < s.count;
+    for (int i = start; i < end; ++i) {
+        auto line = ReadListBoxLine(hwnd, i);
+        s.lines.push_back(line ? *line : L"<illisible>");
+    }
+    return s;
+}
+
 bool IsVerticalTrackBar(unsigned long style) { return (style & TBS_VERT) != 0; }
 
 } // namespace az::win
