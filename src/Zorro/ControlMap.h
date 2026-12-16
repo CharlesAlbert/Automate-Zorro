@@ -41,8 +41,6 @@ constexpr int Image1026 = 1026;  // Static SS_BITMAP au-dessus de 1025 (barre pr
 //  - Script (1031) : les entrées « [Change Folder] » et « [New Script] » ouvrent des dialogues ;
 //    -select devra les refuser.
 //  - Period (1053) : curseur 1..19, la position 11 affiche 60 : échelle de valeurs prédéfinies.
-namespace id {
-} // namespace id
 
 // Rôle connu d'un contrôle enfant direct de la fenêtre principale, ou chaîne vide.
 std::wstring RoleOf(int controlId);
