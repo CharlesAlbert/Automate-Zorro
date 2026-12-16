@@ -127,3 +127,17 @@ Résultats attendus :
 - [ ] aucun dialogue ne s'est ouvert, aucune commande de la liste Action n'a été lancée ;
 - [ ] pendant un Test lancé à la main, `-select <script>` est refusé (« Zorro semble occupé ») :
       noter le libellé affiché par le bouton Test pendant le calcul.
+
+## Résultat du 16/12/2026 (version 2.0.0-alpha.4, Zorro64 3.11)
+
+Essai réalisé par le demandeur sous PowerShell (avec `--%`), compte Demo : toutes les
+commandes de la procédure ci-dessus ont donné le résultat attendu.
+
+- `-dry-run` : plan de 3 actions « agit sur Zorro », rien d'exécuté.
+- `-select "[New Script]"` refusé dès la validation ; `-slider 1, 500` refusé (hors plage).
+- `-select CA_Swing_SRD` : Script passé de « CA_Screener_SRD_Rejeu » à « CA_Swing_SRD »,
+  relecture conforme ; second appel : « rien à faire ».
+- `-asset` et `-slider 1, 50` : changement effectué et confirmé par `-status`.
+- Zorro réagit comme après un choix à la souris (seule la notification `CBN_SELCHANGE`
+  est envoyée) ; Test lancé à la main ensuite sur le script choisi ; `-select` refusé
+  pendant un Test (« Zorro semble occupé »).
