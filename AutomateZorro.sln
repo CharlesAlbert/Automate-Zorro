@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AutomateZorro", "src\AutomateZorro.vcxproj", "{6B1F3C2A-7D4E-4E8B-9A51-2C3D4E5F6A70}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "AutomateZorro.Tests", "tests\AutomateZorro.Tests.vcxproj", "{8C2E4D3B-9F5A-4B7C-8D62-3E4F5A6B7C81}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B1F3C2A-7D4E-4E8B-9A51-2C3D4E5F6A70}.Debug|x64.ActiveCfg = Debug|x64
+		{6B1F3C2A-7D4E-4E8B-9A51-2C3D4E5F6A70}.Debug|x64.Build.0 = Debug|x64
+		{6B1F3C2A-7D4E-4E8B-9A51-2C3D4E5F6A70}.Release|x64.ActiveCfg = Release|x64
+		{6B1F3C2A-7D4E-4E8B-9A51-2C3D4E5F6A70}.Release|x64.Build.0 = Release|x64
+		{8C2E4D3B-9F5A-4B7C-8D62-3E4F5A6B7C81}.Debug|x64.ActiveCfg = Debug|x64
+		{8C2E4D3B-9F5A-4B7C-8D62-3E4F5A6B7C81}.Debug|x64.Build.0 = Debug|x64
+		{8C2E4D3B-9F5A-4B7C-8D62-3E4F5A6B7C81}.Release|x64.ActiveCfg = Release|x64
+		{8C2E4D3B-9F5A-4B7C-8D62-3E4F5A6B7C81}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

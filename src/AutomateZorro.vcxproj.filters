@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Actions\EngineActions.cpp" />
+    <ClCompile Include="Actions\ZorroActions.cpp" />
+    <ClCompile Include="Engine\CommandLine.cpp" />
+    <ClCompile Include="Engine\Executor.cpp" />
+    <ClCompile Include="Engine\Json.cpp" />
+    <ClCompile Include="Engine\Logger.cpp" />
+    <ClCompile Include="Engine\Registry.cpp" />
+    <ClCompile Include="Engine\Text.cpp" />
+    <ClCompile Include="WinApi\Controls.cpp" />
+    <ClCompile Include="WinApi\System.cpp" />
+    <ClCompile Include="WinApi\WindowDiscovery.cpp" />
+    <ClCompile Include="Zorro\ControlMap.cpp" />
+    <ClCompile Include="Zorro\ZorroTarget.cpp" />
+    <ClCompile Include="main.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Actions\EngineActions.h" />
+    <ClInclude Include="Actions\ZorroActions.h" />
+    <ClInclude Include="Engine\CommandLine.h" />
+    <ClInclude Include="Engine\Context.h" />
+    <ClInclude Include="Engine\Executor.h" />
+    <ClInclude Include="Engine\Json.h" />
+    <ClInclude Include="Engine\Logger.h" />
+    <ClInclude Include="Engine\Registry.h" />
+    <ClInclude Include="Engine\Text.h" />
+    <ClInclude Include="Version.h" />
+    <ClInclude Include="WinApi\Controls.h" />
+    <ClInclude Include="WinApi\System.h" />
+    <ClInclude Include="WinApi\WinInclude.h" />
+    <ClInclude Include="WinApi\WindowDiscovery.h" />
+    <ClInclude Include="Zorro\ControlMap.h" />
+    <ClInclude Include="Zorro\ZorroTarget.h" />
+  </ItemGroup>
+</Project>

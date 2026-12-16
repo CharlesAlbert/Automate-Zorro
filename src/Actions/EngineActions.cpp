@@ -1,0 +1,153 @@
+#include "EngineActions.h"
+#include "../Engine/Text.h"
+#include "../Version.h"
+
+namespace az {
+
+namespace {
+
+std::optional<std::wstring> ValidateSeconds(const Args& a)
+{
+    auto v = ParseDouble(a[0]);
+    if (!v || *v < 0 || *v > 86400) return L"'" + a[0] + L"' n'est pas une durée valide en secondes (0 à 86400, point décimal).";
+    return std::nullopt;
+}
+
+} // namespace
+
+std::wstring HelpText(const Registry& registry, const std::wstring& command)
+{
+    if (!command.empty()) {
+        std::wstring name = ToLower(command);
+        if (StartsWith(name, L"-")) name = name.substr(1);
+        const CommandSpec* s = registry.Find(name);
+        if (!s) return L"Commande inconnue : -" + name;
+        std::wstring t = s->syntax + L"\n    " + s->summary + L"\n";
+        if (!s->details.empty()) t += L"\n" + s->details + L"\n";
+        t += s->kind == CommandKind::Global
+                 ? L"\n    Option globale : s'applique à toute la séquence, quelle que soit sa position.\n"
+                 : L"\n    Exécutée à sa place dans la séquence.\n";
+        if (s->modifiesZorro) t += L"    Agit sur l'interface Zorro.\n";
+        return t;
+    }
+
+    std::wstring t;
+    t += std::wstring(AUTOMATEZORRO_NAME) + L" " + AUTOMATEZORRO_VERSION + L" - pilotage de l'interface Zorro64\n\n";
+    t += L"Usage : AutomateZorro.exe -commande p1, p2, ... -commande ...\n";
+    t += L"  Les commandes sont exécutées une à une, dans l'ordre de la ligne.\n";
+    t += L"  Les paramètres sont séparés par des virgules ; utiliser des guillemets\n";
+    t += L"  pour un texte contenant des virgules ou commençant par un tiret.\n";
+    t += L"  Voir docs/Syntaxe.md pour la grammaire complète.\n";
+    std::wstring category;
+    for (const CommandSpec* s : registry.All()) {
+        if (s->category != category) {
+            category = s->category;
+            t += L"\n" + category + L" :\n";
+        }
+        std::wstring syntax = s->syntax;
+        if (syntax.size() < 34) syntax += std::wstring(34 - syntax.size(), L' ');
+        t += L"  " + syntax + L" " + s->summary + L"\n";
+    }
+    t += L"\nCodes de sortie : 0 succès, 1 actions en échec (poursuivies), 2 arrêt sur erreur,\n";
+    t += L"                  3 ligne de commande invalide, 4 erreur interne.\n";
+    t += L"Aide d'une commande : AutomateZorro.exe -help <commande>\n";
+    return t;
+}
+
+void RegisterEngineActions(Registry& r)
+{
+    const std::wstring cat = L"1. Moteur";
+
+    {
+        CommandSpec s;
+        s.name = L"help"; s.category = cat; s.syntax = L"-help [commande]";
+        s.summary = L"Affiche l'aide générale ou celle d'une commande.";
+        s.minArgs = 0; s.maxArgs = 1;
+        const Registry* reg = &r;
+        s.run = [reg](Context& c, const Args& a) {
+            if (c.print) c.print(HelpText(*reg, a.empty() ? L"" : a[0]));
+            return ActionResult::Success();
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"version"; s.category = cat; s.syntax = L"-version";
+        s.summary = L"Affiche la version d'AutomateZorro.";
+        s.run = [](Context&, const Args&) {
+            return ActionResult::Success(std::wstring(AUTOMATEZORRO_NAME) + L" " + AUTOMATEZORRO_VERSION);
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"dry-run"; s.category = cat; s.syntax = L"-dry-run";
+        s.summary = L"Valide et affiche la séquence sans rien exécuter.";
+        s.kind = CommandKind::Global;
+        s.run = [](Context& c, const Args&) { c.dryRun = true; return ActionResult::Success(); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"verbose"; s.category = cat; s.syntax = L"-verbose";
+        s.summary = L"Affiche aussi les messages de débogage à la console.";
+        s.kind = CommandKind::Global;
+        s.run = [](Context& c, const Args&) { c.log.SetVerbose(true); return ActionResult::Success(); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"log-dir"; s.category = cat; s.syntax = L"-log-dir <répertoire>";
+        s.summary = L"Répertoire des journaux et rapports (défaut : Logs à côté de l'exécutable).";
+        s.kind = CommandKind::Global; s.minArgs = 1; s.maxArgs = 1;
+        s.run = [](Context& c, const Args& a) { c.settings[L"log-dir"] = a[0]; return ActionResult::Success(); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"on-error"; s.category = cat; s.syntax = L"-on-error stop|continue|ask";
+        s.summary = L"Politique d'erreur pour les actions qui suivent (défaut : stop).";
+        s.details =
+            L"    stop     : arrête la séquence à la première action en échec (code de sortie 2).\n"
+            L"    continue : journalise l'échec et passe à l'action suivante (code de sortie 1).\n"
+            L"    ask      : demande à la console : réessayer, continuer ou arrêter.\n"
+            L"               Sans console interactive, 'ask' se comporte comme 'stop'.\n"
+            L"    La politique peut changer plusieurs fois dans une même séquence.";
+        s.minArgs = 1; s.maxArgs = 1;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            std::wstring v = ToLower(a[0]);
+            if (v == L"stop" || v == L"continue" || v == L"ask") return std::nullopt;
+            return L"valeur '" + a[0] + L"' inconnue (stop, continue ou ask).";
+        };
+        s.run = [](Context& c, const Args& a) {
+            std::wstring v = ToLower(a[0]);
+            c.onError = v == L"stop" ? ErrorPolicy::Stop : v == L"continue" ? ErrorPolicy::Continue : ErrorPolicy::Ask;
+            return ActionResult::Success(L"politique d'erreur : " + v);
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"timeout"; s.category = cat; s.syntax = L"-timeout <secondes>";
+        s.summary = L"Délai maximal par défaut des attentes pour les actions qui suivent (défaut : 30).";
+        s.minArgs = 1; s.maxArgs = 1; s.validate = ValidateSeconds;
+        s.run = [](Context& c, const Args& a) {
+            c.timeoutSeconds = *ParseDouble(a[0]);
+            return ActionResult::Success(L"délai par défaut : " + a[0] + L" s");
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"wait"; s.category = cat; s.syntax = L"-wait <secondes>";
+        s.summary = L"Attend le nombre de secondes indiqué (décimales acceptées).";
+        s.minArgs = 1; s.maxArgs = 1; s.validate = ValidateSeconds;
+        s.run = [](Context& c, const Args& a) {
+            if (c.sleep) c.sleep(*ParseDouble(a[0]));
+            return ActionResult::Success();
+        };
+        r.Add(s);
+    }
+}
+
+} // namespace az

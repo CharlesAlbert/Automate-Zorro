@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Compilation (Release x64)
+        run: msbuild AutomateZorro.sln /m /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal
+
+      - name: Tests unitaires
+        run: bin\x64\Release\AutomateZorro.Tests.exe
+
+      - name: Tests de fumée (sans Zorro)
+        shell: pwsh
+        run: |
+          $exe = 'bin\x64\Release\AutomateZorro.exe'
+          function Expect([int]$code, [string]$line) {
+            $p = Start-Process -FilePath $exe -ArgumentList $line -NoNewWindow -Wait -PassThru
+            if ($p.ExitCode -ne $code) { throw "« $line » : code $($p.ExitCode), attendu $code" }
+            Write-Host "OK ($code) : $line"
+          }
+          Expect 0 '-version'
+          Expect 0 '-help on-error'
+          Expect 0 '-dry-run -wait 1 -find -inspect'
+          Expect 3 '-wiat 1'
+          Expect 3 '-wait "1'
+          Expect 2 '-process AucunProcessus -find -version'
+          Expect 1 '-on-error continue -process AucunProcessus -find -version'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutomateZorro-x64-${{ github.sha }}
+          path: |
+            bin/x64/Release/AutomateZorro.exe
+            bin/x64/Release/AutomateZorro.pdb

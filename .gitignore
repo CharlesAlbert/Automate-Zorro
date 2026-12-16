@@ -1,0 +1,13 @@
+# Visual Studio
+.vs/
+bin/
+obj/
+*.user
+*.aps
+*.ipch
+*.VC.db
+*.VC.opendb
+
+# Sorties de l'automate (peuvent contenir des informations de compte)
+Logs/
+Screenshots/

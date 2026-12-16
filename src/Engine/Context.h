@@ -1,0 +1,49 @@
+#pragma once
+// État partagé pendant l'exécution d'une séquence.
+
+#include "Logger.h"
+
+#include <map>
+#include <string>
+#include <functional>
+
+namespace az {
+
+enum class ErrorPolicy { Stop, Continue, Ask };
+
+const wchar_t* ToString(ErrorPolicy p);
+
+struct Context {
+    explicit Context(Logger& l) : log(l) {}
+
+    Logger& log;
+
+    // Options globales (appliquées avant la première action).
+    bool dryRun = false;
+    std::map<std::wstring, std::wstring> settings; // ex. "process" -> "Zorro64", "pid" -> "1234"
+
+    // Options positionnelles (prennent effet à leur place dans la séquence).
+    ErrorPolicy onError = ErrorPolicy::Stop;
+    double timeoutSeconds = 30.0;   // délai par défaut des attentes
+
+    // Questions posées à l'utilisateur pour la politique "ask".
+    // Renvoie le caractère choisi (minuscule) ou 0 si aucune console interactive.
+    std::function<wchar_t(const std::wstring& question)> prompt;
+
+    // Attente, injectable (tests).
+    std::function<void(double seconds)> sleep;
+
+    // Sortie console brute (aide, tableaux), sans horodatage ni niveau.
+    std::function<void(const std::wstring&)> print;
+
+    // Appelé une fois les options globales appliquées (ouverture du journal...).
+    std::function<void(Context&)> afterGlobals;
+
+    std::wstring Setting(const std::wstring& key, const std::wstring& def = L"") const
+    {
+        auto it = settings.find(key);
+        return it == settings.end() ? def : it->second;
+    }
+};
+
+} // namespace az

@@ -1,0 +1,82 @@
+# Syntaxe de la ligne de commande
+
+> Statut : **proposition à valider par le demandeur**, implémentée dans la version
+> 2.0.0-alpha.1 et couverte par `tests/CommandLineTests.cpp`. Elle répond aux points
+> ouverts du §9 de l'état de reprise.
+
+## Principe
+
+```text
+AutomateZorro.exe -commande1 p1, p2 -commande2 -commande3 p1 ...
+```
+
+- Une **commande** commence par `-` suivi d'une lettre, hors guillemets, en début de ligne
+  ou après un espace. Le nom contient lettres, chiffres, `-` et `_` (`-wait-ready`).
+- Les noms sont **insensibles à la casse** (`-Test` = `-test`).
+- Tout ce qui suit le nom, jusqu'à la commande suivante, forme ses **paramètres**,
+  séparés par des **virgules**.
+- Les commandes sont exécutées **dans l'ordre**, une à une. Une même commande peut
+  apparaître **plusieurs fois**.
+
+## Paramètres
+
+| Règle | Exemple | Paramètres obtenus |
+|---|---|---|
+| Espaces autour des virgules ignorés | `-slider 1 ,  50` | `1` / `50` |
+| Espaces internes conservés | `-select CA Screener` | `CA Screener` |
+| Guillemets pour une virgule | `-type "a, b"` | `a, b` |
+| Guillemets pour un tiret initial | `-type "-x"` | `-x` |
+| Guillemet littéral : doublé | `-type "il dit ""oui"""` | `il dit "oui"` |
+| Antislash littéral (chemins) | `-log-dir "C:\Temp\"` | `C:\Temp\` |
+| Nombres négatifs sans guillemets | `-slider 1, -5` | `1` / `-5` |
+| Tiret à l'intérieur d'un mot | `-select CA-Screener` | `CA-Screener` |
+| Chaîne vide explicite | `-type ""` | (chaîne vide) |
+| Décimales : point | `-wait 0.5` | `0.5` |
+
+Erreurs détectées avant toute exécution, avec la position exacte :
+paramètre vide (`1,,2` ou virgule finale), guillemet non fermé, paramètre avant la
+première commande, caractère invalide dans un nom (`-wait,5`), commande inconnue (avec
+suggestion), nombre ou forme de paramètres incorrects.
+
+## Options globales et réglages positionnels
+
+- **Options globales** : elles s'appliquent à toute la séquence, quelle que soit leur
+  position : `-dry-run`, `-verbose`, `-log-dir`, `-process`, `-pid`.
+- **Réglages positionnels** : ils prennent effet à leur place et valent pour les actions
+  suivantes : `-on-error`, `-timeout`. Exemple :
+
+```text
+-on-error continue -inspect -on-error stop -status
+```
+
+## Politique d'erreur
+
+| Valeur | Effet | Code de sortie |
+|---|---|---|
+| `stop` (défaut) | arrêt à la première action en échec | 2 |
+| `continue` | échec journalisé, action suivante | 1 en fin de séquence |
+| `ask` | question à la console : [R]éessayer, [C]ontinuer, [A]rrêter. Sans console interactive (tâche planifiée, redirection), se comporte comme `stop` | 1 ou 2 |
+
+Codes de sortie : 0 succès, 1 actions en échec poursuivies, 2 arrêt sur erreur,
+3 ligne invalide (rien n'a été exécuté), 4 erreur interne.
+
+## Transmission de la ligne : cmd, .bat et PowerShell
+
+L'exécutable lit la ligne brute (`GetCommandLineW`), sans passer par `argv`.
+
+- **cmd.exe / fichier .bat** : la ligne est transmise telle quelle. C'est la méthode de
+  référence.
+- **PowerShell** : PowerShell réanalyse les arguments et peut retirer ou déplacer des
+  guillemets avant d'appeler l'exécutable. Utiliser le jeton d'arrêt d'analyse `--%` :
+
+```powershell
+.\AutomateZorro.exe --% -select "CA Screener, v2" -inspect
+```
+
+  Le jeton `--%` est retiré par PowerShell avant l'appel.
+
+## Points restant à trancher
+
+1. Fichiers de scénario (une séquence par fichier, commentaires `#`) : syntaxe à définir.
+2. Paramètres nommés facultatifs (`timeout=10`) : pas prévus pour l'instant.
+3. Sémantique fine de `ask` dans les scénarios non interactifs (actuellement = `stop`).
