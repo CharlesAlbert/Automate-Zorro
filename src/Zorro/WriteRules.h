@@ -59,7 +59,7 @@ struct PeriodScale {
     std::vector<std::wstring> values;    // valeur affichée pour chaque position, dans l'ordre
 };
 
-// Échelle validée pour les versions de ValidatedZorroVersions(). Vide tant qu'elle n'est pas relevée.
+// Échelle validée pour les versions de ValidatedZorroVersions() (relevé VM du 16/12/2026).
 const PeriodScale& ValidatedPeriodScale();
 
 // Deux valeurs affichées identiques ? Comparaison numérique si les deux sont des nombres

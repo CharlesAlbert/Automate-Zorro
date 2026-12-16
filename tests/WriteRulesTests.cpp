@@ -155,3 +155,16 @@ TEST(Period_EchelleValideeSansDoublon)
 {
     CHECK(!ScaleProblem(ValidatedPeriodScale().values).has_value());
 }
+
+TEST(Period_EchelleZorro311)
+{
+    const PeriodScale& scale = ValidatedPeriodScale();
+    CHECK_EQ(scale.values.size(), size_t(19));
+    // Point connu par l'inventaire du 16/12/2026 : position 11 -> 60.
+    auto r = PositionForPeriod(scale, 1, 19, L"60");
+    CHECK(r.ok);
+    CHECK_EQ(r.position, 11L);
+    CHECK_EQ(PositionForPeriod(scale, 1, 19, L"1").position, 1L);
+    CHECK_EQ(PositionForPeriod(scale, 1, 19, L"1440").position, 19L);
+    CHECK(!PositionForPeriod(scale, 1, 19, L"25").ok);
+}

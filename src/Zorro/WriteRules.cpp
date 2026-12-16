@@ -123,8 +123,9 @@ std::optional<std::wstring> WriteRefusalForTitle(const std::wstring& title)
 
 const PeriodScale& ValidatedPeriodScale()
 {
-    // À remplir avec le relevé de -period-scale sur la VM (Zorro64 3.11).
-    static const PeriodScale scale{ 1, {} };
+    // Relevé par -period-scale sur la VM le 16/12/2026 (Zorro64 3.11), positions 1..19.
+    static const PeriodScale scale{ 1, { L"1", L"2", L"3", L"4", L"5", L"10", L"15", L"20", L"30", L"45",
+                                         L"60", L"90", L"120", L"180", L"240", L"360", L"480", L"720", L"1440" } };
     return scale;
 }
 

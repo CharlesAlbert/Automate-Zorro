@@ -115,6 +115,8 @@ désignent des valeurs prédéfinies (la position 11 affiche 60).
   position d'après l'échelle validée pour la version de Zorro, puis relue : si Zorro affiche
   autre chose, la position d'origine est rétablie et la commande échoue. Une valeur absente
   de l'échelle est refusée avec la liste des valeurs possibles.
+  Échelle de Zorro64 3.11 (positions 1 à 19) : 1, 2, 3, 4, 5, 10, 15, 20, 30, 45, 60, 90,
+  120, 180, 240, 360, 480, 720, 1440.
 - `-period-scale` relève l'échelle : il place le curseur sur chaque position, note la valeur
   affichée, puis rétablit la position d'origine et vérifie la valeur. Il sert à valider
   l'échelle d'une nouvelle version de Zorro ; tant qu'elle n'est pas inscrite dans le
