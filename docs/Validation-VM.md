@@ -271,7 +271,7 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
    .\AutomateZorro.exe --% -scenario Comparaison.txt
    ```
 
-   Attendu : plan de 6 actions avec « [Comparaison.txt ligne N] » ; puis deux Tests, chacun
+   Attendu : plan de 8 actions (les lignes 2 et 4 et 5 en portent deux chacune) avec « [Comparaison.txt ligne N] » ; puis deux Tests, chacun
    suivi de « Résultat : Profit …, PF … » et « Résultat ajouté à Essais.csv ».
 
 2. Ouvrir `Essais.csv` dans le tableur : 2 lignes, colonnes séparées, nombres reconnus
@@ -284,6 +284,26 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
    .\AutomateZorro.exe --% -action Chart
    ```
 
-   Attendu : la commande Chart de Zorro s'exécute ; « Action Chart terminé » ou « lancé ».
+   Attendu : la commande Chart de Zorro s'exécute ; « Action Chart terminé » ou, si Zorro
+   n'affiche rien dans les messages, « Action Chart lancée, sans suivi » (avertissement, code 0).
    Noter ce qui s'ouvre (fenêtre, classe signalée au journal) et les lignes de messages.
    `Download` ou `History` peuvent être essayés ensuite de la même façon, avec un délai.
+
+### Résultat de l'essai (16/12/2026, version 2.0.0-alpha.7, Zorro64 3.11, compte Demo)
+
+- `-dry-run -scenario Comparaison.txt` : plan de 8 actions, chacune suivie de
+  « [Comparaison.txt ligne N] » ; la configuration affichée tient compte de ErreursTolerees=047.
+- `-scenario Comparaison.txt` : 8 actions réussies. « rien à faire » pour -select et le
+  premier -period 60 (déjà réglés) ; Period 60 → 240 puis retour à 60. Chaque Test a duré
+  9 s puis 3 s, avec 14 lignes de messages, l'erreur 047 tolérée, la ligne « Résultat : »
+  complète et « Résultat ajouté à Essais.csv ».
+- `Essais.csv` : en-tête et 2 lignes conformes (Period 60 puis 240, nombres en virgule
+  décimale, perte rangée en Profit négatif -325).
+- Les deux Tests donnent exactement les mêmes chiffres en 60 et en 240 (Bars 12 dans les
+  deux cas). L'outil a bien changé Period dans Zorro (relecture conforme) : tout indique que
+  le script fixe lui-même BarPeriod, qui l'emporte sur le réglage de la fenêtre. Ce n'est
+  pas un défaut d'AutomateZorro. Pour comparer des périodes, le script ne doit pas fixer
+  BarPeriod (ou doit lire le réglage de la fenêtre).
+- `-action Chart`, avec `ActionsAutorisees=Chart` : sélection faite, aucune ligne de message
+  ni calcul en 5 s, d'où l'avertissement puis « OK : Action Chart lancée, sans suivi »
+  (code 0). Ce comportement est celui décidé pour une action sans trace.
