@@ -251,6 +251,20 @@ int Executor::Run(const std::wstring& text)
         }
     }
 
+    // Autorisations vérifiables d'avance (ex. ActionsAutorisees) : toute la ligne est refusée.
+    int refused = 0;
+    for (const auto& s : sequence) {
+        if (!s.spec->preflight) continue;
+        if (auto problem = s.spec->preflight(ctx_, s.cmd.args)) {
+            log.Error(L"Refus pour la " + Position(s.cmd, s.origin) + L" : " + *problem);
+            ++refused;
+        }
+    }
+    if (refused) {
+        log.Error(std::to_wstring(refused) + L" commande(s) refusée(s) par la configuration. Aucune action n'a été exécutée.");
+        return ExitSyntaxError;
+    }
+
     const size_t total = sequence.size();
     if (total == 0) {
         log.Info(L"Aucune action à exécuter.");

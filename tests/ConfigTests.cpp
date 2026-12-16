@@ -515,3 +515,14 @@ TEST(ActionsAutorisees_Option)
     CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
     CHECK(h.ctx.allowedActions == (std::vector<std::wstring>{ L"History", L"Download" }));
 }
+
+TEST(ActionsAutorisees_CorrespondanceExacte)
+{
+    const std::vector<std::wstring> allowed = { L"History", L" Download " };
+    CHECK(IsActionAllowed(allowed, L"history"));
+    CHECK(IsActionAllowed(allowed, L"Download"));
+    CHECK(!IsActionAllowed(allowed, L"Hist"));         // pas de correspondance partielle
+    CHECK(!IsActionAllowed(allowed, L"History2"));
+    CHECK(!IsActionAllowed(allowed, L""));
+    CHECK(!IsActionAllowed({}, L"History"));
+}

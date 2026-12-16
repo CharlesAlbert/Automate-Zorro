@@ -101,6 +101,10 @@ struct Configuration {
                                 AccountKind kind, TradeRight limit = TradeRight::Real) const;
 };
 
+// L'élément de la liste Action figure-t-il dans ActionsAutorisees ? Comparaison exacte,
+// insensible à la casse, espaces de bord ignorés ; jamais de correspondance partielle.
+bool IsActionAllowed(const std::vector<std::wstring>& allowed, const std::wstring& item);
+
 // Liste de codes d'erreur Zorro (« 047, 48 ») normalisés sur trois chiffres ; std::nullopt si
 // un élément est vide ou n'est pas un nombre de 1 à 3 chiffres.
 std::optional<std::vector<std::wstring>> ParseErrorCodes(const std::wstring& value);

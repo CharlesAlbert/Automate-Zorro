@@ -385,3 +385,21 @@ TEST(Scenario_DryRunIndiqueLOrigine)
     CHECK(h.ConsoleContains(L"plan.txt ligne 1]"));
     CHECK(h.calls.empty());
 }
+
+TEST(Preflight_RefuseToutAvantLaPremiereAction)
+{
+    Harness h;
+    CommandSpec guarded;
+    guarded.name = L"garde"; guarded.category = L"T"; guarded.syntax = L"-garde <x>"; guarded.minArgs = guarded.maxArgs = 1;
+    guarded.preflight = [](const Context&, const Args& a) -> std::optional<std::wstring> {
+        if (a[0] == L"interdit") return std::wstring(L"non autorisé");
+        return std::nullopt;
+    };
+    guarded.run = [](Context&, const Args&) { return ActionResult::Success(); };
+    h.reg.Add(guarded);
+    CHECK_EQ(h.Run(L"-ok 1 -garde interdit"), ExitSyntaxError);
+    CHECK(h.calls.empty());
+    CHECK(h.ConsoleContains(L"non autorisé"));
+    CHECK_EQ(h.Run(L"-dry-run -ok 1 -garde interdit"), ExitSyntaxError); // aussi en simulation
+    CHECK_EQ(h.Run(L"-ok 1 -garde permis"), ExitSuccess);
+}

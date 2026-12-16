@@ -61,6 +61,14 @@ const std::vector<std::wstring>& PerformanceKeys()
     return keys;
 }
 
+std::wstring PerformanceUnitSuffix(const std::wstring& key)
+{
+    if (key == L"Profit" || key == L"MI" || key == L"Capital") return L"_$";
+    if (key == L"DD" || key == L"WinRate" || key == L"CAGR" || key == L"UI") return L"_%";
+    if (key == L"Avg") return L"_p";
+    return L"";
+}
+
 std::wstring Performance::Get(const std::wstring& key) const
 {
     int i = KeyIndex(key);
@@ -113,7 +121,8 @@ std::wstring ResultsHeader()
 {
     std::vector<std::wstring> cols = { L"Date", L"Commande", L"Statut", L"Duree_s", L"Script", L"Actif", L"Period",
                                        L"Slider1", L"Slider2", L"Slider3", L"Compte" };
-    for (const auto& k : PerformanceKeys()) cols.push_back(k);
+    // Unités dans l'en-tête : les valeurs sont écrites sans unité.
+    for (const auto& k : PerformanceKeys()) cols.push_back(k + PerformanceUnitSuffix(k));
     cols.push_back(L"Message");
     return Join(cols, L";");
 }

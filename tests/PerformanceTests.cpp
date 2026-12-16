@@ -62,6 +62,7 @@ TEST(Perf_LigneCsv)
     CHECK(line.find(L";-325;-15,09;699,2;10532;254;33,1;-32,1;12;-0,91;0,89;-0,43;100;0,00;") != std::wstring::npos);
     CHECK(line.find(L"\"'=HYPERLIEN(\"\"x\"\")\"") != std::wstring::npos); // formule neutralisée
     CHECK(ResultsHeader().rfind(L"Date;Commande;Statut", 0) == 0);
+    CHECK(ResultsHeader().find(L";Profit_$;MI_$;DD_%;Capital_$;Trades;WinRate_%;Avg_p;Bars;CAGR_%;PF;SR;UI_%;R2;") != std::wstring::npos);
 }
 
 TEST(Perf_FichierCreeEtCompleteSansMelange)

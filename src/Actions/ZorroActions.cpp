@@ -926,9 +926,8 @@ ActionResult RunAction(Context& ctx, const Args& a)
 
     // Autorisation : liste explicite du .ini (sans fichier : aucune action).
     if (!ctx.config.fileFound) return ActionResult::Failure(L"action « " + item + L" » refusée : aucun fichier de configuration (clé ActionsAutorisees).");
-    const bool allowed = std::any_of(ctx.allowedActions.begin(), ctx.allowedActions.end(),
-                                     [&](const std::wstring& x) { return IEquals(Trim(x), item); });
-    if (!allowed)
+    // Revérifié ici sur le libellé réel de la liste (le contrôle préalable porte sur le paramètre).
+    if (!IsActionAllowed(ctx.allowedActions, item))
         return ActionResult::Failure(L"action « " + item + L" » non autorisée : l'ajouter à ActionsAutorisees dans [AutomateZorro] (autorisées : " +
                                      (ctx.allowedActions.empty() ? std::wstring(L"aucune") : Join(ctx.allowedActions, L", ")) + L").");
 
@@ -1139,6 +1138,13 @@ void RegisterZorroActions(Registry& r)
         s.validate = [](const Args& a) -> std::optional<std::wstring> {
             if (auto e = zorro::ValidateItemName(a[0], L"action")) return e;
             return zorro::ValidateRunTimeout(Args(a.begin() + 1, a.end()));
+        };
+        s.preflight = [](const Context& c, const Args& a) -> std::optional<std::wstring> {
+            if (!c.config.fileFound) return L"-action exige ActionsAutorisees dans le .ini ; aucun fichier de configuration.";
+            if (!IsActionAllowed(c.allowedActions, a[0]))
+                return L"action « " + Trim(a[0]) + L" » absente de ActionsAutorisees (autorisées : " +
+                       (c.allowedActions.empty() ? std::wstring(L"aucune") : Join(c.allowedActions, L", ")) + L").";
+            return std::nullopt;
         };
         s.run = RunAction;
         r.Add(s);

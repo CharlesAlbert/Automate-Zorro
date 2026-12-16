@@ -42,6 +42,9 @@ struct CommandSpec {
 
     // Validation des paramètres avant toute exécution : renvoie un message d'erreur ou rien.
     std::function<std::optional<std::wstring>(const Args&)> validate;
+    // Contrôle après chargement de la configuration, avant la première action (y compris en
+    // -dry-run) : autorisations connues d'avance. Renvoie un motif de refus ou rien.
+    std::function<std::optional<std::wstring>(const Context&, const Args&)> preflight;
     // Exécution.
     std::function<ActionResult(Context&, const Args&)> run;
 };

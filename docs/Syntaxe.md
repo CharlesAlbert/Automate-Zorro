@@ -167,7 +167,8 @@ AutomateZorro.exe -results Essais.csv -select CA_Swing_SRD -test -period 240 -te
 ```
 
 Colonnes : `Date;Commande;Statut;Duree_s;Script;Actif;Period;Slider1;Slider2;Slider3;Compte;`
-`Profit;MI;DD;Capital;Trades;WinRate;Avg;Bars;CAGR;PF;SR;UI;R2;Message`. Séparateur `;` et
+`Profit_$;MI_$;DD_%;Capital_$;Trades;WinRate_%;Avg_p;Bars;CAGR_%;PF;SR;UI_%;R2;Message`
+(l'unité est dans l'en-tête, les valeurs sont écrites sans unité ; `p` : pips). Séparateur `;` et
 virgule décimale (ouverture directe dans un tableur français), UTF-8 avec BOM. Le fichier est
 créé avec son en-tête ; un fichier existant dont l'en-tête diffère est refusé. Un calcul en
 échec est aussi enregistré (statut `ÉCHEC`, message).
@@ -182,7 +183,9 @@ AutomateZorro.exe -action Download, 1800
 ```
 
 - L'élément doit figurer dans la clé `ActionsAutorisees` de `[AutomateZorro]` (voir
-  docs/Configuration.md) ; sans `.ini`, ou s'il n'y figure pas : refus.
+  docs/Configuration.md) ; sans `.ini`, ou s'il n'y figure pas : refus. Ce contrôle est fait
+  **avant la première action** de la ligne (code 3, rien n'est exécuté, y compris en
+  `-dry-run`), puis refait sur le libellé réel de la liste juste avant la sélection.
 - Mêmes garde-fous que les autres commandes (version validée, liste visible et active, Zorro
   au repos, nom exact, entrées `[..]` refusées).
 - Zorro est ensuite suivi comme pour `-test` (délai : second paramètre, sinon `RunTimeout`) ;
@@ -206,7 +209,9 @@ AutomateZorro.exe -scenario Essais\Comparaison.txt
 - `-scenario` est remplacé, à sa place, par les commandes du fichier ; il peut être combiné
   avec d'autres commandes sur la ligne et utilisé plusieurs fois.
 - Une ou plusieurs commandes par ligne ; une commande ne continue pas sur la ligne suivante.
-  Lignes vides et lignes commençant par `#` ou `;` ignorées.
+  Lignes vides et lignes commençant par `#` ou `;` ignorées. Seuls les commentaires en
+  **début de ligne** sont reconnus : dans `-wait 5  # pause`, « # pause » ferait partie du
+  paramètre (et la commande serait refusée à la validation).
 - Toute la séquence (ligne de commande et scénarios) est validée avant la première action ;
   les erreurs citent le fichier et la ligne. `-dry-run` indique l'origine de chaque action.
 - UTF-8 (BOM facultatif), 1 Mo au plus ; chemin relatif au dossier courant. Un scénario ne

@@ -18,6 +18,9 @@ namespace az::zorro {
 // Profit : « Win 123$ » ou « Loss -325$ » ; WinRate : « Win 33.1% ».
 const std::vector<std::wstring>& PerformanceKeys();
 
+// Unité d'un indicateur pour l'en-tête CSV : « _$ », « _% », « _p » (pips) ou rien.
+std::wstring PerformanceUnitSuffix(const std::wstring& key);
+
 struct Performance {
     std::vector<std::wstring> values; // une valeur par clé de PerformanceKeys(), vide si absente
     int found = 0;                    // nombre d'indicateurs trouvés
