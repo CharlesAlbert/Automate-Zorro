@@ -67,18 +67,22 @@ TEST(Perf_LigneCsv)
 TEST(Perf_FichierCreeEtCompleteSansMelange)
 {
     namespace fs = std::filesystem;
+    std::error_code ec;
     fs::path dir = fs::temp_directory_path() / "az-results-test";
-    fs::remove_all(dir);
+    fs::remove_all(dir, ec);
     fs::path file = dir / "resultats.csv";
     ResultRow r;
     r.command = L"test"; r.status = L"OK";
     std::wstring err;
     CHECK(AppendResult(file, r, err));
     CHECK(AppendResult(file, r, err));
-    std::ifstream in(file, std::ios::binary);
-    std::stringstream ss;
-    ss << in.rdbuf();
-    std::string content = ss.str();
+    std::string content;
+    {
+        std::ifstream in(file, std::ios::binary); // fermé avant la suppression (Windows)
+        std::stringstream ss;
+        ss << in.rdbuf();
+        content = ss.str();
+    }
     CHECK(content.rfind("\xEF\xBB\xBF" "Date;", 0) == 0);
     size_t lines = 0;
     for (char c : content) if (c == '\n') ++lines;
@@ -86,7 +90,7 @@ TEST(Perf_FichierCreeEtCompleteSansMelange)
     std::ofstream(dir / "autre.csv", std::ios::binary) << "A;B\r\n";
     CHECK(!AppendResult(dir / "autre.csv", r, err));
     CHECK(err.find(L"autres colonnes") != std::wstring::npos);
-    fs::remove_all(dir);
+    fs::remove_all(dir, ec);
 }
 
 TEST(Perf_CheminResultats)
