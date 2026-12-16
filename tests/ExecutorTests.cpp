@@ -82,6 +82,22 @@ TEST(Exec_ArityCheckedBeforeRunning)
     CHECK(h.calls.empty());
 }
 
+TEST(Exec_AideVirgulesPowerShell)
+{
+    Harness h;
+    CommandSpec two;
+    two.name = L"deux"; two.category = L"T"; two.syntax = L"-deux <a>, <b>"; two.minArgs = two.maxArgs = 2;
+    two.run = [](Context&, const Args&) { return ActionResult::Success(); };
+    h.reg.Add(two);
+    CHECK_EQ(h.Run(L"-deux 1 50"), ExitSyntaxError);   // ce que PowerShell transmet pour « 1, 50 »
+    CHECK(h.ConsoleContains(L"--%"));
+    Harness h2;
+    h2.reg.Add(two);
+    CHECK_EQ(h2.Run(L"-deux 1"), ExitSyntaxError);      // simple oubli : pas d'aide PowerShell
+    CHECK(!h2.ConsoleContains(L"--%"));
+    CHECK_EQ(h2.Run(L"-deux 1, 50"), ExitSuccess);
+}
+
 TEST(Exec_ValidationCheckedBeforeRunning)
 {
     Harness h;

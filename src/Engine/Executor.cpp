@@ -92,6 +92,14 @@ int Executor::Run(const std::wstring& text)
             log.Error(L"Nombre de paramètres incorrect pour la " + Position(cmd) + L" : " +
                       std::to_wstring(cmd.args.size()) + L" reçu(s), " + ArityText(*spec) +
                       L" attendu(s). Syntaxe : " + spec->syntax);
+            // PowerShell lit « 1, 50 » comme un tableau et transmet « 1 50 » sans la virgule.
+            if (cmd.args.size() < spec->minArgs && !spec->sensitiveArgs) {
+                bool spaced = false;
+                for (const auto& arg : cmd.args) spaced = spaced || Trim(arg).find_first_of(L" \t") != std::wstring::npos;
+                if (spaced)
+                    log.Error(L"Les paramètres se séparent par des virgules. Sous PowerShell, qui retire les virgules, "
+                              L"placer --% juste après le nom de l'exécutable (voir docs/Syntaxe.md).");
+            }
             ++errors;
             continue;
         }

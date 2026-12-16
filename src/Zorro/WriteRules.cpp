@@ -1,0 +1,124 @@
+#include "WriteRules.h"
+#include "../Engine/Text.h"
+
+#include <algorithm>
+#include <cwctype>
+
+namespace az::zorro {
+
+bool IsSpecialComboItem(const std::wstring& item)
+{
+    std::wstring t = Trim(item);
+    return !t.empty() && t.front() == L'[';
+}
+
+ItemMatch MatchComboItem(const std::vector<std::wstring>& items, const std::wstring& wanted, const std::wstring& what)
+{
+    ItemMatch m;
+    const std::wstring w = Trim(wanted);
+    if (w.empty()) { m.error = L"nom de " + what + L" vide."; return m; }
+    if (IsSpecialComboItem(w)) {
+        m.error = L"« " + w + L" » est une entrée spéciale de Zorro (dialogue ou commande) : refusée.";
+        return m;
+    }
+    std::vector<int> found;
+    for (size_t i = 0; i < items.size(); ++i)
+        if (IEquals(Trim(items[i]), w)) found.push_back(static_cast<int>(i));
+    if (found.size() > 1) {
+        m.error = L"plusieurs entrées correspondent à « " + w + L" » dans la liste des " + what + L"s : refus par prudence.";
+        return m;
+    }
+    if (found.size() == 1) {
+        if (IsSpecialComboItem(items[static_cast<size_t>(found[0])])) {
+            m.error = L"« " + w + L" » est une entrée spéciale de Zorro : refusée.";
+            return m;
+        }
+        m.index = found[0];
+        return m;
+    }
+    // Absent : suggestion la plus proche (jamais une entrée spéciale).
+    std::wstring best;
+    size_t bestDist = std::max<size_t>(3, w.size() / 3 + 1);
+    for (const auto& item : items) {
+        if (IsSpecialComboItem(item)) continue;
+        size_t d = EditDistance(ToLower(Trim(item)), ToLower(w));
+        if (d < bestDist) { bestDist = d; best = Trim(item); }
+    }
+    m.error = what + L" « " + w + L" » absent de la liste de Zorro (" + std::to_wstring(items.size()) + L" entrées).";
+    if (!best.empty()) m.error += L" Vouliez-vous dire « " + best + L" » ?";
+    return m;
+}
+
+std::optional<std::wstring> ValidateItemName(const std::wstring& name, const std::wstring& what)
+{
+    std::wstring t = Trim(name);
+    if (t.empty()) return L"nom de " + what + L" vide.";
+    if (IsSpecialComboItem(t)) return L"« " + t + L" » est une entrée spéciale de Zorro (dialogue ou commande) : refusée.";
+    return std::nullopt;
+}
+
+std::optional<SliderRequest> ParseSliderArgs(const std::vector<std::wstring>& args, std::wstring& error)
+{
+    if (args.size() != 2) { error = L"deux paramètres attendus : numéro du curseur (1 à 3) et position."; return std::nullopt; }
+    auto n = ParseInt(Trim(args[0]));
+    if (!n || *n < 1 || *n > 3) { error = L"'" + args[0] + L"' : numéro de curseur invalide (1, 2 ou 3)."; return std::nullopt; }
+    auto p = ParseInt(Trim(args[1]));
+    if (!p) {
+        error = L"'" + args[1] + L"' : position entière attendue.";
+        return std::nullopt;
+    }
+    if (*p < -32768 || *p > 32767) {
+        error = L"'" + args[1] + L"' : position hors de -32768..32767 (limite des notifications de curseur).";
+        return std::nullopt;
+    }
+    SliderRequest r;
+    r.number = static_cast<int>(*n);
+    r.position = static_cast<long>(*p);
+    return r;
+}
+
+std::optional<std::wstring> BusyReason(const std::wstring& idleLabel, const std::wstring& displayed)
+{
+    std::wstring d = Trim(displayed);
+    // Les boutons Win32 peuvent porter un accélérateur (&Test).
+    d.erase(std::remove(d.begin(), d.end(), L'&'), d.end());
+    if (IEquals(d, idleLabel)) return std::nullopt;
+    return L"le bouton " + idleLabel + L" affiche « " + Trim(displayed) + L" » au lieu de « " + idleLabel +
+           L" » : Zorro semble occupé (script en cours ?).";
+}
+
+std::optional<std::wstring> ZorroVersionFromTitle(const std::wstring& title)
+{
+    const std::wstring t = Trim(title);
+    const size_t sp = t.find(L' ');
+    if (sp == std::wstring::npos) return std::nullopt;
+    const std::wstring product = t.substr(0, sp);
+    if (product.size() < 5 || !IEquals(product.substr(0, 5), L"Zorro")) return std::nullopt;
+    for (size_t i = 5; i < product.size(); ++i)
+        if (!iswalnum(product[i])) return std::nullopt;
+    size_t end = sp + 1;
+    while (end < t.size() && (iswdigit(t[end]) || t[end] == L'.')) ++end;
+    const std::wstring version = t.substr(sp + 1, end - sp - 1);
+    if (version.empty() || !iswdigit(version.front()) || !iswdigit(version.back())) return std::nullopt;
+    // Le numéro doit être suivi de la fin du titre ou d'un séparateur, pas d'une lettre (« 3.11b »).
+    if (end < t.size() && t[end] != L' ') return std::nullopt;
+    return product + L" " + version;
+}
+
+const std::vector<std::wstring>& ValidatedZorroVersions()
+{
+    static const std::vector<std::wstring> versions = { L"Zorro64 3.11" };
+    return versions;
+}
+
+std::optional<std::wstring> WriteRefusalForTitle(const std::wstring& title)
+{
+    auto v = ZorroVersionFromTitle(title);
+    if (!v) return L"version de Zorro illisible dans le titre « " + title + L" » : modification refusée.";
+    for (const auto& ok : ValidatedZorroVersions())
+        if (IEquals(*v, ok)) return std::nullopt;
+    return L"version « " + *v + L" » non validée (validées : " + Join(ValidatedZorroVersions(), L", ") +
+           L") : modification refusée. Lancer -inspect et faire valider la cartographie des contrôles.";
+}
+
+} // namespace az::zorro
