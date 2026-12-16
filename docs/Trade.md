@@ -2,7 +2,7 @@
 
 > Statut : **spécification**, décisions du demandeur du 16/12/2026. Rien n'est encore
 > implémenté. Quelques points dépendent d'observations à faire sur la VM (section
-> « À observer ») ; ils seront complétés avant d'écrire le code.
+> « Observations sur la VM »).
 
 ## Principe
 
