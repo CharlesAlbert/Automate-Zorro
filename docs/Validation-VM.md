@@ -250,3 +250,40 @@ Test terminé en 10 s (14 lignes), Train terminé en 3 s (11 lignes), chacun ave
 
 Libellé du bouton Test pendant un calcul (constat du demandeur) : **« Stop »**. Il confirme le
 garde-fou « Zorro occupé » (bouton hors de son libellé de repos) et le suivi de -test/-train.
+
+## Essai de -scenario, -results et -action (version 2.0.0-alpha.7)
+
+Précautions habituelles : **Account sur Demo**, aucun script en cours.
+
+1. Scénario. Créer `Comparaison.txt` dans le dossier courant :
+
+   ```text
+   # Comparaison de deux périodes
+   -results Essais.csv -on-error continue
+   -select CA_Swing_SRD
+   -period 60 -test 120
+   -period 240 -test 120
+   -period 60
+   ```
+
+   ```powershell
+   .\AutomateZorro.exe --% -dry-run -scenario Comparaison.txt
+   .\AutomateZorro.exe --% -scenario Comparaison.txt
+   ```
+
+   Attendu : plan de 6 actions avec « [Comparaison.txt ligne N] » ; puis deux Tests, chacun
+   suivi de « Résultat : Profit …, PF … » et « Résultat ajouté à Essais.csv ».
+
+2. Ouvrir `Essais.csv` dans le tableur : 2 lignes, colonnes séparées, nombres reconnus
+   (virgule décimale), Period 60 puis 240.
+
+3. Action. Sans `ActionsAutorisees`, `-action Chart` doit être refusé. Ajouter dans
+   `[AutomateZorro]` : `ActionsAutorisees=Chart`, puis :
+
+   ```powershell
+   .\AutomateZorro.exe --% -action Chart
+   ```
+
+   Attendu : la commande Chart de Zorro s'exécute ; « Action Chart terminé » ou « lancé ».
+   Noter ce qui s'ouvre (fenêtre, classe signalée au journal) et les lignes de messages.
+   `Download` ou `History` peuvent être essayés ensuite de la même façon, avec un délai.

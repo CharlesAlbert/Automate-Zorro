@@ -42,6 +42,10 @@ struct Context {
     // Défaut : aucun, toute ligne « Error » fait échouer la commande.
     std::vector<std::wstring> toleratedErrors;
 
+    // Éléments de la liste Action de Zorro que -action peut lancer (clé ActionsAutorisees).
+    // Défaut : aucun.
+    std::vector<std::wstring> allowedActions;
+
     // Questions posées à l'utilisateur pour la politique "ask".
     // Renvoie le caractère choisi (minuscule) ou 0 si aucune console interactive.
     std::function<wchar_t(const std::wstring& question)> prompt;

@@ -43,6 +43,7 @@
 | `Timeout` | secondes, point décimal | `-timeout` |
 | `RunTimeout` | secondes (défaut 600) : délai de `-test`/`-train` sans paramètre | paramètre de `-test`/`-train` |
 | `ErreursTolerees` | codes d'erreur Zorro séparés par des virgules (ex. `047`) ; défaut : aucun | — |
+| `ActionsAutorisees` | éléments de la liste Action que `-action` peut lancer (ex. `History, Download`) ; défaut : aucun | — |
 | `LogDir` | répertoire | `-log-dir` |
 | `Process` | nom du processus Zorro | `-process` |
 
@@ -139,6 +140,7 @@ Scripts=CA_Screener_SRD_Rejeu, CA_Swing_SRD
 | `-config` | Conservé : le fichier désigné peut accorder des droits, y compris `Real` (acte délibéré) |
 | Délai par défaut de `-test`/`-train` | 600 s, clé `RunTimeout` |
 | Protection de `-train` | Autorisation dans le `.ini`, sections `[Train]` |
+| Liste Action | `-action` seulement pour les éléments listés dans `ActionsAutorisees` ; sans `.ini` : refus |
 | Erreurs Zorro non bloquantes (ex. `Error 047` : historique d'une année absent) | Toute ligne « Error » fait échouer `-test`/`-train`, sauf les codes listés dans `ErreursTolerees` (journalisés en avertissement) |
 
 Plus aucun point ouvert sur la configuration.

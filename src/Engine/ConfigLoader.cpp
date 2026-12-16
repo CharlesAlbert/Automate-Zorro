@@ -79,6 +79,16 @@ std::optional<std::wstring> LoadConfiguration(Context& ctx, const fs::path& work
         } else if (key == L"tolerated-errors") {
             ctx.toleratedErrors = ParseErrorCodes(v.value).value_or(std::vector<std::wstring>{});
             ctx.settingOrigin[key] = IniOrigin(v.line);
+        } else if (key == L"allowed-actions") {
+            ctx.allowedActions.clear();
+            size_t start = 0;
+            while (true) {
+                size_t comma = v.value.find(L',', start);
+                ctx.allowedActions.push_back(v.value.substr(start, comma == std::wstring::npos ? std::wstring::npos : comma - start));
+                if (comma == std::wstring::npos) break;
+                start = comma + 1;
+            }
+            ctx.settingOrigin[key] = IniOrigin(v.line);
         } else if (key == L"run-timeout") {
             ctx.runTimeoutSeconds = ParseDouble(v.value).value_or(ctx.runTimeoutSeconds);
             ctx.settingOrigin[key] = IniOrigin(v.line);
@@ -112,6 +122,8 @@ std::vector<std::wstring> DescribeConfiguration(const Context& ctx)
     lines.push_back(L"  RunTimeout = " + rt.str() + L" s   (" + origin(L"run-timeout") + L" ; délai de -test/-train sans paramètre)");
     lines.push_back(L"  ErreursTolerees = " + (ctx.toleratedErrors.empty() ? std::wstring(L"aucune") : Join(ctx.toleratedErrors, L", ")) +
                     L"   (" + origin(L"tolerated-errors") + L" ; erreurs Zorro qui ne font pas échouer -test/-train)");
+    lines.push_back(L"  ActionsAutorisees = " + (ctx.allowedActions.empty() ? std::wstring(L"aucune") : Join(ctx.allowedActions, L", ")) +
+                    L"   (" + origin(L"allowed-actions") + L")");
     lines.push_back(L"  LogDir   = " + value(L"log-dir", L"Logs à côté de l'exécutable") + L"   (" + origin(L"log-dir") + L")");
     lines.push_back(L"  Process  = " + value(L"process", L"Zorro64") + L"   (" + origin(L"process") + L")");
     if (ctx.settings.count(L"pid")) lines.push_back(L"  Pid      = " + value(L"pid", L"") + L"   (" + origin(L"pid") + L")");

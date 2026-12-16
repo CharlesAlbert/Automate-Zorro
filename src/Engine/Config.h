@@ -79,7 +79,7 @@ struct ConfigValue {
 struct Configuration {
     std::wstring path;                            // fichier lu (vide : aucun fichier)
     bool fileFound = false;
-    std::map<std::wstring, ConfigValue> options;  // clés normalisées : on-error, timeout, run-timeout, tolerated-errors, log-dir, process
+    std::map<std::wstring, ConfigValue> options;  // clés normalisées : on-error, timeout, run-timeout, tolerated-errors, allowed-actions, log-dir, process
     std::vector<TradeRule> tradeRules;
     std::vector<TrainRule> trainRules;
     std::vector<IniError> errors;

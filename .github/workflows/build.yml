@@ -58,6 +58,10 @@ jobs:
           Expect 3 '-test 0'
           Expect 3 '-train abc'
           Expect 2 '-process AucunProcessus -test'
+          Expect 0 '-dry-run -results essais.csv -test -action History'
+          Expect 3 '-results essais.txt'
+          Expect 3 '-action "[Autre]"'
+          Expect 3 '-action History, 0'
 
       - name: Tests de fumée (configuration .ini)
         shell: pwsh
@@ -83,6 +87,13 @@ jobs:
           Run 5 '-version' ''
           # -config vers un fichier absent : refus.
           Run 5 '-config absent.ini -version' ''
+          # Scénario : commandes du fichier insérées à leur place, validées avant tout.
+          Remove-Item (Join-Path $dir 'AutomateZorro.ini')
+          Set-Content -Encoding UTF8 -Path (Join-Path $dir 'essai.txt') -Value "# essai`r`n-wait 0`r`n-select Workshop4 -test 600"
+          Run 0 '-dry-run -scenario essai.txt -version' 'essai.txt ligne 3'
+          Set-Content -Encoding UTF8 -Path (Join-Path $dir 'faux.txt') -Value "-wait 0`r`n-wiat 1"
+          Run 3 '-scenario faux.txt' 'faux.txt ligne 2'
+          Run 3 '-scenario absent.txt' 'introuvable'
 
       - uses: actions/upload-artifact@v4
         with:

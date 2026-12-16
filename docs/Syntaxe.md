@@ -154,6 +154,65 @@ AutomateZorro.exe -select Workshop4 -asset EUR/USD -test 600
   réversible**. Il exige une section `[Train]` du `.ini` autorisant le script affiché dans Zorro
   (voir docs/Configuration.md) ; sans `.ini`, il est refusé.
 
+### Résultat chiffré (-results)
+
+À la fin de `-test`, `-train` ou `-action`, les lignes de synthèse de Zorro
+(`Loss -325$  MI -15.09$ …`, `Trades 254  Win 33.1% …`, `CAGR -0.91%  PF 0.89 …`) sont
+analysées et résumées au journal (« Résultat : Profit -325, MI -15.09… »).
+
+`-results <fichier.csv>` (positionnel) ajoute ensuite une ligne par calcul à ce fichier :
+
+```bat
+AutomateZorro.exe -results Essais.csv -select CA_Swing_SRD -test -period 240 -test
+```
+
+Colonnes : `Date;Commande;Statut;Duree_s;Script;Actif;Period;Slider1;Slider2;Slider3;Compte;`
+`Profit;MI;DD;Capital;Trades;WinRate;Avg;Bars;CAGR;PF;SR;UI;R2;Message`. Séparateur `;` et
+virgule décimale (ouverture directe dans un tableur français), UTF-8 avec BOM. Le fichier est
+créé avec son en-tête ; un fichier existant dont l'en-tête diffère est refusé. Un calcul en
+échec est aussi enregistré (statut `ÉCHEC`, message).
+
+## Liste Action (-action)
+
+Choisir un élément de la liste Action de Zorro **lance** la commande correspondante (History,
+Chart, Download, TradeTest, Compile to Exe, Edit Zorro.ini, Launch TWS, Launch Gateway…).
+
+```bat
+AutomateZorro.exe -action Download, 1800
+```
+
+- L'élément doit figurer dans la clé `ActionsAutorisees` de `[AutomateZorro]` (voir
+  docs/Configuration.md) ; sans `.ini`, ou s'il n'y figure pas : refus.
+- Mêmes garde-fous que les autres commandes (version validée, liste visible et active, Zorro
+  au repos, nom exact, entrées `[..]` refusées).
+- Zorro est ensuite suivi comme pour `-test` (délai : second paramètre, sinon `RunTimeout`) ;
+  les lignes de messages sont journalisées. Une action qui ne lance ni calcul ni message
+  (graphique, éditeur) réussit au bout de 5 s.
+
+## Fichiers de scénario (-scenario)
+
+```bat
+AutomateZorro.exe -scenario Essais\Comparaison.txt
+```
+
+```text
+# Comparaison de deux périodes sur CA_Swing_SRD
+-results Essais.csv -on-error continue
+-select CA_Swing_SRD
+-period 60 -test
+-period 240 -test
+```
+
+- `-scenario` est remplacé, à sa place, par les commandes du fichier ; il peut être combiné
+  avec d'autres commandes sur la ligne et utilisé plusieurs fois.
+- Une ou plusieurs commandes par ligne ; une commande ne continue pas sur la ligne suivante.
+  Lignes vides et lignes commençant par `#` ou `;` ignorées.
+- Toute la séquence (ligne de commande et scénarios) est validée avant la première action ;
+  les erreurs citent le fichier et la ligne. `-dry-run` indique l'origine de chaque action.
+- UTF-8 (BOM facultatif), 1 Mo au plus ; chemin relatif au dossier courant. Un scénario ne
+  peut pas en appeler un autre. Pas de `--%` à prévoir : le fichier n'est pas réinterprété
+  par PowerShell.
+
 ## Données sensibles
 
 Aucun mot de passe ne doit figurer sur la ligne de commande, qui reste visible dans la
@@ -164,6 +223,5 @@ masqués dans ces extraits, car une faute de frappe peut viser une commande sens
 
 ## Points restant à trancher
 
-1. Fichiers de scénario (une séquence par fichier, commentaires `#`) : syntaxe à définir.
-2. Paramètres nommés facultatifs (`timeout=10`) : pas prévus pour l'instant.
-3. Sémantique fine de `ask` dans les scénarios non interactifs (actuellement = `stop`).
+1. Paramètres nommés facultatifs (`timeout=10`) : pas prévus pour l'instant.
+2. Sémantique fine de `ask` dans les scénarios non interactifs (actuellement = `stop`).
