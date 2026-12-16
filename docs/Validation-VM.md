@@ -390,3 +390,39 @@ Le dossier `Archives` et les CSV restent sur la VM : ne pas les versionner.
   Test (Period 60 puis 240) : « Rapport lu : <Zorro>\Log\CA_Swing_SRD.txt (33 valeur(s)) »,
   puis « Archivé dans Archives\AAAAMMJJ-HHMMSS_test_CA_Swing_SRD_AC_P60 : 2 fichier(s)
   (CA_Swing_SRD.htm, CA_Swing_SRD.txt) » ; 8 actions réussies, 2 lignes dans le CSV.
+
+## Essai de -sweep, -expect, -wait-idle, -account, -launch et -status JSON (version 2.0.0-alpha.10)
+
+Précautions habituelles : **Account sur Demo**, aucun script en cours.
+
+1. Plan d'un balayage, sans rien exécuter :
+
+   ```powershell
+   .\AutomateZorro.exe --% -dry-run -select CA_Swing_SRD -sweep slider1, 10..30/10 -test 120 -end-sweep
+   ```
+
+   Attendu : 7 actions, dont trois paires `-slider 1, …` / `-test 120` suivies de
+   `[balayage slider1=10]`, `=20`, `=30`.
+2. Balayage réel, avec seuils et état JSON. `AZ_Period` donne un Test court ; Slider1 ne lui
+   sert à rien, l'essai porte sur l'enchaînement :
+
+   ```powershell
+   .\AutomateZorro.exe --% -wait-idle 30 -select AZ_Period -results Balayage.csv -sweep period, 60, 240 -test 60 -expect Duree_s<60 -end-sweep -period 60 -status Etat.json
+   ```
+
+   Attendu : « Zorro déjà au repos » ; deux Tests (« BarPeriod 60 » puis « 240 ») ; après
+   chacun « 1 seuil(s) respecté(s) » ; `Balayage.csv` avec 2 lignes ; `Etat.json` lisible,
+   `auRepos` vrai, `compte` « Demo ».
+3. Seuil non respecté (code de sortie attendu : 2) :
+
+   ```powershell
+   .\AutomateZorro.exe --% -select CA_Swing_SRD -test 120 -expect PF>1
+   echo $LASTEXITCODE
+   ```
+
+   Attendu : « PF>1 : PF vaut 0.89, NON respecté », puis arrêt, `2`.
+4. Compte : `-account Demo` (« déjà sur Demo : rien à faire ») ; `-account Real` refusé
+   (« seuls les comptes de démo… ») **sans rien modifier** (vérifier dans Zorro).
+5. Lancement : Zorro ouvert, `-launch "<chemin>\Zorro64.exe"` → « déjà lancé : rien à faire ».
+   Puis fermer Zorro à la main et relancer la même commande : Zorro démarre, « Zorro lancé
+   (PID …) en … s, au repos » ; vérifier dans Zorro que rien d'autre n'a été lancé.
