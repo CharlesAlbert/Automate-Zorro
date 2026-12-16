@@ -285,6 +285,19 @@ function Visit-Control {
     }
     catch { }
 
+    # Confidentialité : masquer le Name AVANT de construire le libellé, le chemin,
+    # les lignes CSV/JSON, la sortie console et les éventuels avertissements.
+    # Pour une zone de saisie Win32, UI Automation peut exposer le contenu dans Name :
+    # c'est ainsi que le Login (ID 1000) a fuité dans le rapport du 15/12/2026.
+    # Règle : IDs 1000/1001 toujours masqués ; autres zones de saisie masquées
+    # sauf liste blanche explicite (valeurs numériques Period et Slider1-3).
+    $credentialIds = @('1000', '1001')
+    $editWhitelist = @('1054', '1044', '1048', '1051')
+    $isEditControl = ($controlType -eq 'ControlType.Edit' -or $className -eq 'Edit' -or $className -like 'RichEdit*')
+    if (($credentialIds -contains $automationId) -or ($isEditControl -and ($editWhitelist -notcontains $automationId))) {
+        if ($name) { $name = '<masqué>' }
+    }
+
     $label = if ($name) { "$controlType [$name]" } else { $controlType }
     $path = if ($ParentPath) { "$ParentPath > $label" } else { $label }
     $patterns = Get-PatternNames -Element $Element

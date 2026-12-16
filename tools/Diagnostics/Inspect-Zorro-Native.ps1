@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$ProcessName = 'Zorro64',
     [int]$ProcessId = 0,
