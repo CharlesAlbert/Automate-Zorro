@@ -744,6 +744,16 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
                 watchedDirs.push_back(root / L"Data");
         }
         for (const auto& d : watchedDirs) snapshotsBefore.push_back(zorro::SnapshotScriptFiles(d, rc.script));
+        // Dossiers surveillés : une ligne au premier calcul (diagnostic), puis seulement s'ils changent.
+        static std::wstring lastWatched;
+        std::vector<std::wstring> names;
+        for (const auto& d : watchedDirs) names.push_back(d.wstring());
+        const std::wstring watched = names.empty() ? std::wstring(L"aucun (ni Log ni Data près de ") + zorroDir->wstring() + L")"
+                                                   : Join(names, L" ; ");
+        if (watched != lastWatched) {
+            ctx.log.Info(L"    Dossiers de Zorro surveillés : " + watched);
+            lastWatched = watched;
+        }
     }
 
     if (auto problem = trigger()) return ActionResult::Failure(*problem);
