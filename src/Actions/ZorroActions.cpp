@@ -570,8 +570,9 @@ ActionResult PeriodScaleScan(Context& ctx, const Args&)
     for (long p = before.minimum; p <= before.maximum && !problem; ++p) {
         // Zorro revérifié avant chaque déplacement : un Test lancé pendant le relevé l'interrompt.
         if (auto busy = NotIdle(*lw)) {
-            return ActionResult::Failure(*busy + L" Relevé interrompu en position " + std::to_wstring(p - 1) +
-                                         L" ; le curseur n'est plus déplacé pendant un calcul. Remettre Period à " +
+            const std::wstring where = p == before.minimum ? std::wstring(L"avant le premier déplacement")
+                                                           : L"en position " + std::to_wstring(p - 1);
+            return ActionResult::Failure(*busy + L" Relevé interrompu " + where + L" ; le curseur n'est plus déplacé pendant un calcul. Remettre Period à " +
                                          originalValue + L" (position " + std::to_wstring(before.position) +
                                          L") une fois Zorro au repos.");
         }
