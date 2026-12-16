@@ -182,6 +182,11 @@ TradeDecision Configuration::EvaluateTrade(const std::wstring& script, const std
     TradeDecision d;
     if (!fileFound) { d.reason = L"aucun fichier de configuration : ordres refusés"; return d; }
     if (!valid()) { d.reason = L"configuration invalide (" + path + L") : ordres refusés"; return d; }
+    // Au moindre doute : une entité vide ou illisible ne doit pas correspondre à une liste « tous ».
+    if (Trim(script).empty() || Trim(broker).empty() || Trim(account).empty()) {
+        d.reason = L"script, broker ou compte vide ou illisible dans Zorro : ordres refusés";
+        return d;
+    }
 
     for (const auto& r : tradeRules) {
         if (Matches(r.scripts, script) && Matches(r.brokers, broker) && Matches(r.accounts, account)) {

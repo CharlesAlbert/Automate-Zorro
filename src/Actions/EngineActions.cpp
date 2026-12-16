@@ -49,7 +49,7 @@ std::wstring HelpText(const Registry& registry, const std::wstring& command)
         t += L"  " + syntax + L" " + s->summary + L"\n";
     }
     t += L"\nCodes de sortie : 0 succès, 1 actions en échec (poursuivies), 2 arrêt sur erreur,\n";
-    t += L"                  3 ligne de commande invalide, 4 erreur interne.\n";
+    t += L"                  3 ligne de commande invalide, 4 erreur interne, 5 configuration invalide.\n";
     t += L"Aide d'une commande : AutomateZorro.exe -help <commande>\n";
     return t;
 }

@@ -60,7 +60,8 @@ suggestion), nombre ou forme de paramètres incorrects.
 | `ask` | question à la console : [R]éessayer, [C]ontinuer, [A]rrêter. Sans console interactive (tâche planifiée, redirection), se comporte comme `stop` | 1 ou 2 |
 
 Codes de sortie : 0 succès, 1 actions en échec poursuivies, 2 arrêt sur erreur,
-3 ligne invalide (rien n'a été exécuté), 4 erreur interne.
+3 ligne invalide (rien n'a été exécuté), 4 erreur interne, 5 configuration invalide
+(rien n'a été exécuté).
 
 ## Transmission de la ligne : cmd, .bat et PowerShell
 

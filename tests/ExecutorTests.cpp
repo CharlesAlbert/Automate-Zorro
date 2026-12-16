@@ -278,7 +278,7 @@ TEST(Exec_AfterGlobalsErrorStopsEverything)
 {
     Harness h;
     h.ctx.afterGlobals = [](Context&) -> std::optional<std::wstring> { return std::wstring(L"Configuration invalide : test"); };
-    CHECK_EQ(h.Run(L"-ok 1"), ExitSyntaxError);
+    CHECK_EQ(h.Run(L"-ok 1"), ExitConfigError);
     CHECK(h.calls.empty());
     CHECK(h.ConsoleContains(L"Configuration invalide"));
 }

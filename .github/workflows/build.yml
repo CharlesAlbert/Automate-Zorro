@@ -68,9 +68,9 @@ jobs:
           Run 0 '-dry-run -version' 'Trade=Demo'
           # Fichier invalide : rien n'est exécuté.
           Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[Trade]`r`nTrade=Peut-etre"
-          Run 3 '-version' ''
+          Run 5 '-version' ''
           # -config vers un fichier absent : refus.
-          Run 3 '-config absent.ini -version' ''
+          Run 5 '-config absent.ini -version' ''
 
       - uses: actions/upload-artifact@v4
         with:

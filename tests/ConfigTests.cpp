@@ -156,6 +156,7 @@ TEST(Config_CommandLineCanOnlyRestrict)
 
 #include <filesystem>
 #include <cstdint>
+#include <tuple>
 #include <fstream>
 
 namespace {
@@ -362,4 +363,32 @@ TEST(Exigence4_ListeVideOuSansTradeRefuse)
         CHECK(!c.EvaluateOrder(L"A", L"B", L"C", AccountKind::Demo).allowed);
         CHECK(c.EvaluateOrder(L"A", L"B", L"C", AccountKind::Demo).reason.find(L"invalide") != std::wstring::npos);
     }
+}
+
+TEST(Relecture_EntiteVideRefusee)
+{
+    auto c = Cfg("[Trade]\nTrade=Real\n"); // aucune condition : « tous »
+    for (auto [s, b, a] : { std::tuple{ L"", L"B", L"C" }, std::tuple{ L"S", L"  ", L"C" }, std::tuple{ L"S", L"B", L"" } }) {
+        auto d = c.EvaluateTrade(s, b, a);
+        CHECK(d.right == TradeRight::None);
+        CHECK(d.reason.find(L"illisible") != std::wstring::npos);
+        CHECK(!c.EvaluateOrder(s, b, a, AccountKind::Demo).allowed);
+    }
+}
+
+TEST(Relecture_MatriceDroitTypeDeCompte)
+{
+    struct Cas { const char* ini; AccountKind kind; bool allowed; };
+    const Cas cas[] = {
+        { "[Trade]\nTrade=Non\n",  AccountKind::Demo,    false },
+        { "[Trade]\nTrade=Non\n",  AccountKind::Real,    false },
+        { "[Trade]\nTrade=Non\n",  AccountKind::Unknown, false },
+        { "[Trade]\nTrade=Demo\n", AccountKind::Demo,    true  },
+        { "[Trade]\nTrade=Demo\n", AccountKind::Real,    false },
+        { "[Trade]\nTrade=Demo\n", AccountKind::Unknown, false },
+        { "[Trade]\nTrade=Real\n", AccountKind::Demo,    true  },
+        { "[Trade]\nTrade=Real\n", AccountKind::Real,    true  },
+        { "[Trade]\nTrade=Real\n", AccountKind::Unknown, true  },
+    };
+    for (const auto& k : cas) CHECK(Cfg(k.ini).EvaluateOrder(L"S", L"B", L"C", k.kind).allowed == k.allowed);
 }

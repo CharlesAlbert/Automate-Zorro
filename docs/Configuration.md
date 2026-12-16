@@ -29,7 +29,7 @@
   la casse ; les espaces autour de `=` sont ignorés.
 - **Au moindre doute, refus** : une ligne mal formée, une section ou une clé inconnue, une valeur
   invalide, une clé répétée dans une section, un élément de liste vide… Le fichier est alors
-  rejeté en entier, et AutomateZorro **ne s'exécute pas** (code de sortie 3), avec le numéro de
+  rejeté en entier, et AutomateZorro **ne s'exécute pas** (code de sortie 5), avec le numéro de
   chaque ligne en faute.
 - **Aucun secret** dans ce fichier (mot de passe, code secret).
 
@@ -60,6 +60,8 @@ position.
   dans Zorro le script, le broker et le compte affichés. Chaque section qui correspond à ces trois
   valeurs **remplace** le droit courant : **la dernière section qui correspond gagne**. Droit
   initial : `Non`.
+- Si le script, le broker ou le compte lu dans Zorro est vide ou illisible, l'ordre est refusé,
+  même si une section ne pose aucune condition sur cette entité.
 - Les noms sont comparés sans tenir compte des majuscules, sans joker ; les espaces autour des
   virgules sont ignorés.
 - **Droit et type de compte :** `Real` autorise les comptes démo et réels ; `Demo` autorise
@@ -103,5 +105,6 @@ Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` avec `CTO_CA` → `Real` ; s
 | Question | Choix provisoire |
 |---|---|
 | Comment savoir qu'un compte est réel ? | À établir avec l'inventaire `-inspect` sur la VM ; d'ici là, tout compte est « indéterminé », donc traité comme réel |
-| Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 3), pas seulement le trading |
+| Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 5), pas seulement le trading |
+| `-config` : la ligne de commande désigne un fichier qui peut accorder Real | Question soumise au demandeur |
 | « Dossier d'exécution » | Dossier courant au lancement (à confirmer) |

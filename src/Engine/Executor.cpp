@@ -135,7 +135,7 @@ int Executor::Run(const std::wstring& text)
         if (auto problem = ctx_.afterGlobals(ctx_)) {
             log.Error(*problem);
             log.Error(L"Aucune action n'a été exécutée.");
-            return ExitSyntaxError;
+            return ExitConfigError;
         }
     }
 

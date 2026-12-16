@@ -18,7 +18,8 @@ enum ExitCode : int {
     ExitActionsFailed = 1,    // au moins un échec, poursuivi (politique continue ou ask)
     ExitStopped = 2,          // exécution arrêtée sur une erreur
     ExitSyntaxError = 3,      // ligne de commande invalide : rien n'a été exécuté
-    ExitInternalError = 4     // erreur interne inattendue
+    ExitInternalError = 4,    // erreur interne inattendue
+    ExitConfigError = 5       // configuration (.ini, -config) invalide : rien n'a été exécuté
 };
 
 class Executor {
