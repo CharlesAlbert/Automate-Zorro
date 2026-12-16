@@ -188,9 +188,17 @@ Chaque calcul reçoit un sous-dossier `AAAAMMJJ-HHMMSS_commande_script_actif_Ppe
 - `contexte.txt` : date, commande, issue, script, actif, Period, sliders, compte, dossier de
   Zorro, version d'AutomateZorro et résultat chiffré ;
 - les fichiers du dossier `Log` de Zorro dont le nom est celui du script, seul ou suivi de
-  `.` ou `_` (`CA_Swing_SRD.txt`, `CA_Swing_SRD_pnl.csv`…), modifiés depuis le lancement ;
+  `.` ou `_` (`CA_Swing_SRD.txt`, `CA_Swing_SRD_pnl.csv`…), nouveaux ou modifiés (date ou
+  taille) par rapport au relevé fait juste avant le lancement : un fichier laissé par le
+  calcul précédent et non réécrit n'est pas repris ;
 - pour `-train`, de même ceux du dossier `Data` (paramètres entraînés), préfixés `Data_` si
   leur nom existe déjà.
+
+Pour `-action`, le filtre porte aussi sur le script affiché ; une action (Download,
+Chart…) n'écrit pas forcément de fichier à ce nom : l'archive contient alors souvent
+`contexte.txt` seul, sans avertissement. Le préfixe est large : un script `CA` reprend aussi
+les fichiers `CA_…` d'un autre script, s'ils sont modifiés pendant le calcul (cas d'un autre
+calcul lancé en parallèle).
 
 Le dossier de Zorro est celui de son exécutable. Un dossier relatif part du dossier courant.
 Rien n'est supprimé ni écrasé : deux calculs dans la même seconde donnent un suffixe `-2`.

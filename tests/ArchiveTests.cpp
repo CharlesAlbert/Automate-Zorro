@@ -59,26 +59,41 @@ TEST(Archive_FichiersDuScript)
     CHECK(!BelongsToScript(L"x.txt", L""));
 }
 
-TEST(Archive_FichiersRecentsSeulement)
+TEST(Archive_FichiersChangesSeulement)
 {
-    TempDir d("az_archive_recent");
+    TempDir d("az_archive_releve");
     const fs::path log = d.path / "Log";
     fs::create_directories(log);
-    Write(log / "S.txt", "rapport");
+    Write(log / "S.txt", "rapport 1");
     Write(log / "S_pnl.csv", "pnl");
-    Write(log / "S.log", "ancien");
+    Write(log / "S.log", "journal");
     Write(log / "Autre.txt", "autre");
     Write(log / "SX.txt", "autre script");
     fs::create_directories(log / "S_dossier");
-    const auto now = fs::file_time_type::clock::now();
-    fs::last_write_time(log / "S.log", now - std::chrono::hours(2));
-    const auto files = FreshScriptFiles(log, L"S", now - std::chrono::minutes(1));
-    CHECK_EQ(files.size(), 2u);
-    if (files.size() == 2) {
-        CHECK(files[0].filename() == "S.txt");
-        CHECK(files[1].filename() == "S_pnl.csv");
+    const auto t = fs::file_time_type::clock::now() - std::chrono::hours(1);
+    for (const char* f : { "S.txt", "S_pnl.csv", "S.log" }) fs::last_write_time(log / f, t);
+
+    const FileSnapshot before = SnapshotScriptFiles(log, L"S");
+    CHECK_EQ(before.size(), 3u);
+
+    // Calcul : S.txt réécrit (même taille, date changée), S.log allongé, S_new.csv créé,
+    // S_pnl.csv intact (écrit par le calcul précédent : pas archivé à tort).
+    Write(log / "S.txt", "rapport 2");
+    fs::last_write_time(log / "S.txt", t + std::chrono::seconds(1));
+    Write(log / "S.log", "journal plus long");
+    fs::last_write_time(log / "S.log", t);
+    Write(log / "S_new.csv", "nouveau");
+    Write(log / "Autre.txt", "modifié");
+
+    const auto files = ChangedFiles(before, SnapshotScriptFiles(log, L"S"));
+    CHECK_EQ(files.size(), 3u);
+    if (files.size() == 3) {
+        CHECK(files[0].filename() == "S.log");
+        CHECK(files[1].filename() == "S.txt");
+        CHECK(files[2].filename() == "S_new.csv");
     }
-    CHECK(FreshScriptFiles(d.path / "absent", L"S", now).empty());
+    CHECK(SnapshotScriptFiles(d.path / "absent", L"S").empty());
+    CHECK(ChangedFiles(before, before).empty());
 }
 
 TEST(Archive_CopieEtContexte)

@@ -2,10 +2,13 @@
 // Archivage des fichiers écrits par Zorro pendant un calcul (-archive). Sans dépendance à Windows.
 //
 // Après -test/-train/-action, les fichiers du dossier Log de Zorro (et Data pour -train) dont le
-// nom commence par le nom du script et qui ont été modifiés depuis le lancement sont copiés dans
+// nom commence par le nom du script et qui sont nouveaux ou modifiés (date ou taille) par rapport
+// au relevé fait juste avant le lancement sont copiés dans
 // un sous-dossier propre au calcul, avec un fichier contexte.txt (réglages et issue).
 
+#include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,10 +28,18 @@ std::wstring ArchiveFolderName(const std::wstring& stamp, const std::wstring& co
 // (CA_Swing_SRD.txt, CA_Swing_SRD_pnl.csv), sans tenir compte des majuscules.
 bool BelongsToScript(const std::wstring& fileName, const std::wstring& script);
 
-// Fichiers ordinaires de dir appartenant au script et modifiés à partir de since (triés par nom).
-// Dossier absent ou illisible : liste vide. Les sous-dossiers ne sont pas parcourus.
-std::vector<std::filesystem::path> FreshScriptFiles(const std::filesystem::path& dir, const std::wstring& script,
-                                                    std::filesystem::file_time_type since);
+// Relevé (chemin -> date et taille) des fichiers ordinaires de dir appartenant au script.
+// Dossier absent ou illisible : relevé vide. Les sous-dossiers ne sont pas parcourus.
+struct FileStamp {
+    std::filesystem::file_time_type time{};
+    std::uintmax_t size = 0;
+};
+using FileSnapshot = std::map<std::filesystem::path, FileStamp>;
+FileSnapshot SnapshotScriptFiles(const std::filesystem::path& dir, const std::wstring& script);
+
+// Fichiers de after nouveaux ou dont la date ou la taille diffère de before (triés par chemin).
+// Pas de marge de temps : robuste aux arrondis de date et aux calculs enchaînés.
+std::vector<std::filesystem::path> ChangedFiles(const FileSnapshot& before, const FileSnapshot& after);
 
 struct ArchiveOutcome {
     std::filesystem::path folder;           // sous-dossier créé

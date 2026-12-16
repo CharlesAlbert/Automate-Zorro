@@ -41,21 +41,33 @@ bool BelongsToScript(const std::wstring& fileName, const std::wstring& script)
     return next == L'.' || next == L'_';
 }
 
-std::vector<fs::path> FreshScriptFiles(const fs::path& dir, const std::wstring& script, fs::file_time_type since)
+FileSnapshot SnapshotScriptFiles(const fs::path& dir, const std::wstring& script)
 {
-    std::vector<fs::path> r;
+    FileSnapshot r;
     std::error_code ec;
     fs::directory_iterator it(dir, ec), end;
     for (; !ec && it != end; it.increment(ec)) {
         std::error_code e2;
         if (!it->is_regular_file(e2) || e2) continue;
         if (!BelongsToScript(it->path().filename().wstring(), script)) continue;
-        const auto t = it->last_write_time(e2);
-        if (e2 || t < since) continue;
-        r.push_back(it->path());
+        FileStamp st;
+        st.time = it->last_write_time(e2);
+        if (e2) continue;
+        st.size = it->file_size(e2);
+        if (e2) continue;
+        r[it->path()] = st;
     }
-    std::sort(r.begin(), r.end());
     return r;
+}
+
+std::vector<fs::path> ChangedFiles(const FileSnapshot& before, const FileSnapshot& after)
+{
+    std::vector<fs::path> r;
+    for (const auto& [path, st] : after) {
+        auto it = before.find(path);
+        if (it == before.end() || it->second.time != st.time || it->second.size != st.size) r.push_back(path);
+    }
+    return r; // std::map : déjà trié par chemin
 }
 
 ArchiveOutcome ArchiveFiles(const fs::path& base, const std::wstring& folderName, const std::vector<fs::path>& files,
