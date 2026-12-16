@@ -250,3 +250,79 @@ Test terminé en 10 s (14 lignes), Train terminé en 3 s (11 lignes), chacun ave
 
 Libellé du bouton Test pendant un calcul (constat du demandeur) : **« Stop »**. Il confirme le
 garde-fou « Zorro occupé » (bouton hors de son libellé de repos) et le suivi de -test/-train.
+
+## Essai de -scenario, -results et -action (version 2.0.0-alpha.7)
+
+Précautions habituelles : **Account sur Demo**, aucun script en cours.
+
+1. Scénario. Créer `Comparaison.txt` dans le dossier courant :
+
+   ```text
+   # Comparaison de deux périodes
+   -results Essais.csv -on-error continue
+   -select CA_Swing_SRD
+   -period 60 -test 120
+   -period 240 -test 120
+   -period 60
+   ```
+
+   ```powershell
+   .\AutomateZorro.exe --% -dry-run -scenario Comparaison.txt
+   .\AutomateZorro.exe --% -scenario Comparaison.txt
+   ```
+
+   Attendu : plan de 8 actions (les lignes 2 et 4 et 5 en portent deux chacune) avec « [Comparaison.txt ligne N] » ; puis deux Tests, chacun
+   suivi de « Résultat : Profit …, PF … » et « Résultat ajouté à Essais.csv ».
+
+2. Ouvrir `Essais.csv` dans le tableur : 2 lignes, colonnes séparées, nombres reconnus
+   (virgule décimale), Period 60 puis 240.
+
+3. Action. Sans `ActionsAutorisees`, `-action Chart` doit être refusé. Ajouter dans
+   `[AutomateZorro]` : `ActionsAutorisees=Chart`, puis :
+
+   ```powershell
+   .\AutomateZorro.exe --% -action Chart
+   ```
+
+   Attendu : la commande Chart de Zorro s'exécute ; « Action Chart terminé » ou, si Zorro
+   n'affiche rien dans les messages, « Action Chart lancée, sans suivi » (avertissement, code 0).
+   Noter ce qui s'ouvre (fenêtre, classe signalée au journal) et les lignes de messages.
+   `Download` ou `History` peuvent être essayés ensuite de la même façon, avec un délai.
+
+### Résultat de l'essai (16/12/2026, version 2.0.0-alpha.7, Zorro64 3.11, compte Demo)
+
+- `-dry-run -scenario Comparaison.txt` : plan de 8 actions, chacune suivie de
+  « [Comparaison.txt ligne N] » ; la configuration affichée tient compte de ErreursTolerees=047.
+- `-scenario Comparaison.txt` : 8 actions réussies. « rien à faire » pour -select et le
+  premier -period 60 (déjà réglés) ; Period 60 → 240 puis retour à 60. Chaque Test a duré
+  9 s puis 3 s, avec 14 lignes de messages, l'erreur 047 tolérée, la ligne « Résultat : »
+  complète et « Résultat ajouté à Essais.csv ».
+- `Essais.csv` : en-tête et 2 lignes conformes (Period 60 puis 240, nombres en virgule
+  décimale, perte rangée en Profit négatif -325).
+- Les deux Tests donnent exactement les mêmes chiffres en 60 et en 240. Period a bien été
+  changé dans la fenêtre : la valeur affichée par Zorro (relue) est passée à 240, ce que Zorro
+  écrit lui-même en réponse au déplacement. **Cause non confirmée** : soit le script fixe
+  lui-même BarPeriod (qui l'emporte sur la fenêtre), soit Zorro n'a pas repris la période
+  dans son état interne malgré l'affichage. Tant que l'essai ci-dessous n'est pas fait,
+  `-period` n'est pas considéré comme validé pour le calcul.
+- `-action Chart`, avec `ActionsAutorisees=Chart` : sélection faite, aucune ligne de message
+  ni calcul en 5 s, d'où l'avertissement puis « OK : Action Chart lancée, sans suivi »
+  (code 0). Ce comportement est celui décidé pour une action sans trace.
+
+### Essai décisif de -period (à faire)
+
+1. Chercher `BarPeriod =` dans `CA_Swing_SRD.c`. S'il y figure, la première cause est la bonne.
+2. Étalon, à la souris d'abord : copier `tools/Zorro/AZ_Period.c` dans `Strategy`, le
+   choisir dans Script, régler Period à 240 à la souris, cliquer Test et lire la ligne
+   « AZ_Period : BarPeriod … ». Si elle donne 240, le script est probant : passer à l'étape 3.
+   Si elle donne 60, le script ne voit pas le réglage depuis main() : me le signaler, je
+   fournirai une variante avec run().
+3. Avec l'outil :
+
+   ```powershell
+   .\AutomateZorro.exe --% -select AZ_Period -period 240 -test 30 -period 60 -test 30
+   ```
+
+   Attendu : « AZ_Period : BarPeriod 240 » puis « AZ_Period : BarPeriod 60 ». Si la souris
+   donnait 240 et que l'outil donne 60, la notification envoyée par `-period` ne suffit pas
+   et sera revue.

@@ -9,7 +9,8 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.6. Diagnostic, réglages, `-test` et `-train` validés sur la VM.**
+> **État : 2.0.0-alpha.7. Diagnostic, réglages, `-test` et `-train` validés sur la VM ;
+> `-scenario`, `-results` et `-action` à valider.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
 > le résultat. `-test` et `-train` cliquent sur le bouton et attendent la fin du calcul.
 > Aucune commande ne passe d'ordre : `-trade` n'existe pas.
@@ -33,6 +34,9 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | `-period <valeur>` | Règle Period sur une valeur affichée (ex. 60), d'après l'échelle validée |
 | `-period-scale` | Relève l'échelle du curseur Period, puis le remet en place |
 | `-test [s]`, `-train [s]` | Clique sur Test / Train, attend la fin, journalise les messages de Zorro |
+| `-results <fichier.csv>` | Ajoute le résultat chiffré (PF, CAGR, Trades…) de chaque calcul suivant au CSV |
+| `-action <élément> [, s]` | Lance un élément de la liste Action (History, Download…) autorisé dans le `.ini` |
+| `-scenario <fichier>` | Insère à sa place les commandes d'un fichier texte |
 
 Grammaire complète : [docs/Syntaxe.md](docs/Syntaxe.md).
 Configuration (`<nom de l'exe>.ini` du dossier courant, droits `[Trade]`) :
@@ -92,6 +96,8 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.7** : fichiers de scénario (`-scenario`), résultat chiffré des calculs et fichier
+  CSV (`-results`), liste Action protégée par `ActionsAutorisees` (`-action`).
 - **2.0.0-alpha.6** : `-test` et `-train` (clic, suivi jusqu'à la fin, lignes de messages
   ajoutées pendant le calcul journalisées, erreurs « Error » détectées, jamais d'arrêt forcé) ;
   délai par défaut 600 s (`RunTimeout`) ; `-train` soumis aux sections `[Train]` du `.ini`.

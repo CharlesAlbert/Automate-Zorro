@@ -500,3 +500,29 @@ TEST(ErreursTolerees_DefautEtIni)
     CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
     CHECK(h.ctx.toleratedErrors == std::vector<std::wstring>{ L"047" });
 }
+
+TEST(ActionsAutorisees_Option)
+{
+    auto c = Cfg("[AutomateZorro]\nActionsAutorisees=History, Download\n");
+    CHECK(c.valid());
+    CHECK(c.options.at(L"allowed-actions").value == L"History,Download");
+    CHECK(!Cfg("[AutomateZorro]\nActionsAutorisees=\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\nActionsAutorisees=History,,Chart\n").valid());
+    LoaderHarness h;
+    CHECK(h.ctx.allowedActions.empty());
+    TempDir d;
+    d.Write("AutomateZorro.ini", "[AutomateZorro]\nActionsAutorisees=History, Download\n");
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    CHECK(h.ctx.allowedActions == (std::vector<std::wstring>{ L"History", L"Download" }));
+}
+
+TEST(ActionsAutorisees_CorrespondanceExacte)
+{
+    const std::vector<std::wstring> allowed = { L"History", L" Download " };
+    CHECK(IsActionAllowed(allowed, L"history"));
+    CHECK(IsActionAllowed(allowed, L"Download"));
+    CHECK(!IsActionAllowed(allowed, L"Hist"));         // pas de correspondance partielle
+    CHECK(!IsActionAllowed(allowed, L"History2"));
+    CHECK(!IsActionAllowed(allowed, L""));
+    CHECK(!IsActionAllowed({}, L"History"));
+}

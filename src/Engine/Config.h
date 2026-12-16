@@ -79,7 +79,7 @@ struct ConfigValue {
 struct Configuration {
     std::wstring path;                            // fichier lu (vide : aucun fichier)
     bool fileFound = false;
-    std::map<std::wstring, ConfigValue> options;  // clés normalisées : on-error, timeout, run-timeout, tolerated-errors, log-dir, process
+    std::map<std::wstring, ConfigValue> options;  // clés normalisées : on-error, timeout, run-timeout, tolerated-errors, allowed-actions, log-dir, process
     std::vector<TradeRule> tradeRules;
     std::vector<TrainRule> trainRules;
     std::vector<IniError> errors;
@@ -100,6 +100,10 @@ struct Configuration {
     OrderDecision EvaluateOrder(const std::wstring& script, const std::wstring& broker,
                                 AccountKind kind, TradeRight limit = TradeRight::Real) const;
 };
+
+// L'élément de la liste Action figure-t-il dans ActionsAutorisees ? Comparaison exacte,
+// insensible à la casse, espaces de bord ignorés ; jamais de correspondance partielle.
+bool IsActionAllowed(const std::vector<std::wstring>& allowed, const std::wstring& item);
 
 // Liste de codes d'erreur Zorro (« 047, 48 ») normalisés sur trois chiffres ; std::nullopt si
 // un élément est vide ou n'est pas un nombre de 1 à 3 chiffres.

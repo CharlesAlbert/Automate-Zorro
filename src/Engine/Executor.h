@@ -1,7 +1,8 @@
 #pragma once
 // Exécution séquentielle d'une séquence de commandes.
 //
-// 1. analyse de toute la ligne ;
+// 1. analyse de toute la ligne, puis expansion des fichiers -scenario (une ou plusieurs
+//    commandes par ligne, commentaires #) à leur place dans la séquence ;
 // 2. validation de toute la séquence (commandes inconnues, nombre et forme des paramètres) ;
 // 3. application des options globales ;
 // 4. en -dry-run : affichage du plan sans rien exécuter ;
@@ -21,6 +22,11 @@ enum ExitCode : int {
     ExitInternalError = 4,    // erreur interne inattendue
     ExitConfigError = 5       // configuration (.ini, -config) invalide : rien n'a été exécuté
 };
+
+// Commande développée par l'Executor : « -scenario <fichier> » est remplacée, à sa place,
+// par les commandes du fichier. Un scénario ne peut pas en appeler un autre.
+inline constexpr const wchar_t* kScenarioCommand = L"scenario";
+inline constexpr size_t kMaxScenarioBytes = 1024 * 1024;
 
 class Executor {
 public:

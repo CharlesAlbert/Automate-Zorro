@@ -106,6 +106,10 @@ void ParseGeneral(const IniSection& s, Configuration& c)
             auto codes = ParseErrorCodes(e.value);
             if (!codes) { err(L"ErreursTolerees : '" + e.value + L"' n'est pas une liste de codes d'erreur Zorro (ex. 047, 048)."); continue; }
             c.options[L"tolerated-errors"] = { Join(*codes, L","), e.line };
+        } else if (key == L"actionsautorisees") {
+            auto items = SplitList(e.value);
+            if (!items) { err(L"ActionsAutorisees : liste vide ou élément vide (ex. History, Download)."); continue; }
+            c.options[L"allowed-actions"] = { Join(*items, L","), e.line };
         } else if (key == L"logdir") {
             if (e.value.empty()) { err(L"LogDir : valeur vide."); continue; }
             c.options[L"log-dir"] = { e.value, e.line };
@@ -113,7 +117,7 @@ void ParseGeneral(const IniSection& s, Configuration& c)
             if (e.value.empty()) { err(L"Process : valeur vide."); continue; }
             c.options[L"process"] = { e.value, e.line };
         } else {
-            err(L"Clé '" + e.key + L"' inconnue dans [AutomateZorro] (OnError, Timeout, RunTimeout, ErreursTolerees, LogDir, Process).");
+            err(L"Clé '" + e.key + L"' inconnue dans [AutomateZorro] (OnError, Timeout, RunTimeout, ErreursTolerees, ActionsAutorisees, LogDir, Process).");
         }
     }
 }
@@ -187,6 +191,13 @@ void ParseTrain(const IniSection& s, Configuration& c)
 }
 
 } // namespace
+
+bool IsActionAllowed(const std::vector<std::wstring>& allowed, const std::wstring& item)
+{
+    const std::wstring t = Trim(item);
+    if (t.empty()) return false;
+    return std::any_of(allowed.begin(), allowed.end(), [&](const std::wstring& x) { return IEquals(Trim(x), t); });
+}
 
 std::optional<std::vector<std::wstring>> ParseErrorCodes(const std::wstring& value)
 {
