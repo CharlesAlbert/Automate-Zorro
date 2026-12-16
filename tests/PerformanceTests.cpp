@@ -101,3 +101,18 @@ TEST(Perf_CheminResultats)
     CHECK(ValidateResultsPath(L"resultats.txt").has_value());
     CHECK(ValidateResultsPath(L" ").has_value());
 }
+
+TEST(Perf_LigneLanceeSansSuivi)
+{
+    ResultRow r;
+    r.date = L"2026-12-16 15:00:00"; r.command = L"action Chart"; r.status = kStatusUntracked;
+    r.durationSeconds = L"5"; r.script = L"CA_Swing_SRD"; r.asset = L"AC"; r.account = L"Demo";
+    r.message = L"Action Chart lancée, sans suivi";
+    std::wstring line = ResultsLine(r);
+    CHECK(line.find(L"\"LANCÉE SANS SUIVI\"") != std::wstring::npos);
+    // Les 13 colonnes de performance sont vides entre « Compte » et « Message ».
+    std::wstring expected = L"\"Demo\"";
+    for (size_t i = 0; i < PerformanceKeys().size(); ++i) expected += L";\"\"";
+    expected += L";\"Action Chart";
+    CHECK(line.find(expected) != std::wstring::npos);
+}

@@ -33,6 +33,12 @@ struct Performance {
 // « Nom valeur » et contient au moins deux indicateurs connus. Les dernières valeurs gagnent.
 Performance ParsePerformance(const std::vector<std::wstring>& lines);
 
+// Statuts de la colonne Statut. « Lancée sans suivi » : -action sans calcul ni message dans
+// le délai de démarrage (décision du demandeur) ; les colonnes de performance restent vides.
+inline const wchar_t* const kStatusOk = L"OK";
+inline const wchar_t* const kStatusFailed = L"ÉCHEC";
+inline const wchar_t* const kStatusUntracked = L"LANCÉE SANS SUIVI";
+
 // Ligne de résultat d'un calcul.
 struct ResultRow {
     std::wstring date, command, status, durationSeconds;

@@ -830,7 +830,7 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
             ctx.log.Warning(L"    " + label + L" : aucun calcul ni message dans Zorro en " + duration +
                             L" ; issue inconnue (action lente ou sans trace). Vérifier dans Zorro.");
             result = ActionResult::Success(label + L" lancée, sans suivi");
-            csvStatus = L"LANCÉE SANS SUIVI";
+            csvStatus = zorro::kStatusUntracked;
         } else {
             result = ActionResult::Failure(L"Zorro n'a pas réagi à " + label + L" en " + duration + L".");
         }
@@ -854,11 +854,11 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         zorro::ResultRow row;
         row.date = win::TimestampIso();
         row.command = opt.command;
-        row.status = !csvStatus.empty() ? csvStatus : (result.ok ? L"OK" : L"ÉCHEC");
+        row.status = !csvStatus.empty() ? csvStatus : (result.ok ? zorro::kStatusOk : zorro::kStatusFailed);
         row.durationSeconds = std::to_wstring(static_cast<long long>(elapsed + 0.5));
         row.script = rc.script; row.asset = rc.asset; row.period = rc.period;
         row.slider1 = rc.slider1; row.slider2 = rc.slider2; row.slider3 = rc.slider3; row.account = rc.account;
-        row.perf = perf;
+        if (csvStatus.empty()) row.perf = perf; // sans suivi : aucune performance
         row.message = result.message;
         std::wstring writeError;
         if (!zorro::AppendResult(fs::path(resultsFile), row, writeError)) {

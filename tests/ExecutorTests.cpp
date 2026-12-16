@@ -425,4 +425,10 @@ TEST(Scenario_ConfigReelleInterdite)
     ScenarioFile f("-config autre.ini\n", "config.txt");
     CHECK_EQ(h.Run(L"-scenario \"" + f.W() + L"\""), ExitSyntaxError);
     CHECK(h.ConsoleContains(L"-config interdite dans un scénario"));
+    CHECK(h.ConsoleContains(L"config.txt ligne 1"));
+    Harness h2;
+    CHECK_EQ(h2.Run(L"-dry-run -scenario \"" + f.W() + L"\""), ExitSyntaxError); // aussi en simulation
+    Harness h3;
+    ScenarioFile limit("-trade-limit demo\n", "limite.txt");
+    CHECK_EQ(h3.Run(L"-dry-run -scenario \"" + limit.W() + L"\""), ExitSuccess); // restreindre reste permis
 }
