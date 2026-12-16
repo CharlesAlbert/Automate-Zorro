@@ -1,7 +1,10 @@
 #pragma once
 // État partagé pendant l'exécution d'une séquence.
 
+#include "Config.h"
 #include "Logger.h"
+
+#include <optional>
 
 #include <map>
 #include <string>
@@ -21,6 +24,11 @@ struct Context {
     // Options globales (appliquées avant la première action).
     bool dryRun = false;
     std::map<std::wstring, std::wstring> settings; // ex. "process" -> "Zorro64", "pid" -> "1234"
+    std::map<std::wstring, std::wstring> settingOrigin; // origine lisible de chaque réglage
+
+    // Configuration lue dans le .ini (ou « aucun fichier »).
+    Configuration config;
+    std::wstring configExpectedPath; // fichier cherché quand aucun n'a été trouvé
 
     // Options positionnelles (prennent effet à leur place dans la séquence).
     ErrorPolicy onError = ErrorPolicy::Stop;
@@ -36,8 +44,9 @@ struct Context {
     // Sortie console brute (aide, tableaux), sans horodatage ni niveau.
     std::function<void(const std::wstring&)> print;
 
-    // Appelé une fois les options globales appliquées (ouverture du journal...).
-    std::function<void(Context&)> afterGlobals;
+    // Appelé une fois les options globales appliquées (configuration, ouverture du journal...).
+    // Un message d'erreur arrête l'exécution avant la première action.
+    std::function<std::optional<std::wstring>(Context&)> afterGlobals;
 
     std::wstring Setting(const std::wstring& key, const std::wstring& def = L"") const
     {

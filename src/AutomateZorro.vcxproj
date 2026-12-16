@@ -82,6 +82,9 @@
     <ClCompile Include="Actions\EngineActions.cpp" />
     <ClCompile Include="Actions\ZorroActions.cpp" />
     <ClCompile Include="Engine\CommandLine.cpp" />
+    <ClCompile Include="Engine\Ini.cpp" />
+    <ClCompile Include="Engine\Config.cpp" />
+    <ClCompile Include="Engine\ConfigLoader.cpp" />
     <ClCompile Include="Engine\Executor.cpp" />
     <ClCompile Include="Engine\Json.cpp" />
     <ClCompile Include="Engine\Logger.cpp" />
@@ -98,6 +101,9 @@
     <ClInclude Include="Actions\EngineActions.h" />
     <ClInclude Include="Actions\ZorroActions.h" />
     <ClInclude Include="Engine\CommandLine.h" />
+    <ClInclude Include="Engine\Ini.h" />
+    <ClInclude Include="Engine\Config.h" />
+    <ClInclude Include="Engine\ConfigLoader.h" />
     <ClInclude Include="Engine\Context.h" />
     <ClInclude Include="Engine\Executor.h" />
     <ClInclude Include="Engine\Json.h" />

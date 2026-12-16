@@ -47,6 +47,31 @@ jobs:
           Expect 2 '-process AucunProcessus -find -version'
           Expect 1 '-on-error continue -process AucunProcessus -find -version'
 
+      - name: Tests de fumée (configuration .ini)
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'bin\x64\Release\AutomateZorro.exe').Path
+          $dir = Join-Path $env:RUNNER_TEMP 'strategie'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          function Run([int]$code, [string]$line, [string]$mustContain) {
+            $out = Join-Path $env:RUNNER_TEMP 'sortie.txt'
+            $p = Start-Process -FilePath $exe -ArgumentList $line -WorkingDirectory $dir -NoNewWindow -Wait -PassThru -RedirectStandardOutput $out
+            $text = Get-Content -Raw -Encoding UTF8 $out
+            if ($p.ExitCode -ne $code) { throw "« $line » : code $($p.ExitCode), attendu $code`n$text" }
+            if ($mustContain -and -not $text.Contains($mustContain)) { throw "« $line » : « $mustContain » absent de la sortie`n$text" }
+            Write-Host "OK ($code) : $line"
+          }
+          # Sans fichier : exécution normale, ordres refusés.
+          Run 0 '-dry-run -version' 'aucun fichier'
+          # Fichier valide, nommé d'après l'exécutable, lu dans le dossier courant.
+          Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[AutomateZorro]`r`nProcess=Zorro64`r`n[Trade]`r`nTrade=Demo`r`nScript=Essai"
+          Run 0 '-dry-run -version' 'Trade=Demo'
+          # Fichier invalide : rien n'est exécuté.
+          Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[Trade]`r`nTrade=Peut-etre"
+          Run 5 '-version' ''
+          # -config vers un fichier absent : refus.
+          Run 5 '-config absent.ini -version' ''
+
       - uses: actions/upload-artifact@v4
         with:
           name: AutomateZorro-x64-${{ github.sha }}

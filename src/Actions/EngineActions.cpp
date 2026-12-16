@@ -49,7 +49,7 @@ std::wstring HelpText(const Registry& registry, const std::wstring& command)
         t += L"  " + syntax + L" " + s->summary + L"\n";
     }
     t += L"\nCodes de sortie : 0 succès, 1 actions en échec (poursuivies), 2 arrêt sur erreur,\n";
-    t += L"                  3 ligne de commande invalide, 4 erreur interne.\n";
+    t += L"                  3 ligne de commande invalide, 4 erreur interne, 5 configuration invalide.\n";
     t += L"Aide d'une commande : AutomateZorro.exe -help <commande>\n";
     return t;
 }
@@ -101,6 +101,30 @@ void RegisterEngineActions(Registry& r)
         s.summary = L"Répertoire des journaux et rapports (défaut : Logs à côté de l'exécutable).";
         s.kind = CommandKind::Global; s.minArgs = 1; s.maxArgs = 1;
         s.run = [](Context& c, const Args& a) { c.settings[L"log-dir"] = a[0]; return ActionResult::Success(); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"config"; s.category = cat; s.syntax = L"-config <fichier.ini>";
+        s.summary = L"Fichier de configuration à lire (défaut : <nom de l'exe>.ini du dossier courant).";
+        s.details =
+            L"    Sans -config, AutomateZorro cherche dans le dossier courant un fichier portant le nom\n"
+            L"    de l'exécutable avec l'extension .ini (AutomateZorro.ini, ou Strat1.ini pour Strat1.exe).\n"
+            L"    Avec -config, le fichier doit exister. Voir docs/Configuration.md.";
+        s.kind = CommandKind::Global; s.minArgs = s.maxArgs = 1;
+        s.run = [](Context& c, const Args& a) { c.settings[L"config"] = a[0]; return ActionResult::Success(); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"trade-limit"; s.category = cat; s.syntax = L"-trade-limit non|demo|real";
+        s.summary = L"Restreint le droit de passer des ordres accordé par le .ini (ne peut pas l'élargir).";
+        s.kind = CommandKind::Global; s.minArgs = s.maxArgs = 1;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            if (ParseTradeRight(a[0])) return std::nullopt;
+            return L"valeur '" + a[0] + L"' inconnue (non, demo ou real).";
+        };
+        s.run = [](Context& c, const Args& a) { c.settings[L"trade-limit"] = ToString(*ParseTradeRight(a[0])); return ActionResult::Success(); };
         r.Add(s);
     }
     {

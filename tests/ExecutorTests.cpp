@@ -273,3 +273,20 @@ TEST(Utf8_RoundTrip)
     CHECK(FromUtf8(ToUtf8(s)) == s);
     CHECK(FromUtf8("\xC3") == std::wstring(1, static_cast<wchar_t>(0xFFFD)));
 }
+
+TEST(Exec_AfterGlobalsErrorStopsEverything)
+{
+    Harness h;
+    h.ctx.afterGlobals = [](Context&) -> std::optional<std::wstring> { return std::wstring(L"Configuration invalide : test"); };
+    CHECK_EQ(h.Run(L"-ok 1"), ExitConfigError);
+    CHECK(h.calls.empty());
+    CHECK(h.ConsoleContains(L"Configuration invalide"));
+}
+
+TEST(Exec_TradeLimitValidated)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-trade-limit toujours -ok"), ExitSyntaxError);
+    CHECK_EQ(h.Run(L"-trade-limit DEMO -ok"), ExitSuccess);
+    CHECK(h.ctx.Setting(L"trade-limit") == L"Demo");
+}

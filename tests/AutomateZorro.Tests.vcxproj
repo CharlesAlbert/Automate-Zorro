@@ -80,9 +80,13 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="CommandLineTests.cpp" />
+    <ClCompile Include="ConfigTests.cpp" />
     <ClCompile Include="ExecutorTests.cpp" />
     <ClCompile Include="TestMain.cpp" />
     <ClCompile Include="..\src\Engine\CommandLine.cpp" />
+    <ClCompile Include="..\src\Engine\Ini.cpp" />
+    <ClCompile Include="..\src\Engine\Config.cpp" />
+    <ClCompile Include="..\src\Engine\ConfigLoader.cpp" />
     <ClCompile Include="..\src\Engine\Executor.cpp" />
     <ClCompile Include="..\src\Engine\Json.cpp" />
     <ClCompile Include="..\src\Engine\Logger.cpp" />

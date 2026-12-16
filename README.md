@@ -9,7 +9,7 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.1. Socle C++ et diagnostic en lecture seule.**
+> **État : 2.0.0-alpha.2. Socle C++, diagnostic en lecture seule, configuration .ini.**
 > Aucune commande ne modifie encore Zorro. Les actions (sélection de stratégie,
 > curseurs, Test/Train…) viendront après la validation de l'inventaire natif sur la VM.
 
@@ -18,7 +18,8 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | Commande | Rôle |
 |---|---|
 | `-help [commande]`, `-version` | Aide, version |
-| `-dry-run`, `-verbose`, `-log-dir <dir>` | Simulation, détails, répertoire des journaux |
+| `-dry-run`, `-verbose`, `-log-dir <dir>` | Simulation (avec la configuration effective), détails, répertoire des journaux |
+| `-config <fichier>`, `-trade-limit non\|demo\|real` | Fichier .ini explicite ; restriction du droit de passer des ordres |
 | `-process <nom>`, `-pid <n>` | Choix du processus / de l'instance Zorro |
 | `-on-error stop\|continue\|ask`, `-timeout <s>` | Politique d'erreur, délai par défaut (positionnels) |
 | `-wait <s>` | Pause |
@@ -27,6 +28,8 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | `-inspect [dir]` | Inventaire complet JSON/CSV/TXT, données sensibles masquées |
 
 Grammaire complète : [docs/Syntaxe.md](docs/Syntaxe.md).
+Configuration (`<nom de l'exe>.ini` du dossier courant, droits `[Trade]`) :
+[docs/Configuration.md](docs/Configuration.md).
 Procédure d'essai : [docs/Validation-VM.md](docs/Validation-VM.md).
 
 ## Compilation
@@ -79,5 +82,7 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.2** : configuration `.ini` (analyseur UTF-8 strict, options, sections `[Trade]`),
+  `-config`, `-trade-limit`, configuration effective dans `-dry-run`.
 - **2.0.0-alpha.1** (C++) : passage à une solution Visual C++ ; moteur complet
   (analyse, validation, exécution, politique d'erreur, journal) ; `-find`, `-status`, `-inspect`.

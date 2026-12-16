@@ -18,6 +18,7 @@ wchar_t ConsolePrompt(const std::wstring& question);
 void SleepSeconds(double seconds);
 
 std::wstring RawCommandLine();
+std::filesystem::path ExecutablePath();      // GetModuleFileNameW
 std::filesystem::path ExecutableDirectory();
 
 // Horodatages locaux.
