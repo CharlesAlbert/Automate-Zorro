@@ -190,7 +190,8 @@ Chaque calcul reçoit un sous-dossier `AAAAMMJJ-HHMMSS_commande_script_actif_Ppe
 - les fichiers du dossier `Log` de Zorro dont le nom est celui du script, seul ou suivi de
   `.` ou `_` (`CA_Swing_SRD.txt`, `CA_Swing_SRD_pnl.csv`…), nouveaux ou modifiés (date ou
   taille) par rapport au relevé fait juste avant le lancement : un fichier laissé par le
-  calcul précédent et non réécrit n'est pas repris ;
+  calcul précédent et non réécrit n'est pas repris (sur un disque FAT/exFAT, aux dates à
+  2 s près, une réécriture à taille égale dans la même tranche de 2 s passerait inaperçue) ;
 - pour `-train`, de même ceux du dossier `Data` (paramètres entraînés), préfixés `Data_` si
   leur nom existe déjà.
 
