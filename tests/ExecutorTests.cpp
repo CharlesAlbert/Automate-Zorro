@@ -306,3 +306,82 @@ TEST(Exec_TradeLimitValidated)
     CHECK_EQ(h.Run(L"-trade-limit DEMO -ok"), ExitSuccess);
     CHECK(h.ctx.Setting(L"trade-limit") == L"Demo");
 }
+
+// --- Scénarios
+
+#include <filesystem>
+#include <fstream>
+
+namespace {
+struct ScenarioFile {
+    std::filesystem::path path;
+    explicit ScenarioFile(const std::string& content, const char* name = "scenario-test.txt")
+    {
+        static int n = 0;
+        path = std::filesystem::temp_directory_path() / (std::to_string(++n) + "-" + name);
+        std::ofstream(path, std::ios::binary) << content;
+    }
+    ~ScenarioFile() { std::error_code ec; std::filesystem::remove(path, ec); }
+    std::wstring W() const { return path.wstring(); }
+};
+}
+
+TEST(Scenario_ExpanseALaPlace)
+{
+    Harness h;
+    ScenarioFile f("\xEF\xBB\xBF# essai\r\n-ok 2\r\n\r\n; autre commentaire\n-ok 3 -ok 4\n");
+    CHECK_EQ(h.Run(L"-ok 1 -scenario \"" + f.W() + L"\" -ok 5"), ExitSuccess);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"ok1", L"ok2", L"ok3", L"ok4", L"ok5" }));
+}
+
+TEST(Scenario_ValideAvantToutAvecFichierEtLigne)
+{
+    Harness h;
+    ScenarioFile f("-ok 2\n-wiat 3\n", "mon-scenario.txt");
+    CHECK_EQ(h.Run(L"-ok 1 -scenario \"" + f.W() + L"\""), ExitSyntaxError);
+    CHECK(h.calls.empty());
+    CHECK(h.ConsoleContains(L"mon-scenario.txt ligne 2"));
+    CHECK(h.ConsoleContains(L"-wait"));
+}
+
+TEST(Scenario_ErreurDeSyntaxeLocalisee)
+{
+    Harness h;
+    ScenarioFile f("-ok 2\n-ok \"3\n", "syntaxe.txt");
+    CHECK_EQ(h.Run(L"-scenario \"" + f.W() + L"\""), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"syntaxe.txt ligne 2"));
+    CHECK(h.calls.empty());
+}
+
+TEST(Scenario_FichierAbsentOuImbrique)
+{
+    Harness h;
+    CHECK_EQ(h.Run(L"-scenario \"/chemin/inexistant/az.txt\""), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"introuvable"));
+    Harness h2;
+    ScenarioFile inner("-ok 1\n");
+    ScenarioFile outer("-scenario \"" + inner.path.string() + "\"\n");
+    CHECK_EQ(h2.Run(L"-scenario \"" + outer.W() + L"\""), ExitSyntaxError);
+    CHECK(h2.ConsoleContains(L"imbriqué"));
+}
+
+TEST(Scenario_SecretMasqueEtUtf8Strict)
+{
+    Harness h;
+    ScenarioFile f("-secret \"MotDePasse123\" -inconnue x\n");
+    CHECK_EQ(h.Run(L"-scenario \"" + f.W() + L"\""), ExitSyntaxError);
+    for (const auto& l : h.console) CHECK(l.find(L"MotDePasse123") == std::wstring::npos);
+    Harness h2;
+    ScenarioFile bad("-ok \xC3\x28\n");
+    CHECK_EQ(h2.Run(L"-scenario \"" + bad.W() + L"\""), ExitSyntaxError);
+    CHECK(h2.ConsoleContains(L"UTF-8"));
+}
+
+TEST(Scenario_DryRunIndiqueLOrigine)
+{
+    Harness h;
+    ScenarioFile f("-ok 2\n", "plan.txt");
+    CHECK_EQ(h.Run(L"-dry-run -scenario \"" + f.W() + L"\""), ExitSuccess);
+    CHECK(h.ConsoleContains(L"plan.txt ligne 1]"));
+    CHECK(h.calls.empty());
+}

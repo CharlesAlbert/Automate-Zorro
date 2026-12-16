@@ -1,4 +1,5 @@
 #include "EngineActions.h"
+#include "../Engine/Executor.h"
 #include "../Engine/Text.h"
 #include "../Version.h"
 
@@ -170,6 +171,20 @@ void RegisterEngineActions(Registry& r)
             if (c.sleep) c.sleep(*ParseDouble(a[0]));
             return ActionResult::Success();
         };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = kScenarioCommand; s.category = cat; s.syntax = L"-scenario <fichier>";
+        s.summary = L"Insère à cette place les commandes d'un fichier (une ou plusieurs par ligne).";
+        s.details =
+            L"    Fichier texte UTF-8 ; lignes vides et lignes commençant par # ou ; ignorées.\n"
+            L"    Chaque ligne est complète (une commande ne continue pas sur la ligne suivante).\n"
+            L"    Tout le scénario est validé avant la première action ; les erreurs citent le\n"
+            L"    fichier et la ligne. Un scénario ne peut pas en appeler un autre.";
+        s.minArgs = s.maxArgs = 1;
+        // Jamais exécutée : l'Executor remplace la commande par le contenu du fichier.
+        s.run = [](Context&, const Args&) { return ActionResult::Failure(L"-scenario non développé (erreur interne)."); };
         r.Add(s);
     }
 }

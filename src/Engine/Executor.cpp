@@ -3,21 +3,68 @@
 #include "Text.h"
 
 #include <algorithm>
+#include <deque>
 #include <exception>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
 
 namespace az {
 
 namespace {
 
+// Commande à valider, avec le texte où elle a été analysée (ligne de commande ou ligne
+// d'un scénario) pour les extraits d'erreur.
+struct Item {
+    ParsedCommand cmd;
+    const std::wstring* text = nullptr;
+    std::vector<MaskRange> masks;
+    std::wstring origin;   // vide : ligne de commande ; sinon « fichier ligne N »
+};
+
 struct Step {
     const CommandSpec* spec;
     ParsedCommand cmd;
+    std::wstring origin;
 };
 
-std::wstring Position(const ParsedCommand& c)
+std::wstring Position(const ParsedCommand& c, const std::wstring& origin = L"")
 {
-    return L"commande n°" + std::to_wstring(c.index) + L" (" + c.spelledName +
-           L", caractère " + std::to_wstring(c.offset + 1) + L")";
+    return L"commande n°" + std::to_wstring(c.index) + L" (" + c.spelledName + L", " +
+           (origin.empty() ? std::wstring() : origin + L", ") + L"caractère " + std::to_wstring(c.offset + 1) + L")";
+}
+
+// Lecture d'un fichier de scénario : UTF-8 strict (BOM facultatif), 1 Mo au plus.
+std::optional<std::wstring> ReadScenario(const std::wstring& path, std::wstring& error)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path p(path);
+    if (!fs::exists(p, ec)) { error = L"fichier introuvable"; return std::nullopt; }
+    if (!fs::is_regular_file(p, ec)) { error = L"ce n'est pas un fichier"; return std::nullopt; }
+    auto size = fs::file_size(p, ec);
+    if (ec || size > kMaxScenarioBytes) { error = L"fichier illisible ou trop volumineux (1 Mo maximum)"; return std::nullopt; }
+    std::ifstream in(p, std::ios::binary);
+    std::ostringstream buffer;
+    buffer << in.rdbuf();
+    if (!in && !in.eof()) { error = L"erreur de lecture"; return std::nullopt; }
+    std::string bytes = buffer.str();
+    if (bytes.rfind("\xEF\xBB\xBF", 0) == 0) bytes.erase(0, 3);
+    std::wstring text = FromUtf8(bytes);
+    if (ToUtf8(text) != bytes) { error = L"encodage invalide (UTF-8 attendu)"; return std::nullopt; }
+    return text;
+}
+
+std::vector<std::wstring> SplitLines(const std::wstring& text)
+{
+    std::vector<std::wstring> lines;
+    std::wstring current;
+    for (wchar_t ch : text) {
+        if (ch == L'\n') { lines.push_back(current); current.clear(); }
+        else if (ch != L'\r') current += ch;
+    }
+    lines.push_back(current);
+    return lines;
 }
 
 std::wstring ArityText(const CommandSpec& s)
@@ -74,26 +121,83 @@ int Executor::Run(const std::wstring& text)
         return ExitSyntaxError;
     }
 
+    // 1 bis. Expansion des scénarios, à leur place dans la séquence.
+    std::deque<std::wstring> texts{ text };
+    std::vector<Item> items;
+    int errors = 0;
+    const std::vector<MaskRange> lineMasks = SensitiveRanges(registry_, parsed.commands);
+    for (const auto& cmd : parsed.commands) {
+        if (cmd.name != kScenarioCommand) {
+            items.push_back({ cmd, &texts.front(), lineMasks, L"" });
+            continue;
+        }
+        if (cmd.args.size() != 1 || Trim(cmd.args[0]).empty()) {
+            log.Error(L"Paramètre incorrect pour la " + Position(cmd) + L" : un nom de fichier attendu. Syntaxe : -scenario <fichier>");
+            ++errors;
+            continue;
+        }
+        const std::wstring path = Trim(cmd.args[0]);
+        std::wstring readError;
+        auto content = ReadScenario(path, readError);
+        if (!content) {
+            log.Error(L"Scénario « " + path + L" » (" + Position(cmd) + L") : " + readError + L".");
+            ++errors;
+            continue;
+        }
+        const std::wstring fileName = std::filesystem::path(path).filename().wstring();
+        size_t added = 0;
+        const auto lines = SplitLines(*content);
+        for (size_t n = 0; n < lines.size(); ++n) {
+            const std::wstring trimmed = Trim(lines[n]);
+            if (trimmed.empty() || trimmed[0] == L'#' || trimmed[0] == L';') continue;
+            texts.push_back(trimmed);
+            const std::wstring& lineText = texts.back();
+            const std::wstring origin = fileName + L" ligne " + std::to_wstring(n + 1);
+            ParseResult pr = ParseCommandSequence(lineText);
+            if (!pr.ok()) {
+                const ParseError& pe = *pr.error;
+                log.Error(L"Erreur de syntaxe dans " + origin + L", caractère " + std::to_wstring(pe.offset + 1) + L" : " + pe.message);
+                if (pe.commandName.empty() || !MustHideArgs(registry_, pe.commandName))
+                    log.Error(L"\n" + FormatErrorPointer(lineText, pe.offset, SensitiveRanges(registry_, pr.commands), pe.offset + 1));
+                ++errors;
+                continue;
+            }
+            const std::vector<MaskRange> masks = SensitiveRanges(registry_, pr.commands);
+            for (const auto& c : pr.commands) {
+                if (c.name == kScenarioCommand) {
+                    log.Error(L"Scénario imbriqué refusé dans " + origin + L" : un scénario ne peut pas en appeler un autre.");
+                    ++errors;
+                    continue;
+                }
+                items.push_back({ c, &lineText, masks, origin });
+                ++added;
+            }
+        }
+        log.Debug(L"Scénario « " + path + L" » : " + std::to_wstring(added) + L" commande(s).");
+    }
+    for (size_t i = 0; i < items.size(); ++i) items[i].cmd.index = i + 1;
+
     // 2. Validation de toute la séquence avant la première action.
     std::vector<Step> steps;
-    int errors = 0;
-    for (const auto& cmd : parsed.commands) {
+    for (const auto& item : items) {
+        const ParsedCommand& cmd = item.cmd;
+        const std::wstring where = Position(cmd, item.origin);
         const CommandSpec* spec = registry_.Find(cmd.name);
         if (!spec) {
-            std::wstring msg = L"Commande inconnue : " + Position(cmd) + L".";
+            std::wstring msg = L"Commande inconnue : " + where + L".";
             std::wstring sugg = registry_.Suggest(cmd.name);
             if (!sugg.empty()) msg += L" Vouliez-vous dire -" + sugg + L" ?";
             log.Error(msg);
-            log.Error(L"\n" + FormatErrorPointer(text, cmd.offset, SensitiveRanges(registry_, parsed.commands)));
+            log.Error(L"\n" + FormatErrorPointer(*item.text, cmd.offset, item.masks));
             ++errors;
             continue;
         }
         if (cmd.args.size() < spec->minArgs || cmd.args.size() > spec->maxArgs) {
-            log.Error(L"Nombre de paramètres incorrect pour la " + Position(cmd) + L" : " +
+            log.Error(L"Nombre de paramètres incorrect pour la " + where + L" : " +
                       std::to_wstring(cmd.args.size()) + L" reçu(s), " + ArityText(*spec) +
                       L" attendu(s). Syntaxe : " + spec->syntax);
             // PowerShell lit « 1, 50 » comme un tableau et transmet « 1 50 » sans la virgule.
-            if (cmd.args.size() < spec->minArgs && !spec->sensitiveArgs) {
+            if (cmd.args.size() < spec->minArgs && !spec->sensitiveArgs && item.origin.empty()) {
                 bool spaced = false;
                 for (const auto& arg : cmd.args) spaced = spaced || Trim(arg).find_first_of(L" \t") != std::wstring::npos;
                 if (spaced)
@@ -106,14 +210,14 @@ int Executor::Run(const std::wstring& text)
         if (spec->validate) {
             if (auto problem = spec->validate(cmd.args)) {
                 // Le message de validation peut citer la valeur : pas pour une commande sensible.
-                log.Error(L"Paramètre invalide pour la " + Position(cmd) + L" : " +
+                log.Error(L"Paramètre invalide pour la " + where + L" : " +
                           (spec->sensitiveArgs ? std::wstring(L"valeur refusée.") : *problem) +
                           L" Syntaxe : " + spec->syntax);
                 ++errors;
                 continue;
             }
         }
-        steps.push_back({ spec, cmd });
+        steps.push_back({ spec, cmd, item.origin });
     }
     if (errors) {
         log.Error(std::to_wstring(errors) + L" erreur(s) dans la ligne de commande. Aucune action n'a été exécutée.");
@@ -126,7 +230,7 @@ int Executor::Run(const std::wstring& text)
     for (const auto& s : steps) {
         if (s.spec->kind == CommandKind::Global) {
             if (std::find(seenGlobals.begin(), seenGlobals.end(), s.spec->name) != seenGlobals.end() && !s.spec->sensitiveArgs)
-                log.Warning(L"Option -" + s.spec->name + L" répétée : la dernière occurrence (" + Position(s.cmd) + L") s'applique.");
+                log.Warning(L"Option -" + s.spec->name + L" répétée : la dernière occurrence (" + Position(s.cmd, s.origin) + L") s'applique.");
             seenGlobals.push_back(s.spec->name);
             ActionResult r = SafeRun(*s.spec, ctx_, s.cmd.args);
             if (!r.ok) {
@@ -160,7 +264,8 @@ int Executor::Run(const std::wstring& text)
             const auto& s = sequence[i];
             log.Info(L"  [" + std::to_wstring(i + 1) + L"/" + std::to_wstring(total) + L"] " +
                      DescribeInvocation(*s.spec, s.cmd.args) +
-                     (s.spec->modifiesZorro ? L"   (agit sur Zorro)" : L""));
+                     (s.spec->modifiesZorro ? L"   (agit sur Zorro)" : L"") +
+                     (s.origin.empty() ? std::wstring() : L"   [" + s.origin + L"]"));
         }
         log.Info(L"Aucune action n'a été exécutée.");
         return ExitSuccess;
