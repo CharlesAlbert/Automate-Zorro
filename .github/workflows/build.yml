@@ -9,7 +9,18 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      # Le dépôt utilise des identifiants SHA-256, que actions/checkout ne gère pas :
+      # récupération explicite du commit à compiler.
+      - name: Récupération du code
+        shell: pwsh
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --depth 1 origin ${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git log -1 --format='Commit %H %s'
 
       - uses: microsoft/setup-msbuild@v2
 
