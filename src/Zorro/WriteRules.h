@@ -31,10 +31,23 @@ struct SliderRequest {
 };
 
 // Analyse « -slider <n>, <position> ». Renvoie std::nullopt et un message en cas d'erreur.
+// La position doit tenir sur 16 bits signés (TB_THUMBPOSITION la transmet sur 16 bits).
 std::optional<SliderRequest> ParseSliderArgs(const std::vector<std::wstring>& args, std::wstring& error);
 
 // Zorro est considéré occupé si un bouton de lancement n'affiche pas son libellé de repos
 // (par exemple « Stop » pendant un test). Renvoie la raison, ou rien si le bouton est au repos.
 std::optional<std::wstring> BusyReason(const std::wstring& idleLabel, const std::wstring& displayed);
+
+// Version de Zorro lue dans le titre de la fenêtre principale (« Zorro64 3.11 - script »
+// donne « Zorro64 3.11 »). std::nullopt si le titre n'a pas cette forme.
+std::optional<std::wstring> ZorroVersionFromTitle(const std::wstring& title);
+
+// Versions dont la cartographie des contrôles a été validée sur la VM (ControlMap.h).
+const std::vector<std::wstring>& ValidatedZorroVersions();
+
+// Les écritures ne sont autorisées que sur une version validée : une autre version peut avoir
+// renuméroté ses contrôles, et une écriture pourrait viser la liste Action, qui lance une
+// commande dès la sélection. Renvoie la raison du refus, ou rien si l'écriture est permise.
+std::optional<std::wstring> WriteRefusalForTitle(const std::wstring& title);
 
 } // namespace az::zorro

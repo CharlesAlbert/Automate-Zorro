@@ -2,7 +2,8 @@
 // Cartographie des contrôles de la fenêtre principale de Zorro64 et règles de confidentialité.
 //
 // Source : inspection UI Automation du 15/12/2026 (Zorro64 3.11). Ces identifiants
-// doivent être revérifiés par -inspect à chaque version de Zorro.
+// doivent être revérifiés par -inspect à chaque version de Zorro ; les écritures ne sont
+// permises que sur les versions de ValidatedZorroVersions() (WriteRules.cpp).
 
 #include <string>
 

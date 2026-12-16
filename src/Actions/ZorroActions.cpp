@@ -366,7 +366,7 @@ ActionResult Find(Context& ctx, const Args&)
 // Réglages réversibles : -select, -asset, -slider.
 //
 // Garde-fous communs, vérifiés juste avant d'écrire :
-//  - fenêtre redétectée, contrôle présent, visible et actif ;
+//  - fenêtre redétectée, version de Zorro validée (titre), contrôle présent, visible et actif ;
 //  - Zorro au repos : les boutons Test, Train et Trade affichent leur libellé de repos ;
 //  - liste lue en entier (sinon refus) ; entrées spéciales [..] jamais sélectionnées ;
 //  - relecture après écriture : l'état affiché doit être celui demandé.
@@ -383,6 +383,10 @@ std::optional<LiveWindow> Locate(Context& ctx, ActionResult& failure)
 {
     auto t = RequireTarget(ctx, failure);
     if (!t) return std::nullopt;
+    if (auto refusal = zorro::WriteRefusalForTitle(t->mainWindow.title)) {
+        failure = ActionResult::Failure(*refusal);
+        return std::nullopt;
+    }
     LiveWindow lw{ *t, {} };
     const auto root = t->mainWindow.handle;
     for (const auto& w : win::ChildWindows(root))

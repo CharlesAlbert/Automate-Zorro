@@ -66,6 +66,10 @@ TEST(Write_ArgumentsSlider)
     CHECK(!ParseSliderArgs({ L"1", L"2.5" }, e));
     CHECK(!ParseSliderArgs({ L"1", L"" }, e));
     CHECK(!ParseSliderArgs({ L"1" }, e));
+    CHECK(ParseSliderArgs({ L"1", L"32767" }, e).has_value());
+    CHECK(ParseSliderArgs({ L"1", L"-32768" }, e).has_value());
+    CHECK(!ParseSliderArgs({ L"1", L"32768" }, e));
+    CHECK(!ParseSliderArgs({ L"1", L"-32769" }, e));
 }
 
 TEST(Write_ZorroOccupe)
@@ -75,4 +79,26 @@ TEST(Write_ZorroOccupe)
     CHECK(!BusyReason(L"Trade", L"trade").has_value());
     CHECK(BusyReason(L"Test", L"Stop").has_value());
     CHECK(BusyReason(L"Train", L"").has_value());
+}
+
+TEST(Write_VersionDansLeTitre)
+{
+    CHECK(ZorroVersionFromTitle(L"Zorro64 3.11 - CA_Screener_SRD_Rejeu") == std::optional<std::wstring>(L"Zorro64 3.11"));
+    CHECK(ZorroVersionFromTitle(L"Zorro64 3.11") == std::optional<std::wstring>(L"Zorro64 3.11"));
+    CHECK(ZorroVersionFromTitle(L"Zorro 2.66 - Z12") == std::optional<std::wstring>(L"Zorro 2.66"));
+    CHECK(!ZorroVersionFromTitle(L"Zorro64").has_value());
+    CHECK(!ZorroVersionFromTitle(L"Zorro64 3.11b - x").has_value());
+    CHECK(!ZorroVersionFromTitle(L"Zorro64 - x").has_value());
+    CHECK(!ZorroVersionFromTitle(L"Notepad 3.11 - x").has_value());
+    CHECK(!ZorroVersionFromTitle(L"").has_value());
+}
+
+TEST(Write_VersionValideeSeulement)
+{
+    CHECK(!WriteRefusalForTitle(L"Zorro64 3.11 - CA_Screener_SRD_Rejeu").has_value());
+    CHECK(!WriteRefusalForTitle(L"zorro64 3.11 - x").has_value());
+    auto other = WriteRefusalForTitle(L"Zorro64 3.12 - x");
+    CHECK(other.has_value() && other->find(L"-inspect") != std::wstring::npos);
+    CHECK(WriteRefusalForTitle(L"Zorro 3.11 - x").has_value());  // 32 bits : non validé
+    CHECK(WriteRefusalForTitle(L"Sans titre").has_value());
 }

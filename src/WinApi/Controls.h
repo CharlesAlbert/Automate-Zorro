@@ -68,8 +68,8 @@ ButtonState ReadButtonCheck(std::uintptr_t hwnd);
 // CB_SETCURSEL. Ne notifie pas la fenêtre parente.
 MessageResult SetComboSelection(std::uintptr_t combo, int index);
 
-// Notifie la fenêtre parente d'un changement de sélection, comme une sélection
-// à la souris : WM_COMMAND CBN_SELCHANGE puis CBN_SELENDOK.
+// Notifie la fenêtre parente d'un changement de sélection : WM_COMMAND CBN_SELCHANGE seul
+// (CBN_SELENDOK n'est pas envoyé, pour éviter un double traitement par Zorro).
 MessageResult NotifyComboSelection(std::uintptr_t parent, int controlId, std::uintptr_t combo, unsigned timeoutMs);
 
 // TBM_SETPOS (avec redessin). Ne notifie pas la fenêtre parente.

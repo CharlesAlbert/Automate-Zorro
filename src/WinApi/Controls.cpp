@@ -129,9 +129,7 @@ MessageResult NotifyComboSelection(std::uintptr_t parent, int controlId, std::ui
 {
     const auto lp = static_cast<std::intptr_t>(combo);
     const auto id = static_cast<WORD>(controlId);
-    MessageResult r = SendMessageSafe(parent, WM_COMMAND, MAKEWPARAM(id, CBN_SELCHANGE), lp, timeoutMs);
-    if (!r.ok) return r;
-    return SendMessageSafe(parent, WM_COMMAND, MAKEWPARAM(id, CBN_SELENDOK), lp, timeoutMs);
+    return SendMessageSafe(parent, WM_COMMAND, MAKEWPARAM(id, CBN_SELCHANGE), lp, timeoutMs);
 }
 
 MessageResult SetTrackBarPosition(std::uintptr_t trackBar, long position)
@@ -144,6 +142,7 @@ MessageResult NotifyTrackBarPosition(std::uintptr_t parent, std::uintptr_t track
 {
     const unsigned msg = vertical ? WM_VSCROLL : WM_HSCROLL;
     const auto lp = static_cast<std::intptr_t>(trackBar);
+    if (position < -32768 || position > 32767) { MessageResult r; r.error = ERROR_INVALID_PARAMETER; return r; }
     const auto pos = static_cast<WORD>(static_cast<short>(position));
     MessageResult r = SendMessageSafe(parent, msg, MAKEWPARAM(TB_THUMBPOSITION, pos), lp, timeoutMs);
     if (!r.ok) return r;

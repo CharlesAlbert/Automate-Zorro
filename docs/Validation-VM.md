@@ -118,6 +118,8 @@ Résultats attendus :
 À observer dans Zorro et à me signaler :
 - [ ] après `-select`, Zorro réagit **comme après un choix à la souris** (libellés des
       curseurs mis à jour, message éventuel dans la fenêtre) ;
+- [ ] la fenêtre de messages ne montre **pas de chargement ou de compilation en double** après `-select`
+      (seul `CBN_SELCHANGE` est envoyé ; si Zorro ne réagit pas du tout, me le signaler) ;
 - [ ] en cliquant **Test** à la main ensuite, Zorro lance bien le script choisi par l'automate,
       et non le précédent ;
 - [ ] après `-slider`, la valeur affichée correspond à la position (ou noter la relation
