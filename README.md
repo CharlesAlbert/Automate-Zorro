@@ -9,7 +9,7 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.6. Diagnostic et réglages validés sur la VM ; `-test` et `-train` à valider.**
+> **État : 2.0.0-alpha.6. Diagnostic, réglages, `-test` et `-train` validés sur la VM.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
 > le résultat. `-test` et `-train` cliquent sur le bouton et attendent la fin du calcul.
 > Aucune commande ne passe d'ordre : `-trade` n'existe pas.

@@ -241,3 +241,9 @@ moins, ni en double) ? Un dialogue s'est-il ouvert ? Des lignes « Nouvelle fen�
 
 À refaire avec `ErreursTolerees=047` dans `[AutomateZorro]` : `-test 60` et `-train 60` doivent
 réussir, la ligne Error 047 apparaissant en avertissement « erreur tolérée ».
+
+### Essai de -test et -train avec ErreursTolerees=047 (16/12/2026)
+
+`-select CA_Swing_SRD -test 60 -train 60`, compte Demo : les trois actions réussissent.
+Test terminé en 10 s (14 lignes), Train terminé en 3 s (11 lignes), chacun avec
+« 1 erreur(s) tolérée(s) » : la ligne Error 047 est journalisée en avertissement.
