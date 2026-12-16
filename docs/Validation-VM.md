@@ -235,5 +235,9 @@ moins, ni en double) ? Un dialogue s'est-il ouvert ? Des lignes « Nouvelle fen�
   jusqu'au résultat. Décision du demandeur : clé `ErreursTolerees` dans le `.ini`, avec `047`.
 - `-test 5` : « toujours en cours après 5 s : calcul NON interrompu », conforme.
 
-À refaire avec `ErreursTolerees=047` dans `[AutomateZorro]` : `-test 60` doit réussir, la ligne
-Error 047 apparaissant en avertissement « erreur tolérée ».
+- `-train 60` sur CA_Swing_SRD, autorisé par `[Train] Train=Oui` (ligne 1 du `.ini`) : autorisation
+  et avertissement journalisés, fin détectée en 9 s, 11 lignes ; même échec sur Error 047.
+- `-train 5` : « toujours en cours après 5 s : calcul NON interrompu », conforme.
+
+À refaire avec `ErreursTolerees=047` dans `[AutomateZorro]` : `-test 60` et `-train 60` doivent
+réussir, la ligne Error 047 apparaissant en avertissement « erreur tolérée ».
