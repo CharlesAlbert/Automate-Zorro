@@ -105,6 +105,30 @@ void RegisterEngineActions(Registry& r)
     }
     {
         CommandSpec s;
+        s.name = L"config"; s.category = cat; s.syntax = L"-config <fichier.ini>";
+        s.summary = L"Fichier de configuration à lire (défaut : <nom de l'exe>.ini du dossier courant).";
+        s.details =
+            L"    Sans -config, AutomateZorro cherche dans le dossier courant un fichier portant le nom\n"
+            L"    de l'exécutable avec l'extension .ini (AutomateZorro.ini, ou Strat1.ini pour Strat1.exe).\n"
+            L"    Avec -config, le fichier doit exister. Voir docs/Configuration.md.";
+        s.kind = CommandKind::Global; s.minArgs = s.maxArgs = 1;
+        s.run = [](Context& c, const Args& a) { c.settings[L"config"] = a[0]; return ActionResult::Success(); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"trade-limit"; s.category = cat; s.syntax = L"-trade-limit non|demo|real";
+        s.summary = L"Restreint le droit de passer des ordres accordé par le .ini (ne peut pas l'élargir).";
+        s.kind = CommandKind::Global; s.minArgs = s.maxArgs = 1;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            if (ParseTradeRight(a[0])) return std::nullopt;
+            return L"valeur '" + a[0] + L"' inconnue (non, demo ou real).";
+        };
+        s.run = [](Context& c, const Args& a) { c.settings[L"trade-limit"] = ToString(*ParseTradeRight(a[0])); return ActionResult::Success(); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
         s.name = L"on-error"; s.category = cat; s.syntax = L"-on-error stop|continue|ask";
         s.summary = L"Politique d'erreur pour les actions qui suivent (défaut : stop).";
         s.details =

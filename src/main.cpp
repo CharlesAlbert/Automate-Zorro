@@ -3,6 +3,7 @@
 #include "Actions/EngineActions.h"
 #include "Actions/ZorroActions.h"
 #include "Engine/CommandLine.h"
+#include "Engine/ConfigLoader.h"
 #include "Engine/Executor.h"
 #include "Engine/Text.h"
 #include "Version.h"
@@ -25,7 +26,7 @@ int wmain()
     ctx.sleep = win::SleepSeconds;
     ctx.print = win::ConsolePrint;
 
-    // Le journal est ouvert après les options globales, pour respecter -log-dir.
+    // Le journal est ouvert après les options globales et la configuration, pour respecter LogDir.
     auto openLog = [&log](Context& c) {
         if (log.FileOpen()) return;
         std::wstring dir = c.Setting(L"log-dir");
@@ -34,7 +35,19 @@ int wmain()
         if (!log.OpenFile(win::UniquePath(base, L"AutomateZorro-" + win::TimestampForFile(), L".log"), error))
             win::ConsoleWrite(LogLevel::Warning, error + L" : journalisation à la console uniquement.");
     };
-    ctx.afterGlobals = openLog;
+    ctx.afterGlobals = [&](Context& c) -> std::optional<std::wstring> {
+        std::error_code ec;
+        const auto workingDir = std::filesystem::current_path(ec);
+        auto problem = LoadConfiguration(c, workingDir, win::ExecutablePath().stem().wstring());
+        openLog(c);
+        if (problem) return problem;
+        if (c.config.fileFound) log.Info(L"Configuration : " + c.config.path);
+        else log.Info(L"Configuration : aucun fichier (" + c.configExpectedPath + L") : ordres refusés.");
+        for (const auto& line : DescribeConfiguration(c)) {
+            if (c.dryRun) log.Info(line); else log.Debug(line);
+        }
+        return std::nullopt;
+    };
 
     Registry registry;
     RegisterEngineActions(registry);

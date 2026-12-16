@@ -42,7 +42,7 @@ suggestion), nombre ou forme de paramètres incorrects.
 ## Options globales et réglages positionnels
 
 - **Options globales** : elles s'appliquent à toute la séquence, quelle que soit leur
-  position : `-dry-run`, `-verbose`, `-log-dir`, `-process`, `-pid`. Si l'une est répétée,
+  position : `-dry-run`, `-verbose`, `-log-dir`, `-process`, `-pid`, `-config`, `-trade-limit`. Si l'une est répétée,
   la dernière occurrence s'applique et un avertissement est affiché.
 - **Réglages positionnels** : ils prennent effet à leur place et valent pour les actions
   suivantes : `-on-error`, `-timeout`. Exemple :

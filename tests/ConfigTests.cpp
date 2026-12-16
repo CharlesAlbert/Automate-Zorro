@@ -1,0 +1,264 @@
+#include "TestFramework.h"
+#include "../src/Engine/Config.h"
+#include "../src/Engine/Ini.h"
+
+using namespace az;
+
+namespace {
+Configuration Cfg(const std::string& text) { return ParseConfiguration(text, L"test.ini"); }
+TradeRight Right(const Configuration& c, const wchar_t* s, const wchar_t* b, const wchar_t* a,
+                 TradeRight limit = TradeRight::Real)
+{
+    return c.EvaluateTrade(s, b, a, limit).right;
+}
+}
+
+// --- Analyseur .ini
+
+TEST(Ini_SectionsKeysCommentsBom)
+{
+    auto d = ParseIni("\xEF\xBB\xBF; commentaire\r\n# autre\r\n\r\n[A]\r\n  Cle = valeur ; avec point-virgule \r\n[A]\r\nX=\r\n");
+    CHECK(d.ok());
+    CHECK(d.sections.size() == 2);
+    CHECK(d.sections[0].name == L"A");
+    CHECK(d.sections[0].line == 4);
+    CHECK(d.sections[0].entries[0].key == L"Cle");
+    CHECK(d.sections[0].entries[0].value == L"valeur ; avec point-virgule");
+    CHECK(d.sections[1].entries[0].value.empty());
+}
+
+TEST(Ini_Utf8Accents)
+{
+    auto d = ParseIni("[Trade]\nCompte=Épargne\n");
+    CHECK(d.ok());
+    CHECK(d.sections[0].entries[0].value == L"Épargne");
+}
+
+TEST(Ini_InvalidUtf8Rejected)
+{
+    auto d = ParseIni("[Trade]\nCompte=\xC9pargne\n"); // ANSI Windows-1252
+    CHECK(!d.ok());
+    CHECK(d.errors[0].line == 2);
+}
+
+TEST(Ini_Errors)
+{
+    CHECK(!ParseIni("Cle=1\n").ok());              // avant toute section
+    CHECK(!ParseIni("[A\n").ok());                 // en-tête mal formé
+    CHECK(!ParseIni("[]\n").ok());                 // nom vide
+    CHECK(!ParseIni("[A]\nligne libre\n").ok());   // ni section ni clé
+    CHECK(!ParseIni("[A]\n=1\n").ok());            // clé vide
+    auto d = ParseIni("[A]\nX=1\nx=2\n");          // clé répétée (casse ignorée)
+    CHECK(!d.ok());
+    CHECK(d.errors[0].line == 3);
+}
+
+// --- Configuration
+
+TEST(Config_NoFileMeansNoTrading)
+{
+    Configuration c = NoConfiguration();
+    auto d = c.EvaluateTrade(L"S", L"B", L"C");
+    CHECK(d.right == TradeRight::None);
+    CHECK(d.reason.find(L"aucun fichier") != std::wstring::npos);
+}
+
+TEST(Config_EmptyFileMeansNoTrading)
+{
+    auto c = Cfg("; rien\n");
+    CHECK(c.valid());
+    CHECK(Right(c, L"S", L"B", L"C") == TradeRight::None);
+}
+
+TEST(Config_GeneralOptions)
+{
+    auto c = Cfg("[AutomateZorro]\nOnError=Continue\nTimeout=12.5\nLogDir=C:\\Logs\\Zorro\nProcess=Zorro64\n");
+    CHECK(c.valid());
+    CHECK(c.options[L"on-error"].value == L"continue");
+    CHECK(c.options[L"timeout"].value == L"12.5");
+    CHECK(c.options[L"log-dir"].value == L"C:\\Logs\\Zorro");
+    CHECK(c.options[L"log-dir"].line == 4);
+}
+
+TEST(Config_AnyErrorDropsEverything)
+{
+    auto c = Cfg("[AutomateZorro]\nOnError=stop\n[Trade]\nTrade=Real\nCouleur=bleu\n");
+    CHECK(!c.valid());
+    CHECK(c.options.empty());
+    CHECK(c.tradeRules.empty());
+    CHECK(Right(c, L"S", L"B", L"C") == TradeRight::None);
+    CHECK(c.EvaluateTrade(L"S", L"B", L"C").reason.find(L"invalide") != std::wstring::npos);
+}
+
+TEST(Config_UnknownValuesRejected)
+{
+    CHECK(!Cfg("[AutomateZorro]\nOnError=parfois\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\nTimeout=dix\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\nInconnue=1\n").valid());
+    CHECK(!Cfg("[Inconnue]\n").valid());
+    CHECK(!Cfg("[AutomateZorro]\n[AutomateZorro]\n").valid());
+    CHECK(!Cfg("[Trade]\nTrade=Oui\n").valid());
+    CHECK(!Cfg("[Trade]\nScript=A\n").valid());               // pas de Trade=
+    CHECK(!Cfg("[Trade]\nTrade=Real\nScript=\n").valid());    // liste vide
+    CHECK(!Cfg("[Trade]\nTrade=Real\nScript=A,,B\n").valid()); // élément vide
+    CHECK(!Cfg("[Trade]\nTrade=Real\nScript=A\nScripts=B\n").valid()); // singulier + pluriel
+}
+
+TEST(Config_RequesterExamples)
+{
+    // Exemples du demandeur, dans l'ordre, avec la règle « la dernière section qui correspond gagne ».
+    auto c = Cfg(
+        "[Trade]\nTrade=Real\n; tout le monde\n\n"
+        "[Trade]\nTrade=Real\nScript=CA_Screener_SRD_Rejeu,CA_Swing_SRD\n\n"
+        "[Trade]\nTrade=Real\nScript=CA_Screener_SRD_Rejeu\nBroker=CA-Bourse,ITF_Finance\nComptes=CTO_CA,PEA_CA\n\n"
+        "[Trade]\nTrade=Non\nScript=CA_Screener_SRD_Rejeu\nBroker=ITF_Finance\n");
+    CHECK(c.valid());
+    CHECK(c.tradeRules.size() == 4);
+    CHECK(Right(c, L"Autre", L"X", L"Y") == TradeRight::Real);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"CTO_CA") == TradeRight::Real);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"ITF_Finance", L"PEA_CA") == TradeRight::None);
+    auto d = c.EvaluateTrade(L"CA_Screener_SRD_Rejeu", L"ITF_Finance", L"PEA_CA");
+    CHECK(d.ruleLine == 15);
+}
+
+TEST(Config_RestrictiveFile)
+{
+    auto c = Cfg(
+        "[Trade]\nTrade=Real\nScript=CA_Screener_SRD_Rejeu\nBroker=CA-Bourse\nCompte=CTO_CA\n"
+        "[Trade]\nTrade=Demo\nScript=CA_Swing_SRD\n");
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"CTO_CA") == TradeRight::Real);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"PEA_CA") == TradeRight::None);
+    CHECK(Right(c, L"CA_Swing_SRD", L"CA-Bourse", L"PEA_CA") == TradeRight::Demo);
+    CHECK(Right(c, L"Autre", L"CA-Bourse", L"CTO_CA") == TradeRight::None);
+}
+
+TEST(Config_CaseInsensitiveNamesAndKeys)
+{
+    auto c = Cfg("[trade]\ntrade=real\nscripts= ca_screener_srd_rejeu \n");
+    CHECK(c.valid());
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"B", L"C") == TradeRight::Real);
+}
+
+TEST(Config_CommandLineCanOnlyRestrict)
+{
+    auto c = Cfg("[Trade]\nTrade=Demo\n");
+    CHECK(Right(c, L"S", L"B", L"C", TradeRight::Real) == TradeRight::Demo); // pas d'élargissement
+    CHECK(Right(c, L"S", L"B", L"C", TradeRight::None) == TradeRight::None);
+    auto r = Cfg("[Trade]\nTrade=Real\n");
+    auto d = r.EvaluateTrade(L"S", L"B", L"C", TradeRight::Demo);
+    CHECK(d.right == TradeRight::Demo);
+    CHECK(d.reason.find(L"-trade-limit") != std::wstring::npos);
+}
+
+// --- Recherche et application du fichier (ConfigLoader)
+
+#include "../src/Engine/ConfigLoader.h"
+
+#include <filesystem>
+#include <cstdint>
+#include <fstream>
+
+namespace {
+
+struct TempDir {
+    std::filesystem::path path;
+    TempDir()
+    {
+        static int counter = 0;
+        path = std::filesystem::temp_directory_path() / ("az-config-test-" + std::to_string(++counter) + "-" +
+                                                        std::to_string(reinterpret_cast<std::uintptr_t>(this)));
+        std::filesystem::remove_all(path);
+        std::filesystem::create_directories(path);
+    }
+    ~TempDir() { std::error_code ec; std::filesystem::remove_all(path, ec); }
+    void Write(const std::string& name, const std::string& content) const
+    {
+        std::ofstream(path / name, std::ios::binary) << content;
+    }
+};
+
+struct LoaderHarness {
+    Logger log{ nullptr };
+    Context ctx{ log };
+};
+
+} // namespace
+
+TEST(Loader_NoFile)
+{
+    TempDir d;
+    LoaderHarness h;
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    CHECK(!h.ctx.config.fileFound);
+    CHECK(h.ctx.configExpectedPath.find(L"AutomateZorro.ini") != std::wstring::npos);
+    CHECK(h.ctx.config.EvaluateTrade(L"S", L"B", L"C").right == TradeRight::None);
+}
+
+TEST(Loader_NameFollowsExecutable)
+{
+    TempDir d;
+    d.Write("Strat1.ini", "[Trade]\nTrade=Real\n");
+    LoaderHarness h1;
+    CHECK(!LoadConfiguration(h1.ctx, d.path, L"Strat1"));
+    CHECK(h1.ctx.config.fileFound);
+    LoaderHarness h2; // AutomateZorro.exe ne lit pas Strat1.ini
+    CHECK(!LoadConfiguration(h2.ctx, d.path, L"AutomateZorro"));
+    CHECK(!h2.ctx.config.fileFound);
+}
+
+TEST(Loader_InvalidFileStopsWithLineNumbers)
+{
+    TempDir d;
+    d.Write("AutomateZorro.ini", "[Trade]\nTrade=Peut-etre\n");
+    LoaderHarness h;
+    auto problem = LoadConfiguration(h.ctx, d.path, L"AutomateZorro");
+    CHECK(problem.has_value());
+    CHECK(problem && problem->find(L"ligne 2") != std::wstring::npos);
+}
+
+TEST(Loader_ExplicitConfigMustExist)
+{
+    TempDir d;
+    LoaderHarness h;
+    h.ctx.settings[L"config"] = (d.path / "absent.ini").wstring();
+    CHECK(LoadConfiguration(h.ctx, d.path, L"AutomateZorro").has_value());
+}
+
+TEST(Loader_ExplicitConfigUsed)
+{
+    TempDir d;
+    d.Write("autre.ini", "[AutomateZorro]\nProcess=Zorro\n");
+    LoaderHarness h;
+    h.ctx.settings[L"config"] = (d.path / "autre.ini").wstring();
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    CHECK(h.ctx.Setting(L"process") == L"Zorro");
+}
+
+TEST(Loader_PriorityDefaultsIniCommandLine)
+{
+    TempDir d;
+    d.Write("AutomateZorro.ini", "[AutomateZorro]\nOnError=continue\nTimeout=5\nProcess=ZorroIni\nLogDir=IniLogs\n");
+    LoaderHarness h;
+    h.ctx.settings[L"process"] = L"ZorroCmd"; // fixé par la ligne de commande
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    CHECK(h.ctx.Setting(L"process") == L"ZorroCmd");
+    CHECK(h.ctx.settingOrigin[L"process"] == L"ligne de commande");
+    CHECK(h.ctx.Setting(L"log-dir") == L"IniLogs");
+    CHECK(h.ctx.settingOrigin[L"log-dir"] == L".ini ligne 5");
+    CHECK(h.ctx.onError == ErrorPolicy::Continue);
+    CHECK(h.ctx.timeoutSeconds == 5.0);
+}
+
+TEST(Loader_DescribeShowsOriginsAndRules)
+{
+    TempDir d;
+    d.Write("AutomateZorro.ini", "[Trade]\nTrade=Real\nScript=A,B\n");
+    LoaderHarness h;
+    h.ctx.settings[L"trade-limit"] = L"Demo";
+    CHECK(!LoadConfiguration(h.ctx, d.path, L"AutomateZorro"));
+    std::wstring all;
+    for (const auto& l : DescribeConfiguration(h.ctx)) all += l + L"\n";
+    CHECK(all.find(L"ligne 1 : Trade=Real  Script=A,B  Broker=tous  Compte=tous") != std::wstring::npos);
+    CHECK(all.find(L"-trade-limit = Demo   (ligne de commande)") != std::wstring::npos);
+    CHECK(all.find(L"OnError  = stop   (défaut") != std::wstring::npos);
+}

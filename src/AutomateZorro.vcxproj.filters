@@ -1,39 +1,125 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Actions">
+      <UniqueIdentifier>{778030fc-cfb8-5170-8692-a11e9c1d80b9}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Engine">
+      <UniqueIdentifier>{66a631e8-bf95-57d6-a40c-01ec6ed0d94e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="WinApi">
+      <UniqueIdentifier>{7d40bde4-d640-571a-b5d1-5d9e7b85a719}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Zorro">
+      <UniqueIdentifier>{f9fe17b2-9df2-51ca-af72-6db654e81493}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Actions\EngineActions.cpp" />
-    <ClCompile Include="Actions\ZorroActions.cpp" />
-    <ClCompile Include="Engine\CommandLine.cpp" />
-    <ClCompile Include="Engine\Executor.cpp" />
-    <ClCompile Include="Engine\Json.cpp" />
-    <ClCompile Include="Engine\Logger.cpp" />
-    <ClCompile Include="Engine\Registry.cpp" />
-    <ClCompile Include="Engine\Text.cpp" />
-    <ClCompile Include="WinApi\Controls.cpp" />
-    <ClCompile Include="WinApi\System.cpp" />
-    <ClCompile Include="WinApi\WindowDiscovery.cpp" />
-    <ClCompile Include="Zorro\ControlMap.cpp" />
-    <ClCompile Include="Zorro\ZorroTarget.cpp" />
+    <ClCompile Include="Actions\EngineActions.cpp">
+      <Filter>Actions</Filter>
+    </ClCompile>
+    <ClCompile Include="Actions\ZorroActions.cpp">
+      <Filter>Actions</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\CommandLine.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Config.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\ConfigLoader.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Executor.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Ini.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Json.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Logger.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Registry.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="Engine\Text.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
+    <ClCompile Include="WinApi\Controls.cpp">
+      <Filter>WinApi</Filter>
+    </ClCompile>
+    <ClCompile Include="WinApi\System.cpp">
+      <Filter>WinApi</Filter>
+    </ClCompile>
+    <ClCompile Include="WinApi\WindowDiscovery.cpp">
+      <Filter>WinApi</Filter>
+    </ClCompile>
+    <ClCompile Include="Zorro\ControlMap.cpp">
+      <Filter>Zorro</Filter>
+    </ClCompile>
+    <ClCompile Include="Zorro\ZorroTarget.cpp">
+      <Filter>Zorro</Filter>
+    </ClCompile>
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Actions\EngineActions.h" />
-    <ClInclude Include="Actions\ZorroActions.h" />
-    <ClInclude Include="Engine\CommandLine.h" />
-    <ClInclude Include="Engine\Context.h" />
-    <ClInclude Include="Engine\Executor.h" />
-    <ClInclude Include="Engine\Json.h" />
-    <ClInclude Include="Engine\Logger.h" />
-    <ClInclude Include="Engine\Registry.h" />
-    <ClInclude Include="Engine\Text.h" />
+    <ClInclude Include="Actions\EngineActions.h">
+      <Filter>Actions</Filter>
+    </ClInclude>
+    <ClInclude Include="Actions\ZorroActions.h">
+      <Filter>Actions</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\CommandLine.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Config.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\ConfigLoader.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Context.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Executor.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Ini.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Json.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Logger.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Registry.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
+    <ClInclude Include="Engine\Text.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
     <ClInclude Include="Version.h" />
-    <ClInclude Include="WinApi\Controls.h" />
-    <ClInclude Include="WinApi\System.h" />
-    <ClInclude Include="WinApi\WinInclude.h" />
-    <ClInclude Include="WinApi\WindowDiscovery.h" />
-    <ClInclude Include="Zorro\ControlMap.h" />
-    <ClInclude Include="Zorro\ZorroTarget.h" />
+    <ClInclude Include="WinApi\Controls.h">
+      <Filter>WinApi</Filter>
+    </ClInclude>
+    <ClInclude Include="WinApi\System.h">
+      <Filter>WinApi</Filter>
+    </ClInclude>
+    <ClInclude Include="WinApi\WinInclude.h">
+      <Filter>WinApi</Filter>
+    </ClInclude>
+    <ClInclude Include="WinApi\WindowDiscovery.h">
+      <Filter>WinApi</Filter>
+    </ClInclude>
+    <ClInclude Include="Zorro\ControlMap.h">
+      <Filter>Zorro</Filter>
+    </ClInclude>
+    <ClInclude Include="Zorro\ZorroTarget.h">
+      <Filter>Zorro</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

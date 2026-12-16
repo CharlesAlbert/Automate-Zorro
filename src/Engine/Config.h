@@ -1,0 +1,65 @@
+#pragma once
+// Configuration d'AutomateZorro lue dans un fichier .ini.
+//
+// Emplacement : <dossier courant>\<nom de l'exécutable>.ini, ou le fichier désigné par -config.
+// Priorité des options : valeurs par défaut < .ini < ligne de commande.
+// Droit de passer des ordres : seul le .ini peut l'accorder ; la ligne de commande
+// (-trade-limit) peut seulement le restreindre. Sans .ini valide : aucun droit.
+// Voir docs/Configuration.md.
+
+#include "Ini.h"
+
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace az {
+
+enum class TradeRight { None = 0, Demo = 1, Real = 2 };
+
+const wchar_t* ToString(TradeRight r);                       // "Non", "Demo", "Real"
+std::optional<TradeRight> ParseTradeRight(const std::wstring& s); // insensible à la casse
+
+// Règle issue d'une section [Trade]. Une liste vide signifie « tous » (clé absente).
+struct TradeRule {
+    TradeRight right = TradeRight::None;
+    std::vector<std::wstring> scripts, brokers, accounts;
+    int line = 0; // ligne de l'en-tête [Trade]
+};
+
+struct TradeDecision {
+    TradeRight right = TradeRight::None;
+    int ruleLine = 0;        // section [Trade] décisive (0 : aucune)
+    std::wstring reason;     // explication lisible, pour le journal
+};
+
+struct ConfigValue {
+    std::wstring value;
+    int line = 0;            // ligne dans le .ini
+};
+
+struct Configuration {
+    std::wstring path;                            // fichier lu (vide : aucun fichier)
+    bool fileFound = false;
+    std::map<std::wstring, ConfigValue> options;  // clés normalisées : on-error, timeout, log-dir, process
+    std::vector<TradeRule> tradeRules;
+    std::vector<IniError> errors;
+
+    bool valid() const { return errors.empty(); }
+
+    // Droit pour le triplet lu dans Zorro juste avant l'ordre. Les sections [Trade] sont
+    // parcourues dans l'ordre du fichier ; chaque section qui correspond remplace le droit
+    // courant (la dernière gagne). Droit initial : Non. limit : restriction de la ligne de commande.
+    TradeDecision EvaluateTrade(const std::wstring& script, const std::wstring& broker,
+                                const std::wstring& account,
+                                TradeRight limit = TradeRight::Real) const;
+};
+
+// Analyse le contenu d'un .ini (octets UTF-8). path sert aux messages.
+Configuration ParseConfiguration(const std::string& bytes, const std::wstring& path);
+
+// Configuration « aucun fichier » : options par défaut, aucun droit de passer des ordres.
+Configuration NoConfiguration();
+
+} // namespace az

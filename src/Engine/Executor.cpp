@@ -131,7 +131,13 @@ int Executor::Run(const std::wstring& text)
         }
     }
 
-    if (ctx_.afterGlobals) ctx_.afterGlobals(ctx_);
+    if (ctx_.afterGlobals) {
+        if (auto problem = ctx_.afterGlobals(ctx_)) {
+            log.Error(*problem);
+            log.Error(L"Aucune action n'a été exécutée.");
+            return ExitSyntaxError;
+        }
+    }
 
     const size_t total = sequence.size();
     if (total == 0) {

@@ -91,16 +91,23 @@ std::wstring RawCommandLine()
     return cl ? std::wstring(cl) : std::wstring();
 }
 
-std::filesystem::path ExecutableDirectory()
+std::filesystem::path ExecutablePath()
 {
     std::wstring buffer(MAX_PATH, L'\0');
     while (true) {
         DWORD n = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-        if (n == 0) return std::filesystem::current_path();
+        if (n == 0) return std::filesystem::path(L"AutomateZorro.exe");
         if (n < buffer.size()) { buffer.resize(n); break; }
+        if (buffer.size() >= 32768) return std::filesystem::path(L"AutomateZorro.exe");
         buffer.resize(buffer.size() * 2);
     }
-    return std::filesystem::path(buffer).parent_path();
+    return std::filesystem::path(buffer);
+}
+
+std::filesystem::path ExecutableDirectory()
+{
+    auto p = ExecutablePath();
+    return p.has_parent_path() ? p.parent_path() : std::filesystem::current_path();
 }
 
 static std::wstring Format(const wchar_t* fmt, const SYSTEMTIME& t)
