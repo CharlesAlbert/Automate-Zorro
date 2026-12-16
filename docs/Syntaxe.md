@@ -77,6 +77,9 @@ L'exécutable lit la ligne brute (`GetCommandLineW`), sans passer par `argv`.
 ```
 
   Le jeton `--%` est retiré par PowerShell avant l'appel.
+  Sans `--%`, PowerShell lit `-slider 1, 50` comme un tableau et transmet `-slider 1 50` :
+  la virgule disparaît et la commande reçoit un seul paramètre. AutomateZorro le signale
+  et rappelle d'utiliser `--%`.
 
 ## Réglages de Zorro (-select, -asset, -slider)
 

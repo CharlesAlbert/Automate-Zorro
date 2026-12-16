@@ -93,7 +93,7 @@ Ces commandes **modifient** l'interface de Zorro. Avant l'essai :
 - noter le script, l'actif et les curseurs en cours pour pouvoir les remettre ;
 - aucun script ne doit tourner.
 
-Dans cmd.exe, remplacer `<script>` et `<actif>` par des entrées réelles des listes
+Dans cmd.exe (sous PowerShell, ajouter `--%` juste après `.\AutomateZorro.exe`), remplacer `<script>` et `<actif>` par des entrées réelles des listes
 (données par `-status` ou `-inspect`) :
 
 ```bat
