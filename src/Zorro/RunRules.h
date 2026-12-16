@@ -17,7 +17,8 @@ struct RunObservation {
     double elapsed = 0;         // secondes depuis le clic
     bool buttonIdle = false;    // le bouton affiche son libellé de repos
     bool messagesChanged = false; // la fenêtre de messages a changé depuis le clic
-    bool newDialog = false;     // une nouvelle fenêtre de Zorro est apparue (dialogue)
+    bool messagesMoved = false;   // elle a changé depuis l'observation précédente
+    bool newDialog = false;     // un nouveau dialogue (#32770) de Zorro est apparu
 };
 
 enum class RunState {
@@ -33,7 +34,12 @@ const wchar_t* ToString(RunState s);
 
 class RunMonitor {
 public:
-    RunMonitor(double startTimeoutSeconds, double runTimeoutSeconds, int stableIdlePolls = 2);
+    // Fin du calcul :
+    //  - bouton vu occupé : bouton au repos sur stableIdlePolls observations de suite ;
+    //  - bouton jamais vu occupé (calcul révélé par les seuls messages, ex. « Compiling… »
+    //    avant le passage du bouton sur Stop) : bouton au repos ET messages inchangés depuis
+    //    quietSeconds, pour ne pas prendre une compilation pour un calcul terminé.
+    RunMonitor(double startTimeoutSeconds, double runTimeoutSeconds, int stableIdlePolls = 2, double quietSeconds = 3.0);
 
     // Intègre une observation et renvoie l'état. Les états finaux sont définitifs.
     RunState Feed(const RunObservation& o);
@@ -43,6 +49,8 @@ public:
 private:
     double startTimeout_, runTimeout_;
     int stablePolls_;
+    double quiet_;
+    double lastMessageActivity_ = -1;
     int idleStreak_ = 0;
     bool sawBusy_ = false;
     RunState state_ = RunState::WaitingStart;

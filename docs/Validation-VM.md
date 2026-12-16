@@ -213,4 +213,6 @@ Noter le libellé affiché par le bouton Test pendant le calcul.
 Enfin, si un script le permet : `-train 1800`, à observer de la même façon.
 
 À me signaler : les lignes journalisées correspondent-elles à la fenêtre de messages (ni en
-moins, ni en double) ? Un dialogue s'est-il ouvert ?
+moins, ni en double) ? Un dialogue s'est-il ouvert ? Des lignes « Nouvelle fenêtre de Zorro
+… ignorée » sont-elles apparues (classe et titre) ? Au premier lancement d'un script (compilation),
+`-test` a-t-il bien attendu la fin réelle du calcul ?

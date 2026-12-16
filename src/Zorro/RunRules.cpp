@@ -36,8 +36,9 @@ const wchar_t* ToString(RunState s)
     return L"?";
 }
 
-RunMonitor::RunMonitor(double startTimeoutSeconds, double runTimeoutSeconds, int stableIdlePolls)
-    : startTimeout_(startTimeoutSeconds), runTimeout_(runTimeoutSeconds), stablePolls_(stableIdlePolls < 1 ? 1 : stableIdlePolls)
+RunMonitor::RunMonitor(double startTimeoutSeconds, double runTimeoutSeconds, int stableIdlePolls, double quietSeconds)
+    : startTimeout_(startTimeoutSeconds), runTimeout_(runTimeoutSeconds), stablePolls_(stableIdlePolls < 1 ? 1 : stableIdlePolls),
+      quiet_(quietSeconds)
 {
 }
 
@@ -48,6 +49,7 @@ RunState RunMonitor::Feed(const RunObservation& o)
         return state_;
     if (o.newDialog) return state_ = RunState::Dialog;
     if (!o.buttonIdle) sawBusy_ = true;
+    if (o.messagesMoved || (o.messagesChanged && lastMessageActivity_ < 0)) lastMessageActivity_ = o.elapsed;
     const bool started = sawBusy_ || o.messagesChanged;
 
     if (!started) {
@@ -55,7 +57,8 @@ RunState RunMonitor::Feed(const RunObservation& o)
         return state_ = RunState::WaitingStart;
     }
     idleStreak_ = o.buttonIdle ? idleStreak_ + 1 : 0;
-    if (idleStreak_ >= stablePolls_) return state_ = RunState::Finished;
+    const bool quiet = lastMessageActivity_ >= 0 && o.elapsed - lastMessageActivity_ >= quiet_;
+    if (sawBusy_ ? idleStreak_ >= stablePolls_ : (o.buttonIdle && quiet)) return state_ = RunState::Finished;
     if (o.elapsed >= runTimeout_) return state_ = RunState::TimedOut;
     return state_ = RunState::Running;
 }

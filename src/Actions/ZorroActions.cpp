@@ -716,6 +716,9 @@ ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, co
     const auto t0 = std::chrono::steady_clock::now();
     double nextHeartbeat = kHeartbeatSeconds;
     std::wstring dialogTitle;
+    std::set<std::uintptr_t> seenWindows;
+    int prevCount = countBefore;
+    std::optional<std::wstring> prevLast = lastBefore;
     zorro::RunState state = zorro::RunState::WaitingStart;
     while (true) {
         win::SleepSeconds(kPollSeconds);
@@ -731,14 +734,22 @@ ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, co
             if (st.ok) {
                 std::optional<std::wstring> lastNow = st.count > 0 ? win::ReadListBoxLine(messages->handle, st.count - 1) : std::nullopt;
                 o.messagesChanged = st.count != countBefore || lastNow != lastBefore;
+                o.messagesMoved = st.count != prevCount || lastNow != prevLast;
+                prevCount = st.count;
+                prevLast = lastNow;
             }
         }
+        // Seule une boîte de dialogue (#32770) arrête le suivi ; les autres nouvelles fenêtres
+        // (infobulle, graphique...) sont journalisées une fois.
         for (const auto& w : win::TopLevelWindows({ pid })) {
-            if (w.visible && w.handle != root && !windowsBefore.count(w.handle)) {
+            if (!w.visible || w.handle == root || windowsBefore.count(w.handle) || seenWindows.count(w.handle)) continue;
+            if (w.className == L"#32770") {
                 o.newDialog = true;
                 dialogTitle = w.title;
                 break;
             }
+            seenWindows.insert(w.handle);
+            ctx.log.Info(L"    Nouvelle fenêtre de Zorro (classe " + w.className + L", « " + w.title + L" ») : ignorée.");
         }
         state = monitor.Feed(o);
         if (state != zorro::RunState::WaitingStart && state != zorro::RunState::Running) break;

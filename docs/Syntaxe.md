@@ -139,12 +139,16 @@ AutomateZorro.exe -select Workshop4 -asset EUR/USD -test 600
   prévoir plus pour un vrai calcul). Au-delà, la commande échoue **sans interrompre** le calcul ;
   aucun clic sur « Stop » n'est jamais envoyé.
 - Fin du calcul : le bouton est revenu à son libellé (« Test », « Train ») sur deux relevés
-  successifs (toutes les 0,5 s), après avoir changé ou après une modification de la fenêtre de
-  messages. Sans aucune réaction dans les 15 premières secondes : échec.
+  successifs (toutes les 0,5 s) après avoir changé. Si le bouton n'a jamais été vu occupé
+  (calcul révélé seulement par la fenêtre de messages, par exemple « Compiling… »), il faut
+  en plus 3 s sans nouvelle ligne, pour ne pas prendre une compilation pour un calcul
+  terminé. Sans aucune réaction dans les 15 premières secondes : échec.
 - Les lignes ajoutées à la fenêtre de messages pendant le calcul sont recopiées dans le journal
   (1000 au plus). Une ligne commençant par « Error » fait échouer la commande ; « Warning » est
   signalé.
-- Si Zorro ouvre une nouvelle fenêtre (dialogue) pendant le calcul : échec, intervention requise.
+- Si Zorro ouvre une boîte de dialogue (classe `#32770`) pendant le calcul : échec,
+  intervention requise. Les autres nouvelles fenêtres (infobulle, graphique) sont seulement
+  journalisées.
 - `-train` réécrit les paramètres entraînés du script dans les fichiers de Zorro : **non
   réversible**. Un avertissement est journalisé.
 

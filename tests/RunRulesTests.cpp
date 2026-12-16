@@ -6,10 +6,10 @@
 using namespace az::zorro;
 
 namespace {
-RunObservation Obs(double t, bool idle, bool changed = false, bool dialog = false)
+RunObservation Obs(double t, bool idle, bool changed = false, bool dialog = false, bool moved = false)
 {
     RunObservation o;
-    o.elapsed = t; o.buttonIdle = idle; o.messagesChanged = changed; o.newDialog = dialog;
+    o.elapsed = t; o.buttonIdle = idle; o.messagesChanged = changed; o.newDialog = dialog; o.messagesMoved = moved;
     return o;
 }
 }
@@ -42,10 +42,28 @@ TEST(Run_CalculNormal)
 TEST(Run_CalculTresCourt)
 {
     // Terminé avant la première observation : seul le changement des messages le révèle.
+    // Sans bouton vu occupé, il faut 3 s de calme (bouton au repos, messages inchangés).
     RunMonitor m(10, 60);
-    CHECK(m.Feed(Obs(0.5, true, true)) == RunState::Running);
-    CHECK(m.Feed(Obs(1.0, true, true)) == RunState::Finished);
+    CHECK(m.Feed(Obs(0.5, true, true, false, true)) == RunState::Running);
+    CHECK(m.Feed(Obs(1.0, true, true)) == RunState::Running);
+    CHECK(m.Feed(Obs(3.0, true, true)) == RunState::Running);
+    CHECK(m.Feed(Obs(3.5, true, true)) == RunState::Finished);
     CHECK(!m.SawBusyButton());
+}
+
+TEST(Run_CompilationPuisBoutonOccupeTardivement)
+{
+    // « Compiling... » écrit, bouton encore au repos pendant 2 s, puis Stop : pas de fin prématurée.
+    RunMonitor m(10, 600);
+    CHECK(m.Feed(Obs(0.5, true, true, false, true)) == RunState::Running);  // Compiling...
+    CHECK(m.Feed(Obs(1.0, true, true)) == RunState::Running);
+    CHECK(m.Feed(Obs(1.5, true, true, false, true)) == RunState::Running);  // autre ligne
+    CHECK(m.Feed(Obs(2.5, true, true)) == RunState::Running);
+    CHECK(m.Feed(Obs(3.0, false, true)) == RunState::Running);              // bouton sur Stop
+    CHECK(m.Feed(Obs(100, false, true, false, true)) == RunState::Running);
+    CHECK(m.Feed(Obs(100.5, true, true)) == RunState::Running);
+    CHECK(m.Feed(Obs(101, true, true)) == RunState::Finished);
+    CHECK(m.SawBusyButton());
 }
 
 TEST(Run_RepriseApresRepos)
