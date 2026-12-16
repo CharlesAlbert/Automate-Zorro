@@ -247,3 +247,6 @@ réussir, la ligne Error 047 apparaissant en avertissement « erreur tolérée �
 `-select CA_Swing_SRD -test 60 -train 60`, compte Demo : les trois actions réussissent.
 Test terminé en 10 s (14 lignes), Train terminé en 3 s (11 lignes), chacun avec
 « 1 erreur(s) tolérée(s) » : la ligne Error 047 est journalisée en avertissement.
+
+Libellé du bouton Test pendant un calcul (constat du demandeur) : **« Stop »**. Il confirme le
+garde-fou « Zorro occupé » (bouton hors de son libellé de repos) et le suivi de -test/-train.
