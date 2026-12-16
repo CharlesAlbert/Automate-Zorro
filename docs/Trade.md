@@ -18,8 +18,12 @@ AutomateZorro.exe -trade CA_Screener_SRD_Rejeu, CA-Bourse [, secondes]
 
 - **Double clé** (décision 2) : le script et le broker attendus sont répétés sur la ligne de
   commande. Juste avant le clic, l'outil relit le script et le broker affichés par Zorro ; s'ils
-  ne correspondent pas exactement (majuscules indifférentes), ou s'ils sont vides ou
-  illisibles, refus.
+  ne correspondent pas exactement, ou s'ils sont vides ou illisibles, refus. Comparaison
+  **exacte** après suppression des espaces de bord, majuscules indifférentes, sans
+  correspondance partielle ni joker : `CA` ne correspond pas à `CA_Screener_SRD_Rejeu`
+  (cas couvert par un test).
+- **Relecture au plus près du clic** : script, broker, type de compte et droit sont relus
+  immédiatement avant l'envoi du clic ; aucune autre commande ne s'intercale.
 - **Droit** : celui des sections `[Trade]` du `.ini` (voir Configuration.md), calculé sur le
   script et le broker relus, restreint par `-trade-limit`. Sans fichier, refus.
 - **Compte** : type lu dans la liste Account juste avant le clic ; `Trade=Demo` n'autorise que
@@ -30,6 +34,15 @@ AutomateZorro.exe -trade CA_Screener_SRD_Rejeu, CA-Bourse [, secondes]
   `secondes` (défaut à fixer après observation) que la session démarre (libellé du bouton,
   messages de Zorro, absence d'erreur), puis **rend la main en laissant Zorro trader**. Une
   erreur de Zorro pendant ce délai fait échouer `-trade`, sans rien arrêter.
+- **Aucune réponse à un dialogue** : pendant le suivi, l'outil ne répond jamais à un dialogue
+  de Zorro (confirmation de compte réel, erreur de connexion…). Un dialogue (classe `#32770`)
+  fait échouer `-trade` ; il est laissé à l'humain et rien n'est arrêté.
+- **Compte relu après le démarrage** : à la fin du suivi, le type de compte est relu ; s'il a
+  changé, erreur au journal et échec de `-trade`, sans rien arrêter.
+- **Zorro occupé pendant toute la session** : le libellé du bouton Trade pendant une session
+  fait partie des libellés « hors repos ». Toute autre exécution qui agit sur Zorro
+  (`-select`, `-period`, `-test`…) est donc refusée tant que la session Trade dure ; une autre
+  exécution ne peut pas changer le script en plein trading.
 - Le journal indique le script, le broker, le compte et son type, la règle `[Trade]` appliquée
   (ligne du `.ini`) et l'éventuelle restriction `-trade-limit`. Jamais le login ni le code
   secret.
@@ -48,7 +61,10 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 - L'outil répond au dialogue de Zorro sur les positions ouvertes selon ce paramètre. Un dialogue
   dont le texte n'est pas celui attendu : **aucune réponse**, échec, le dialogue est laissé à
   l'humain.
+- `-stop` n'agit que sur une **session Trade** (bouton Trade hors repos). Un Test ou un Train
+  en cours est refusé : le libellé « Stop » du bouton Test ne signale pas une session Trade.
 - Sans session Trade en cours : « rien à faire ».
+- Droit nécessaire pour `fermer` : **en attente de décision** (point A ci-dessous).
 
 ## Combinaisons (décision 4 : proposition retenue)
 
@@ -60,9 +76,21 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
   l'analyse.
 - `-archive` est **permis** avec `-trade` (décision 5). Les journaux du mode Trade peuvent
   contenir l'identifiant du compte broker : les archives restent sur la machine et ne sont
-  **jamais commitées** (dépôt public).
+  **jamais commitées** (dépôt public). Avec `-trade`, un dossier `-archive` situé dans un dépôt
+  git (un `.git` trouvé en remontant l'arborescence) est **refusé**.
 - `-results` : aucune ligne pour `-trade` (pas de rapport de performance à ce stade) ; aucune
   ligne de type « Simulated account » ne va dans le CSV.
+
+## En attente de décision du demandeur
+
+- **A. Droit pour `-stop fermer`** : fermer envoie de vrais ordres de clôture. Proposition :
+  `-stop garder` toujours permis (il réduit le risque) ; `-stop fermer` exige le même droit
+  `[Trade]` que `-trade`, sur le script, le broker et le compte relus.
+- **B. Messages de Zorro pendant `-trade`** : les messages de connexion peuvent contenir le
+  numéro de compte ou le solde. Faut-il les recopier dans la console et le journal, comme pour
+  `-test`/`-train`, ou seulement leur nombre ?
+- **C. `-trade` dans un scénario** : proposition, `-trade` réservé à la ligne de commande
+  (comme `-config`), pour que la double clé reste visible.
 
 ## Validation progressive (décision 6)
 
@@ -74,7 +102,8 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 ## À observer sur la VM avant le code
 
 1. Pendant une session Trade (clic manuel, compte Demo) : libellés et états des boutons, et
-   la sortie de `-status`.
+   la sortie de `-status` ; vérifier que le libellé du bouton Trade est bien reconnu comme
+   « hors repos » (`-status` doit indiquer Zorro occupé).
 2. Au clic sur Stop : texte exact du dialogue sur les positions ouvertes et de ses boutons.
 3. Messages de Zorro au démarrage (connexion au broker), pour fixer le délai de suivi par
    défaut et reconnaître un échec de connexion.
