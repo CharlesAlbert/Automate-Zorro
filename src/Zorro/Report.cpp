@@ -35,7 +35,7 @@ std::wstring ZorroVersion(const std::wstring& title)
 struct ColumnSpec {
     const wchar_t* header;
     const wchar_t* label;
-    int index; // -1 : texte avant parenthèse ; -2 : valeur entière ; -3 : version de Zorro (titre)
+    int index; // -1 : texte avant parenthèse ; -2 : texte brut de la valeur ; -3 : version de Zorro (titre)
 };
 
 const std::vector<ColumnSpec>& Specs()
