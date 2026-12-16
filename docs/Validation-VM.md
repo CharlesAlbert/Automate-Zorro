@@ -299,11 +299,26 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
   complète et « Résultat ajouté à Essais.csv ».
 - `Essais.csv` : en-tête et 2 lignes conformes (Period 60 puis 240, nombres en virgule
   décimale, perte rangée en Profit négatif -325).
-- Les deux Tests donnent exactement les mêmes chiffres en 60 et en 240 (Bars 12 dans les
-  deux cas). L'outil a bien changé Period dans Zorro (relecture conforme) : tout indique que
-  le script fixe lui-même BarPeriod, qui l'emporte sur le réglage de la fenêtre. Ce n'est
-  pas un défaut d'AutomateZorro. Pour comparer des périodes, le script ne doit pas fixer
-  BarPeriod (ou doit lire le réglage de la fenêtre).
+- Les deux Tests donnent exactement les mêmes chiffres en 60 et en 240. Period a bien été
+  changé dans la fenêtre : la valeur affichée par Zorro (relue) est passée à 240, ce que Zorro
+  écrit lui-même en réponse au déplacement. **Cause non confirmée** : soit le script fixe
+  lui-même BarPeriod (qui l'emporte sur la fenêtre), soit Zorro n'a pas repris la période
+  dans son état interne malgré l'affichage. Tant que l'essai ci-dessous n'est pas fait,
+  `-period` n'est pas considéré comme validé pour le calcul.
 - `-action Chart`, avec `ActionsAutorisees=Chart` : sélection faite, aucune ligne de message
   ni calcul en 5 s, d'où l'avertissement puis « OK : Action Chart lancée, sans suivi »
   (code 0). Ce comportement est celui décidé pour une action sans trace.
+
+### Essai décisif de -period (à faire)
+
+1. Chercher `BarPeriod =` dans `CA_Swing_SRD.c`. S'il y figure, la première cause est la bonne.
+2. Copier `tools/Zorro/AZ_Period.c` dans `Strategy`, puis :
+
+   ```powershell
+   .\AutomateZorro.exe --% -select AZ_Period -period 240 -test 30 -period 60 -test 30
+   ```
+
+   Attendu : « AZ_Period : BarPeriod 240 » puis « AZ_Period : BarPeriod 60 ».
+3. Contrôle manuel : régler Period à 240 à la souris, cliquer Test, lire la ligne affichée.
+   Si la souris donne 240 et l'outil 60, la notification envoyée par `-period` ne suffit pas
+   et sera revue.
