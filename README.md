@@ -98,7 +98,7 @@ docs/                      État de reprise, syntaxe, procédure d'essai
   tâches, WMI, journaux d'audit, fichiers .bat). La future connexion lira le mot de passe dans le
   Gestionnaire d'identification Windows (`CredReadW`) ou le demandera par une saisie masquée.
 - Les répertoires `Logs/` et `Screenshots/` sont exclus du dépôt.
-- La future commande `-trade` exigera une autorisation explicite et vérifiera le compte.
+- La future commande `-trade` exigera une autorisation explicite et vérifiera le compte (spécification : docs/Trade.md).
 
 ## Historique
 
