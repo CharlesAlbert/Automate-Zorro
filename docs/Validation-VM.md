@@ -311,9 +311,10 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
 
 ### Essai décisif de -period (à faire)
 
-1. Chercher `BarPeriod =` dans `CA_Swing_SRD.c`. S'il y figure, la première cause est la bonne.
-2. Étalon, à la souris d'abord : copier `tools/Zorro/AZ_Period.c` dans `Strategy`, le
-   choisir dans Script, régler Period à 240 à la souris, cliquer Test et lire la ligne
+1. Chercher `BarPeriod =` dans le source de `CA_Swing_SRD` (`.cpp`). S'il y figure, la
+   première cause est la bonne.
+2. Étalon, à la souris d'abord : compiler `tools/Zorro/AZ_Period.cpp` en DLL dans
+   `Strategy`, comme vos autres scripts, le choisir dans Script, régler Period à 240 à la souris, cliquer Test et lire la ligne
    « AZ_Period : BarPeriod … ». Si elle donne 240, le script est probant : passer à l'étape 3.
    Si elle donne 60, le script ne voit pas le réglage depuis main() : me le signaler, je
    fournirai une variante avec run().
