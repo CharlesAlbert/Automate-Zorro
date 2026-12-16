@@ -50,4 +50,36 @@ const std::vector<std::wstring>& ValidatedZorroVersions();
 // commande dès la sélection. Renvoie la raison du refus, ou rien si l'écriture est permise.
 std::optional<std::wstring> WriteRefusalForTitle(const std::wstring& title);
 
+// ---------------------------------------------------------------------------
+// Curseur Period (1053) : ses positions désignent des valeurs prédéfinies (position 11 -> 60
+// sur Zorro64 3.11). La table est relevée sur la VM par -period-scale, puis inscrite ici.
+
+struct PeriodScale {
+    long firstPosition = 0;              // position du curseur de la première valeur
+    std::vector<std::wstring> values;    // valeur affichée pour chaque position, dans l'ordre
+};
+
+// Échelle validée pour les versions de ValidatedZorroVersions(). Vide tant qu'elle n'est pas relevée.
+const PeriodScale& ValidatedPeriodScale();
+
+// Deux valeurs affichées identiques ? Comparaison numérique si les deux sont des nombres
+// (« 60 » = « 60.0 »), sinon textuelle insensible à la casse.
+bool SameDisplayedValue(const std::wstring& a, const std::wstring& b);
+
+// Validation préalable de -period : nombre strictement positif.
+std::optional<std::wstring> ValidatePeriodValue(const std::wstring& value);
+
+struct PeriodLookup {
+    bool ok = false;
+    long position = 0;
+    std::wstring error;
+};
+
+// Position du curseur pour une valeur, d'après l'échelle. Refuse si l'échelle est vide,
+// si la plage réelle du curseur ne correspond pas à l'échelle, ou si la valeur est absente.
+PeriodLookup PositionForPeriod(const PeriodScale& scale, long trackMin, long trackMax, const std::wstring& wanted);
+
+// « 1, 2, 5... » : échelle lisible, prête à être recopiée dans ValidatedPeriodScale().
+std::wstring FormatPeriodScale(const std::vector<std::wstring>& values);
+
 } // namespace az::zorro

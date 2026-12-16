@@ -106,6 +106,20 @@ AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -
   `TB_ENDTRACK` pour un curseur). L'état est ensuite relu : s'il diffère, échec.
 - Si la valeur est déjà la bonne, rien n'est envoyé à Zorro.
 
+### Period
+
+Le curseur Period n'a pas une position par valeur : ses positions (1 à 19 sur Zorro64 3.11)
+désignent des valeurs prédéfinies (la position 11 affiche 60).
+
+- `-period <valeur>` prend la valeur affichée par Zorro (`-period 60`). Elle est convertie en
+  position d'après l'échelle validée pour la version de Zorro, puis relue : si Zorro affiche
+  autre chose, la position d'origine est rétablie et la commande échoue. Une valeur absente
+  de l'échelle est refusée avec la liste des valeurs possibles.
+- `-period-scale` relève l'échelle : il place le curseur sur chaque position, note la valeur
+  affichée, puis rétablit la position d'origine et vérifie la valeur. Il sert à valider
+  l'échelle d'une nouvelle version de Zorro ; tant qu'elle n'est pas inscrite dans le
+  programme, `-period` refuse d'agir.
+
 ## Données sensibles
 
 Aucun mot de passe ne doit figurer sur la ligne de commande, qui reste visible dans la

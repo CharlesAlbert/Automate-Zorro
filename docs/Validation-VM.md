@@ -141,3 +141,24 @@ commandes de la procédure ci-dessus ont donné le résultat attendu.
 - Zorro réagit comme après un choix à la souris (seule la notification `CBN_SELCHANGE`
   est envoyée) ; Test lancé à la main ensuite sur le script choisi ; `-select` refusé
   pendant un Test (« Zorro semble occupé »).
+
+## Essai de Period (version 2.0.0-alpha.5)
+
+Mêmes précautions : **Account sur Demo**, aucun script en cours, noter la valeur de Period.
+Sous PowerShell, garder `--%`.
+
+```powershell
+.\AutomateZorro.exe --% -status -period-scale -status
+.\AutomateZorro.exe --% -period 60
+```
+
+Résultats attendus :
+1. `-period-scale` parcourt les positions 1 à 19, affiche la valeur de chacune, puis remet
+   Period à sa valeur d'origine ; les deux `-status` montrent la même valeur de Period ;
+2. `-period 60` est refusé : « échelle du curseur Period non relevée » (normal à ce stade).
+
+À me renvoyer : la ligne « Échelle (positions 1..19) : … » du journal. Je l'inscrirai dans le
+programme ; `-period` sera alors utilisable et sera essayé dans un second temps.
+
+À observer : aucun dialogue ne s'ouvre ; la fenêtre de messages ne montre pas d'erreur
+pendant le relevé.
