@@ -7,6 +7,7 @@
 #include "../WinApi/WindowDiscovery.h"
 #include "../Zorro/Archive.h"
 #include "../Zorro/ControlMap.h"
+#include "../Zorro/Expect.h"
 #include "../Zorro/Performance.h"
 #include "../Zorro/Report.h"
 #include "../Zorro/RunRules.h"
@@ -963,6 +964,16 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         else ctx.log.Error(L"    Archivage incomplet : " + archiveError);
     }
 
+    // Résultat retenu pour -expect : indicateurs de la synthèse et du rapport, nommés comme dans le CSV.
+    ctx.lastResult.clear();
+    ctx.lastResultLabel = label + L" (" + (result.ok ? std::wstring(L"OK") : std::wstring(L"ÉCHEC")) + L")";
+    ctx.lastResult[L"Duree_s"] = std::to_wstring(static_cast<long long>(elapsed + 0.5));
+    for (const auto& k : zorro::PerformanceKeys())
+        ctx.lastResult[k + zorro::PerformanceUnitSuffix(k)] = csvStatus.empty() ? perf.Get(k) : std::wstring();
+    const auto& reportCols = zorro::ReportColumns();
+    for (size_t i = 0; i < reportCols.size(); ++i)
+        ctx.lastResult[reportCols[i]] = csvStatus.empty() && i < reportValues.size() ? reportValues[i] : std::wstring();
+
     // Fichier de résultats (-results).
     const std::wstring resultsFile = ctx.Setting(L"results");
     if (!resultsFile.empty()) {
@@ -988,9 +999,17 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
     return result;
 }
 
+// Un calcul qui échoue avant d'avoir un résultat ne laisse pas -expect juger le précédent.
+void ResetLastResult(Context& ctx, const std::wstring& label)
+{
+    ctx.lastResult.clear();
+    ctx.lastResultLabel = label + L" (ÉCHEC, sans résultat)";
+}
+
 ActionResult RunButton(Context& ctx, int buttonId, const std::wstring& label, const Args& a)
 {
     namespace zid = zorro::id;
+    ResetLastResult(ctx, label);
     ActionResult failure;
     auto lw = Locate(ctx, failure);
     if (!lw) return failure;
@@ -1034,6 +1053,7 @@ constexpr double kActionStartTimeoutSeconds = 5.0;
 ActionResult RunAction(Context& ctx, const Args& a)
 {
     namespace zid = zorro::id;
+    ResetLastResult(ctx, L"Action " + Trim(a[0]));
     ActionResult failure;
     auto lw = Locate(ctx, failure);
     if (!lw) return failure;
@@ -1248,6 +1268,41 @@ void RegisterZorroActions(Registry& r)
         s.run = [](Context& c, const Args& a) {
             c.settings[L"results"] = Trim(a[0]);
             return ActionResult::Success(L"résultats ajoutés à " + Trim(a[0]));
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"expect"; s.category = runs; s.syntax = L"-expect <condition> [, condition...]";
+        s.summary = L"Vérifie des seuils sur le résultat du calcul précédent (ex. -expect PF>1, DD<50).";
+        s.details =
+            L"    Condition : indicateur, opérateur (> >= < <= = !=), nombre (décimales avec un\n"
+            L"    point). Indicateurs : colonnes du CSV de -results, avec ou sans unité (PF, SR,\n"
+            L"    Trades, DD ou DD_%, Profit, Commission, ROI, Duree_s...). Une condition non\n"
+            L"    respectée, une valeur absente ou l'absence de calcul précédent est un échec,\n"
+            L"    traité par la politique d'erreur (code de sortie 1 ou 2). Ne touche pas Zorro.";
+        s.minArgs = 1; s.maxArgs = kUnlimited;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            for (const auto& t : a) {
+                std::wstring err;
+                if (!zorro::ParseCondition(t, err)) return err;
+            }
+            return std::nullopt;
+        };
+        s.run = [](Context& c, const Args& a) {
+            if (c.lastResultLabel.empty())
+                return ActionResult::Failure(L"aucun calcul avant -expect : placer -expect après -test, -train ou -action.");
+            std::vector<std::wstring> failed;
+            for (const auto& t : a) {
+                std::wstring err;
+                const zorro::ConditionOutcome o = zorro::Evaluate(*zorro::ParseCondition(t, err), c.lastResult);
+                if (o.ok) c.log.Info(L"    " + o.message);
+                else { c.log.Error(L"    " + o.message); failed.push_back(Trim(t)); }
+            }
+            if (!failed.empty())
+                return ActionResult::Failure(std::to_wstring(failed.size()) + L" seuil(s) non respecté(s) sur " + c.lastResultLabel +
+                                             L" : " + Join(failed, L", "));
+            return ActionResult::Success(std::to_wstring(a.size()) + L" seuil(s) respecté(s) sur " + c.lastResultLabel);
         };
         r.Add(s);
     }

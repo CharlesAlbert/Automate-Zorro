@@ -45,6 +45,9 @@
     <ClCompile Include="Engine\Registry.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
+    <ClCompile Include="Engine\Sweep.cpp">
+      <Filter>Engine</Filter>
+    </ClCompile>
     <ClCompile Include="Engine\Text.cpp">
       <Filter>Engine</Filter>
     </ClCompile>
@@ -61,6 +64,9 @@
       <Filter>Zorro</Filter>
     </ClCompile>
     <ClCompile Include="Zorro\Archive.cpp">
+      <Filter>Zorro</Filter>
+    </ClCompile>
+    <ClCompile Include="Zorro\Expect.cpp">
       <Filter>Zorro</Filter>
     </ClCompile>
     <ClCompile Include="Zorro\Performance.cpp">
@@ -114,6 +120,9 @@
     <ClInclude Include="Engine\Registry.h">
       <Filter>Engine</Filter>
     </ClInclude>
+    <ClInclude Include="Engine\Sweep.h">
+      <Filter>Engine</Filter>
+    </ClInclude>
     <ClInclude Include="Engine\Text.h">
       <Filter>Engine</Filter>
     </ClInclude>
@@ -134,6 +143,9 @@
       <Filter>Zorro</Filter>
     </ClInclude>
     <ClInclude Include="Zorro\Archive.h">
+      <Filter>Zorro</Filter>
+    </ClInclude>
+    <ClInclude Include="Zorro\Expect.h">
       <Filter>Zorro</Filter>
     </ClInclude>
     <ClInclude Include="Zorro\Performance.h">

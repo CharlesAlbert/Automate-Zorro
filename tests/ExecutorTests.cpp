@@ -1,6 +1,7 @@
 #include "TestFramework.h"
 #include "../src/Engine/Executor.h"
 #include "../src/Actions/EngineActions.h"
+#include "../src/Engine/Sweep.h"
 
 using namespace az;
 
@@ -431,4 +432,93 @@ TEST(Scenario_ConfigReelleInterdite)
     Harness h3;
     ScenarioFile limit("-trade-limit demo\n", "limite.txt");
     CHECK_EQ(h3.Run(L"-dry-run -scenario \"" + limit.W() + L"\""), ExitSuccess); // restreindre reste permis
+}
+
+// ---------------------------------------------------------------------------
+// Balayages (-sweep ... -end-sweep)
+
+namespace {
+void AddSettingFakes(Harness& h)
+{
+    for (const wchar_t* name : { L"period", L"asset" }) {
+        CommandSpec s;
+        s.name = name; s.category = L"T"; s.syntax = L"-x"; s.minArgs = s.maxArgs = 1;
+        std::wstring n = name;
+        s.run = [&h, n](Context&, const Args& a) { h.calls.push_back(n + L"=" + a[0]); return ActionResult::Success(); };
+        h.reg.Add(s);
+    }
+    CommandSpec sl;
+    sl.name = L"slider"; sl.category = L"T"; sl.syntax = L"-slider n, v"; sl.minArgs = sl.maxArgs = 2;
+    sl.run = [&h](Context&, const Args& a) { h.calls.push_back(L"slider" + a[0] + L"=" + a[1]); return ActionResult::Success(); };
+    h.reg.Add(sl);
+}
+} // namespace
+
+TEST(Sweep_AnalyseDesValeurs)
+{
+    std::wstring err;
+    auto p = ParseSweep({ L"slider1", L"10..30/10", L"55" }, err);
+    CHECK(p.has_value());
+    if (p) {
+        CHECK(p->command == L"slider");
+        CHECK(p->values == (std::vector<std::wstring>{ L"10", L"20", L"30", L"55" }));
+        CHECK(p->argsPerValue[0] == (Args{ L"1", L"10" }));
+    }
+    p = ParseSweep({ L"PERIOD", L"60", L"240" }, err);
+    CHECK(p && p->command == L"period" && p->argsPerValue[1] == Args{ L"240" });
+    p = ParseSweep({ L"asset", L"AC", L"BNP" }, err);
+    CHECK(p && p->values.size() == 2);
+    CHECK(!ParseSweep({ L"asset", L"1..3" }, err));
+    CHECK(!ParseSweep({ L"slider4", L"1" }, err));
+    CHECK(!ParseSweep({ L"slider1" }, err));
+    CHECK(!ParseSweep({ L"slider1", L"5..1" }, err));
+    CHECK(!ParseSweep({ L"slider1", L"1..5/0" }, err));
+    CHECK(!ParseSweep({ L"slider1", L"a..b" }, err));
+    CHECK(!ParseSweep({ L"slider1", L"0..200" }, err)); // plus de 100 valeurs
+    CHECK(ParseSweep({ L"slider1", L"-10..-5" }, err).has_value());
+}
+
+TEST(Sweep_DeveloppeEtExecute)
+{
+    Harness h;
+    AddSettingFakes(h);
+    CHECK_EQ(h.Run(L"-ok a -sweep period, 60, 240 -ok t -end-sweep -ok z"), ExitSuccess);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"oka", L"period=60", L"okt", L"period=240", L"okt", L"okz" }));
+}
+
+TEST(Sweep_Imbrique)
+{
+    Harness h;
+    AddSettingFakes(h);
+    CHECK_EQ(h.Run(L"-sweep asset, A, B -sweep slider2, 1..2 -ok -end-sweep -end-sweep"), ExitSuccess);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"asset=A", L"slider2=1", L"ok", L"slider2=2", L"ok",
+                                                 L"asset=B", L"slider2=1", L"ok", L"slider2=2", L"ok" }));
+}
+
+TEST(Sweep_PlanEtOrigine)
+{
+    Harness h;
+    AddSettingFakes(h);
+    CHECK_EQ(h.Run(L"-dry-run -sweep period, 60 -ok -end-sweep"), ExitSuccess);
+    CHECK(h.calls.empty());
+    CHECK(h.ConsoleContains(L"[balayage period=60]"));
+}
+
+TEST(Sweep_Erreurs)
+{
+    Harness h;
+    AddSettingFakes(h);
+    CHECK_EQ(h.Run(L"-sweep period, 60 -ok"), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"sans -end-sweep"));
+    CHECK_EQ(h.Run(L"-ok -end-sweep"), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"sans -sweep"));
+    CHECK_EQ(h.Run(L"-sweep inconnu, 1 -ok -end-sweep"), ExitSyntaxError);
+    CHECK_EQ(h.Run(L"-sweep period, 60 -dry-run -end-sweep"), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"interdite dans un balayage"));
+    CHECK_EQ(h.Run(L"-sweep slider1, 1..4 -sweep slider2, 1..4 -sweep slider3, 1..4 -sweep period, 60 -ok -end-sweep -end-sweep -end-sweep -end-sweep"),
+             ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"imbriqués"));
+    CHECK_EQ(h.Run(L"-sweep slider1, 1..100 -sweep slider2, 1..100 -ok -end-sweep -end-sweep"), ExitSyntaxError);
+    CHECK(h.ConsoleContains(L"trop grand"));
+    CHECK(h.calls.empty());
 }

@@ -46,6 +46,11 @@ struct Context {
     // Défaut : aucun.
     std::vector<std::wstring> allowedActions;
 
+    // Résultat du dernier -test/-train/-action (indicateurs nommés comme les colonnes du CSV :
+    // PF, DD_%, Commission_$...), lu par -expect. Vide avant le premier calcul.
+    std::map<std::wstring, std::wstring> lastResult;
+    std::wstring lastResultLabel; // « Test terminé en 9 s » ; vide : aucun calcul
+
     // Questions posées à l'utilisateur pour la politique "ask".
     // Renvoie le caractère choisi (minuscule) ou 0 si aucune console interactive.
     std::function<wchar_t(const std::wstring& question)> prompt;
