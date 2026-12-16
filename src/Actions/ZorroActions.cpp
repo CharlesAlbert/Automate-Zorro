@@ -5,8 +5,10 @@
 #include "../WinApi/Controls.h"
 #include "../WinApi/System.h"
 #include "../WinApi/WindowDiscovery.h"
+#include "../Zorro/Archive.h"
 #include "../Zorro/ControlMap.h"
 #include "../Zorro/Performance.h"
+#include "../Zorro/Report.h"
 #include "../Zorro/RunRules.h"
 #include "../Zorro/WriteRules.h"
 #include "../Zorro/ZorroTarget.h"
@@ -723,6 +725,37 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
     }
     const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
 
+    // Relevé des fichiers du script dans Log (et Data pour -train avec -archive) juste avant le
+    // lancement : après le calcul, seuls les fichiers nouveaux ou modifiés (date ou taille) sont
+    // archivés, et le rapport Log\<script>.txt n'est lu que s'il a été réécrit.
+    const std::wstring archiveDir = ctx.Setting(L"archive");
+    const std::wstring startStamp = win::TimestampForFile();
+    std::optional<fs::path> zorroDir;
+    std::vector<fs::path> watchedDirs;
+    std::vector<zorro::FileSnapshot> snapshotsBefore;
+    if (auto image = win::ProcessImagePath(pid); image && image->has_parent_path()) {
+        zorroDir = image->parent_path();
+        // Log et Data dans le dossier de l'exécutable ou dans son parent (Zorro64.exe peut être
+        // dans un sous-dossier Zorro64 et écrire dans le Log du dossier de Zorro).
+        for (const auto& root : zorro::ZorroRootCandidates(*zorroDir)) {
+            std::error_code ec;
+            if (fs::is_directory(root / L"Log", ec)) watchedDirs.push_back(root / L"Log");
+            if (!archiveDir.empty() && opt.command == L"train" && fs::is_directory(root / L"Data", ec))
+                watchedDirs.push_back(root / L"Data");
+        }
+        for (const auto& d : watchedDirs) snapshotsBefore.push_back(zorro::SnapshotScriptFiles(d, rc.script));
+        // Dossiers surveillés : une ligne au premier calcul (diagnostic), puis seulement s'ils changent.
+        static std::wstring lastWatched;
+        std::vector<std::wstring> names;
+        for (const auto& d : watchedDirs) names.push_back(d.wstring());
+        const std::wstring watched = names.empty() ? std::wstring(L"aucun (ni Log ni Data près de ") + zorroDir->wstring() + L")"
+                                                   : Join(names, L" ; ");
+        if (watched != lastWatched) {
+            ctx.log.Info(L"    Dossiers de Zorro surveillés : " + watched);
+            lastWatched = watched;
+        }
+    }
+
     if (auto problem = trigger()) return ActionResult::Failure(*problem);
 
     // Suivi : Zorro est au repos quand les trois boutons de lancement affichent leur libellé.
@@ -807,7 +840,49 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
             newLines = lines.lines;
         }
     }
-    const zorro::Performance perf = zorro::ParsePerformance(newLines);
+    zorro::Performance perf = zorro::ParsePerformance(newLines);
+
+    // Fichiers du script modifiés pendant le calcul.
+    std::vector<fs::path> changedFiles;
+    for (size_t i = 0; i < watchedDirs.size(); ++i) {
+        auto changed = zorro::ChangedFiles(snapshotsBefore[i], zorro::SnapshotScriptFiles(watchedDirs[i], rc.script));
+        changedFiles.insert(changedFiles.end(), changed.begin(), changed.end());
+    }
+
+    // Rapport complet de Zorro (Log\<script>.txt), après un Test seulement.
+    std::vector<std::wstring> reportValues;
+    if (opt.command == L"test" && state == zorro::RunState::Finished) {
+        const auto found = zorro::FindReportFile(changedFiles, rc.script);
+        const fs::path reportFile = found ? *found : fs::path();
+        std::vector<std::wstring> logDirs;
+        for (const auto& d : watchedDirs) if (IEquals(d.filename().wstring(), L"Log")) logDirs.push_back(d.wstring());
+        if (!zorroDir) {
+            ctx.log.Warning(L"    Rapport de Zorro non lu : dossier de Zorro introuvable (chemin du processus illisible).");
+        } else if (logDirs.empty()) {
+            ctx.log.Warning(L"    Rapport de Zorro non lu : aucun dossier Log près de " + zorroDir->wstring() + L".");
+        } else if (!found) {
+            ctx.log.Warning(L"    Rapport de Zorro non mis à jour pendant le Test : " + rc.script + L".txt non réécrit dans " +
+                            Join(logDirs, L" ni ") + L".");
+        } else {
+            std::wstring readError;
+            if (auto lines = zorro::ReadReportLines(reportFile, readError)) {
+                const zorro::Report report = zorro::ParseReport(*lines);
+                if (!report.found) {
+                    ctx.log.Warning(L"    Rapport " + reportFile.wstring() + L" sans valeur reconnue.");
+                } else {
+                    reportValues = zorro::ReportRowValues(report);
+                    const int added = zorro::FillFromReport(perf, report);
+                    ctx.log.Info(L"    Rapport lu : " + reportFile.wstring() + L" (" + std::to_wstring(report.values.size()) +
+                                 L" valeur(s)" + (added ? L", " + std::to_wstring(added) + L" reprise(s) dans la synthèse" : std::wstring()) +
+                                 L")");
+                    if (report.Value(L"Number of trades").empty())
+                        ctx.log.Info(L"    (rapport sans statistiques de trades : aucun trade pendant le Test ?)");
+                }
+            } else {
+                ctx.log.Warning(L"    Rapport de Zorro illisible : " + readError);
+            }
+        }
+    }
     if (perf.found) ctx.log.Info(L"    Résultat : " + perf.Summary());
 
     const std::wstring duration = std::to_wstring(static_cast<long long>(elapsed + 0.5)) + L" s";
@@ -848,6 +923,46 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         break;
     }
 
+    // Archivage des fichiers de Zorro (-archive), avant le CSV qui en note le dossier.
+    std::wstring archiveError, archiveFolder;
+    if (!archiveDir.empty()) {
+        if (!zorroDir) {
+            archiveError = L"dossier de Zorro introuvable (chemin du processus illisible).";
+            archiveFolder = L"ÉCHEC : " + archiveError;
+        } else {
+            std::wstring context;
+            context += L"Date      : " + win::TimestampIso() + L"\r\n";
+            context += L"Commande  : " + opt.command + L"\r\n";
+            context += L"Issue     : " + std::wstring(result.ok ? L"OK" : L"ÉCHEC") + L" : " + result.message + L"\r\n";
+            context += L"Script    : " + rc.script + L"\r\nActif     : " + rc.asset + L"\r\nPeriod    : " + rc.period + L"\r\n";
+            context += L"Sliders   : " + rc.slider1 + L" ; " + rc.slider2 + L" ; " + rc.slider3 + L"\r\n";
+            context += L"Compte    : " + rc.account + L"\r\n";
+            context += L"Zorro     : " + zorroDir->wstring() + L"\r\n";
+            context += L"Outil     : " + AutomateZorroIdentity() + L"\r\n";
+            if (perf.found) context += L"Résultat  : " + perf.Summary() + L"\r\n";
+            const zorro::ArchiveOutcome a = zorro::ArchiveFiles(
+                fs::path(archiveDir), zorro::ArchiveFolderName(startStamp, opt.command, rc.script, rc.asset, rc.period),
+                changedFiles, context);
+            archiveFolder = zorro::ArchiveColumnValue(a);
+            if (!a.folder.empty()) {
+                ctx.log.Info(L"    Archivé dans " + a.folder.wstring() + L" : " +
+                             (a.copied.empty() ? std::wstring(L"aucun fichier de Zorro mis à jour, contexte seul")
+                                               : std::to_wstring(a.copied.size()) + L" fichier(s) (" + Join(a.copied, L", ") + L")"));
+            }
+            // -action : une action n'écrit pas forcément de fichier au nom du script ; pas d'avertissement.
+            if (a.copied.empty() && a.error.empty() && result.ok && opt.command.rfind(L"action", 0) != 0)
+                ctx.log.Warning(L"    Aucun fichier de " + rc.script + L" mis à jour dans les dossiers Log (et Data) de Zorro.");
+            archiveError = a.error;
+        }
+    }
+
+    // Archive incomplète (décision du demandeur) : simple avertissement, le calcul garde son
+    // issue ; la colonne Archive du CSV le signale (« (incomplète) » ou « ÉCHEC : … »).
+    if (!archiveError.empty()) {
+        if (result.ok) ctx.log.Warning(L"    Archivage incomplet (le calcul reste réussi) : " + archiveError);
+        else ctx.log.Error(L"    Archivage incomplet : " + archiveError);
+    }
+
     // Fichier de résultats (-results).
     const std::wstring resultsFile = ctx.Setting(L"results");
     if (!resultsFile.empty()) {
@@ -858,16 +973,18 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         row.durationSeconds = std::to_wstring(static_cast<long long>(elapsed + 0.5));
         row.script = rc.script; row.asset = rc.asset; row.period = rc.period;
         row.slider1 = rc.slider1; row.slider2 = rc.slider2; row.slider3 = rc.slider3; row.account = rc.account;
-        if (csvStatus.empty()) row.perf = perf; // sans suivi : aucune performance
+        if (csvStatus.empty()) { row.perf = perf; row.report = reportValues; } // sans suivi : aucune performance
+        row.archive = archiveFolder;
         row.message = result.message;
         std::wstring writeError;
         if (!zorro::AppendResult(fs::path(resultsFile), row, writeError)) {
-            if (result.ok) return ActionResult::Failure(label + L" réussi, mais résultat non enregistré : " + writeError);
-            ctx.log.Error(L"    Résultat non enregistré : " + writeError);
+            if (result.ok) result = ActionResult::Failure(label + L" réussi, mais résultat non enregistré : " + writeError);
+            else ctx.log.Error(L"    Résultat non enregistré : " + writeError);
         } else {
             ctx.log.Info(L"    Résultat ajouté à " + resultsFile);
         }
     }
+
     return result;
 }
 
@@ -1121,7 +1238,9 @@ void RegisterZorroActions(Registry& r)
         s.details =
             L"    Positionnel : s'applique aux calculs placés après lui. Colonnes : date, commande,\n"
             L"    statut, durée, script, actif, Period, Slider1-3, compte, Profit, MI, DD, Capital,\n"
-            L"    Trades, WinRate, Avg, Bars, CAGR, PF, SR, UI, R2, message. Séparateur « ; »,\n"
+            L"    Trades, WinRate, Avg, Bars, CAGR, PF, SR, UI, R2, puis, après un Test, 30 valeurs\n"
+            L"    du rapport de Zorro (Log\\<script>.txt : coûts, gains et pertes bruts, ROI,\n"
+            L"    Sortino...), le dossier d'archive (-archive) et le message. Séparateur « ; »,\n"
             L"    virgule décimale (tableur français). Créé avec en-tête ; un fichier existant\n"
             L"    aux colonnes différentes est refusé.";
         s.minArgs = s.maxArgs = 1;
@@ -1129,6 +1248,25 @@ void RegisterZorroActions(Registry& r)
         s.run = [](Context& c, const Args& a) {
             c.settings[L"results"] = Trim(a[0]);
             return ActionResult::Success(L"résultats ajoutés à " + Trim(a[0]));
+        };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"archive"; s.category = runs; s.syntax = L"-archive <dossier>";
+        s.summary = L"Copie les fichiers écrits par Zorro à chaque -test/-train/-action suivant dans ce dossier.";
+        s.details =
+            L"    Positionnel : s'applique aux calculs placés après lui. Pour chaque calcul, un\n"
+            L"    sous-dossier AAAAMMJJ-HHMMSS_commande_script_actif_Pperiode reçoit contexte.txt\n"
+            L"    (réglages, issue, résultat) et les fichiers du dossier Log de Zorro dont le nom\n"
+            L"    commence par le script, nouveaux ou modifiés pendant le calcul (rapport...) ;\n"
+            L"    pour -train, aussi ceux du dossier Data (paramètres entraînés). Dossier relatif :\n"
+            L"    au dossier courant. Rien n'est jamais supprimé ni écrasé.";
+        s.minArgs = s.maxArgs = 1;
+        s.validate = [](const Args& a) { return zorro::ValidateArchivePath(a[0]); };
+        s.run = [](Context& c, const Args& a) {
+            c.settings[L"archive"] = Trim(a[0]);
+            return ActionResult::Success(L"archivage activé vers " + Trim(a[0]) + L" (calculs suivants)");
         };
         r.Add(s);
     }

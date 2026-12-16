@@ -2,6 +2,7 @@
 
 #include "TestFramework.h"
 #include "../src/Zorro/Performance.h"
+#include "../src/Zorro/Report.h"
 
 #include <filesystem>
 #include <fstream>
@@ -110,9 +111,9 @@ TEST(Perf_LigneLanceeSansSuivi)
     r.message = L"Action Chart lancée, sans suivi";
     std::wstring line = ResultsLine(r);
     CHECK(line.find(L"\"LANCÉE SANS SUIVI\"") != std::wstring::npos);
-    // Les 13 colonnes de performance sont vides entre « Compte » et « Message ».
+    // Les colonnes de performance, du rapport et d'archive sont vides entre « Compte » et « Message ».
     std::wstring expected = L"\"Demo\"";
-    for (size_t i = 0; i < PerformanceKeys().size(); ++i) expected += L";\"\"";
+    for (size_t i = 0; i < PerformanceKeys().size() + ReportColumns().size() + 1; ++i) expected += L";\"\"";
     expected += L";\"Action Chart";
     CHECK(line.find(expected) != std::wstring::npos);
 }

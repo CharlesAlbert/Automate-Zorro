@@ -356,3 +356,37 @@ compilateur par `-version`).
 - Compilée avec VS 2026 sans reciblage : après ouverture puis fermeture de la solution,
   `git status` ne montre ni `.sln` ni `.vcxproj` modifié.
 - `-version` : « AutomateZorro 2.0.0-alpha.8 (MSVC 19.52.37029) » (outils v145).
+
+## Essai du rapport complet et de -archive (version 2.0.0-alpha.9)
+
+Précautions habituelles : **Account sur Demo**, aucun script en cours. Utiliser un **nouveau**
+fichier CSV (les colonnes ont changé : un ancien `Essais.csv` est refusé).
+
+```powershell
+.\AutomateZorro.exe --% -archive Archives -results Rapport.csv -select CA_Swing_SRD -period 60 -test 120 -period 240 -test 120 -period 60
+```
+
+Attendu :
+
+1. Pour chaque Test : « Rapport lu : …\Log\CA_Swing_SRD.txt (… valeur(s)) », puis « Archivé
+   dans Archives\AAAAMMJJ-HHMMSS_test_CA_Swing_SRD_AC_P60 : n fichier(s) (CA_Swing_SRD.txt…) ».
+2. `Rapport.csv` dans le tableur : 2 lignes ; `Bar_period` vaut « 1 hour » dans les deux
+   (le script fixe BarPeriod à 60), `Version_Zorro` « 3.112 », `Gain_brut_$`, `Commission_$`,
+   `Sortino`… remplis ; colonne `Archive` avec le chemin du sous-dossier.
+3. Dans chaque sous-dossier : `contexte.txt` et les fichiers du script réécrits par le Test,
+   pas ceux du Test précédent restés intacts.
+4. Facultatif, avec un script qui ne passe aucun trade (comme `CA_Controle_Stoch`) :
+   « Rapport lu … » puis « (rapport sans statistiques de trades : aucun trade pendant le
+   Test ?) » ; seules les premières colonnes du rapport sont remplies.
+
+Le dossier `Archives` et les CSV restent sur la VM : ne pas les versionner.
+
+### Résultat de l'essai (16/12/2026, version 2.0.0-alpha.9, Zorro 3.112, compte Demo)
+
+- Premier essai : rapport « non mis à jour » et archives réduites à `contexte.txt`. Zorro64.exe
+  est dans `<Zorro>\Zorro64\`, qui n'a pas de dossier `Log` ; Zorro écrit dans `<Zorro>\Log`.
+  Corrigé : `Log` et `Data` sont cherchés dans le dossier de l'exe et dans son parent.
+- Second essai, même commande : « Dossiers de Zorro surveillés : <Zorro>\Log ». Pour chaque
+  Test (Period 60 puis 240) : « Rapport lu : <Zorro>\Log\CA_Swing_SRD.txt (33 valeur(s)) »,
+  puis « Archivé dans Archives\AAAAMMJJ-HHMMSS_test_CA_Swing_SRD_AC_P60 : 2 fichier(s)
+  (CA_Swing_SRD.htm, CA_Swing_SRD.txt) » ; 8 actions réussies, 2 lignes dans le CSV.

@@ -61,6 +61,8 @@ jobs:
           Expect 0 '-dry-run -results essais.csv -test'
           Expect 3 '-dry-run -wait 0 -action History'
           Expect 3 '-results essais.txt'
+          Expect 0 '-dry-run -archive Archives -test'
+          Expect 3 '-archive "a*b"'
           Expect 3 '-action "[Autre]"'
           Expect 3 '-action History, 0'
 

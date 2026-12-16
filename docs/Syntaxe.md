@@ -167,11 +167,73 @@ AutomateZorro.exe -results Essais.csv -select CA_Swing_SRD -test -period 240 -te
 ```
 
 Colonnes : `Date;Commande;Statut;Duree_s;Script;Actif;Period;Slider1;Slider2;Slider3;Compte;`
-`Profit_$;MI_$;DD_%;Capital_$;Trades;WinRate_%;Avg_p;Bars;CAGR_%;PF;SR;UI_%;R2;Message`
-(l'unité est dans l'en-tête, les valeurs sont écrites sans unité ; `p` : pips). Séparateur `;` et
-virgule décimale (ouverture directe dans un tableur français), UTF-8 avec BOM. Le fichier est
-créé avec son en-tête ; un fichier existant dont l'en-tête diffère est refusé. Un calcul en
-échec est aussi enregistré (statut `ÉCHEC`, message).
+`Profit_$;MI_$;DD_%;Capital_$;Trades;WinRate_%;Avg_p;Bars;CAGR_%;PF;SR;UI_%;R2;`, puis les
+colonnes du rapport complet (ci-dessous), `Archive` (sous-dossier de `-archive`, vide sinon) et
+`Message`. L'unité est dans l'en-tête, les valeurs sont écrites sans unité (`p` : pips).
+Séparateur `;` et virgule décimale (ouverture directe dans un tableur français), UTF-8 avec
+BOM. Le fichier est créé avec son en-tête ; un fichier existant dont l'en-tête diffère est
+refusé (un fichier créé par la version 2.0.0-alpha.8 ou antérieure : en prendre un nouveau).
+Un calcul en échec est aussi enregistré (statut `ÉCHEC`, message).
+
+### Rapport complet (Log\<script>.txt)
+
+Après un `-test` terminé, AutomateZorro lit le rapport de performance que Zorro écrit dans
+`Log\<script>.txt` (dossier de l'exécutable de Zorro ou son parent), **s'il a été réécrit
+pendant ce Test** (date ou taille
+changée) ; sinon, avertissement et colonnes vides. Le journal indique « Rapport lu : … ».
+
+- Les indicateurs de la synthèse absents des messages (le script n'affiche pas toujours les
+  lignes `Loss … MI …`) sont repris du rapport ; ceux des messages ont priorité.
+- Colonnes ajoutées au CSV : `Version_Zorro` (titre du rapport), `Bar_period` (période
+  réellement utilisée, ex. « 1 hour » : un script qui fixe BarPeriod s'y voit), `Periode_test`,
+  `Capital_investi_$`, `Gain_brut_$`, `Perte_brute_$`, `Profit_an_$`, `DD_max_$`, `MAE_$`,
+  `Temps_baisse_%`, `Baisse_max` (texte de Zorro), `Marge_max_$`, `Risque_max_$`, `Volume_$`,
+  `Spread_$`, `Slippage_$`, `Rollover_$`, `Commission_$`, `Trades_an`, `Gain_max_$`,
+  `Perte_max_$`, `Trade_moyen_$`, `Barres_max`, `Temps_marche_%`, `Trades_ouverts_max`,
+  `Pertes_suite_max`, `ROI_%`, `PRR`, `Reward_Risk`, `Sortino`.
+- Sans trade, Zorro n'écrit que l'en-tête du rapport : seules les premières colonnes sont
+  remplies.
+- Le tableau mensuel et l'analyse de portefeuille ne sont pas lus ; le fichier entier est
+  conservé par `-archive`.
+- `-train` et `-action` ne lisent pas de rapport : colonnes vides.
+
+### Archivage des fichiers de Zorro (-archive)
+
+`-archive <dossier>` (positionnel) conserve, pour chaque `-test`, `-train` ou `-action` placé
+après lui, les fichiers que Zorro a écrits pendant le calcul. Sinon le Test suivant les écrase.
+
+```bat
+AutomateZorro.exe -archive Archives -results Essais.csv -test -period 240 -test
+```
+
+Chaque calcul reçoit un sous-dossier `AAAAMMJJ-HHMMSS_commande_script_actif_Pperiode`
+(exemple : `20261216-151154_test_CA_Swing_SRD_AC_P60`) contenant :
+
+- `contexte.txt` : date, commande, issue, script, actif, Period, sliders, compte, dossier de
+  Zorro, version d'AutomateZorro et résultat chiffré ;
+- les fichiers du dossier `Log` de Zorro dont le nom est celui du script, seul ou suivi de
+  `.` ou `_` (`CA_Swing_SRD.txt`, `CA_Swing_SRD_pnl.csv`…), nouveaux ou modifiés (date ou
+  taille) par rapport au relevé fait juste avant le lancement : un fichier laissé par le
+  calcul précédent et non réécrit n'est pas repris (sur un disque FAT/exFAT, aux dates à
+  2 s près, une réécriture à taille égale dans la même tranche de 2 s passerait inaperçue) ;
+- pour `-train`, de même ceux du dossier `Data` (paramètres entraînés), préfixés `Data_` si
+  leur nom existe déjà.
+
+Pour `-action`, le filtre porte aussi sur le script affiché ; une action (Download,
+Chart…) n'écrit pas forcément de fichier à ce nom : l'archive contient alors souvent
+`contexte.txt` seul, sans avertissement. Le préfixe est large : un script `CA` reprend aussi
+les fichiers `CA_…` d'un autre script, s'ils sont modifiés pendant le calcul (cas d'un autre
+calcul lancé en parallèle).
+
+Les dossiers `Log` et `Data` sont cherchés dans le dossier de l'exécutable de Zorro et dans
+son parent (sur la VM, `Zorro64.exe` est dans `<Zorro>\Zorro64\` et écrit dans `<Zorro>\Log`). Un dossier relatif part du dossier courant.
+Rien n'est supprimé ni écrasé : deux calculs dans la même seconde donnent un suffixe `-2`.
+Aucun fichier mis à jour : avertissement et `contexte.txt` seul. Une copie impossible ou un
+dossier impossible à créer donne un **simple avertissement** (décision du demandeur) : le
+calcul garde son issue, son statut dans le CSV et le code de sortie. La colonne `Archive` du
+CSV le signale : `<dossier> (incomplète)`, ou `ÉCHEC : <motif>` si le dossier n'a pas pu être
+créé.
+Ces fichiers restent sur la VM : ils ne doivent pas être versionnés dans le dépôt public.
 
 ## Liste Action (-action)
 

@@ -44,6 +44,8 @@ struct ResultRow {
     std::wstring date, command, status, durationSeconds;
     std::wstring script, asset, period, slider1, slider2, slider3, account;
     Performance perf;
+    std::vector<std::wstring> report; // une valeur par colonne de ReportColumns() (Report.h), ou vide
+    std::wstring archive;             // sous-dossier de -archive, vide sans archivage
     std::wstring message;
 };
 
