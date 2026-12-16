@@ -78,6 +78,26 @@ L'exécutable lit la ligne brute (`GetCommandLineW`), sans passer par `argv`.
 
   Le jeton `--%` est retiré par PowerShell avant l'appel.
 
+## Réglages de Zorro (-select, -asset, -slider)
+
+```bat
+AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -status
+```
+
+- Le nom doit correspondre exactement à une entrée de la liste (casse et espaces de bord
+  ignorés). Pas de sélection approximative : une faute donne une erreur avec suggestion.
+- Les entrées spéciales entre crochets (`[Change Folder]`, `[New Script]`…) ouvrent un
+  dialogue dans Zorro : elles sont refusées dès la validation (code 3).
+- `-slider <n>, <position>` : `n` vaut 1, 2 ou 3 ; la position est en unités du curseur
+  (plage donnée par `-status`). La valeur affichée par Zorro est relue et journalisée.
+- Garde-fous vérifiés juste avant d'écrire : fenêtre redétectée, contrôle visible et actif,
+  Zorro au repos (boutons Test, Train et Trade sur leur libellé de repos), liste lue en entier.
+  Au moindre doute, la commande échoue sans rien modifier.
+- Aucun clic n'est envoyé : la sélection est faite par message, puis Zorro reçoit les mêmes
+  notifications qu'après une sélection à la souris (`CBN_SELCHANGE`, `CBN_SELENDOK` ;
+  `TB_THUMBPOSITION`, `TB_ENDTRACK`). L'état est ensuite relu : s'il diffère, échec.
+- Si la valeur est déjà la bonne, rien n'est envoyé à Zorro.
+
 ## Données sensibles
 
 Aucun mot de passe ne doit figurer sur la ligne de commande, qui reste visible dans la

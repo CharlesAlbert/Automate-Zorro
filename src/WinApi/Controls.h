@@ -60,4 +60,27 @@ struct ButtonState {
 };
 ButtonState ReadButtonCheck(std::uintptr_t hwnd);
 
+// ---------------------------------------------------------------------------
+// Écriture (contrôles réversibles uniquement : listes de choix et curseurs).
+// Ces fonctions n'envoient aucun clic : elles reproduisent les messages qu'une
+// sélection à la souris produit, puis l'appelant relit l'état pour vérifier.
+
+// CB_SETCURSEL. Ne notifie pas la fenêtre parente.
+MessageResult SetComboSelection(std::uintptr_t combo, int index);
+
+// Notifie la fenêtre parente d'un changement de sélection, comme une sélection
+// à la souris : WM_COMMAND CBN_SELCHANGE puis CBN_SELENDOK.
+MessageResult NotifyComboSelection(std::uintptr_t parent, int controlId, std::uintptr_t combo, unsigned timeoutMs);
+
+// TBM_SETPOS (avec redessin). Ne notifie pas la fenêtre parente.
+MessageResult SetTrackBarPosition(std::uintptr_t trackBar, long position);
+
+// Notifie la fenêtre parente comme un déplacement à la souris :
+// WM_HSCROLL (ou WM_VSCROLL si vertical) TB_THUMBPOSITION puis TB_ENDTRACK.
+MessageResult NotifyTrackBarPosition(std::uintptr_t parent, std::uintptr_t trackBar, long position, bool vertical,
+                                     unsigned timeoutMs);
+
+// Style TBS_VERT.
+bool IsVerticalTrackBar(unsigned long style);
+
 } // namespace az::win

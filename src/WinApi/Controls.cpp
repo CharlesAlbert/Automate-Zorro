@@ -118,4 +118,38 @@ ButtonState ReadButtonCheck(std::uintptr_t hwnd)
     return s;
 }
 
+MessageResult SetComboSelection(std::uintptr_t combo, int index)
+{
+    MessageResult r = SendMessageSafe(combo, CB_SETCURSEL, static_cast<std::uintptr_t>(index), 0);
+    if (r.ok && r.value != index) { r.ok = false; r.error = ERROR_INVALID_INDEX; }
+    return r;
+}
+
+MessageResult NotifyComboSelection(std::uintptr_t parent, int controlId, std::uintptr_t combo, unsigned timeoutMs)
+{
+    const auto lp = static_cast<std::intptr_t>(combo);
+    const auto id = static_cast<WORD>(controlId);
+    MessageResult r = SendMessageSafe(parent, WM_COMMAND, MAKEWPARAM(id, CBN_SELCHANGE), lp, timeoutMs);
+    if (!r.ok) return r;
+    return SendMessageSafe(parent, WM_COMMAND, MAKEWPARAM(id, CBN_SELENDOK), lp, timeoutMs);
+}
+
+MessageResult SetTrackBarPosition(std::uintptr_t trackBar, long position)
+{
+    return SendMessageSafe(trackBar, TBM_SETPOS, TRUE, static_cast<std::intptr_t>(position));
+}
+
+MessageResult NotifyTrackBarPosition(std::uintptr_t parent, std::uintptr_t trackBar, long position, bool vertical,
+                                     unsigned timeoutMs)
+{
+    const unsigned msg = vertical ? WM_VSCROLL : WM_HSCROLL;
+    const auto lp = static_cast<std::intptr_t>(trackBar);
+    const auto pos = static_cast<WORD>(static_cast<short>(position));
+    MessageResult r = SendMessageSafe(parent, msg, MAKEWPARAM(TB_THUMBPOSITION, pos), lp, timeoutMs);
+    if (!r.ok) return r;
+    return SendMessageSafe(parent, msg, MAKEWPARAM(TB_ENDTRACK, 0), lp, timeoutMs);
+}
+
+bool IsVerticalTrackBar(unsigned long style) { return (style & TBS_VERT) != 0; }
+
 } // namespace az::win

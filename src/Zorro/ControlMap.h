@@ -39,7 +39,7 @@ constexpr int Image1026 = 1026;  // Static SS_BITMAP au-dessus de 1025 (barre pr
 //  - Action (1023) : sélectionner un élément LANCE la commande (History, Download, Compile to Exe,
 //    Launch TWS...). Ne jamais la modifier sans commande dédiée et protégée.
 //  - Script (1031) : les entrées « [Change Folder] » et « [New Script] » ouvrent des dialogues ;
-//    -select devra les refuser.
+//    -select les refuse (IsSpecialComboItem).
 //  - Period (1053) : curseur 1..19, la position 11 affiche 60 : échelle de valeurs prédéfinies.
 
 // Rôle connu d'un contrôle enfant direct de la fenêtre principale, ou chaîne vide.

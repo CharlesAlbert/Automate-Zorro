@@ -6,8 +6,10 @@
 #include "../WinApi/System.h"
 #include "../WinApi/WindowDiscovery.h"
 #include "../Zorro/ControlMap.h"
+#include "../Zorro/WriteRules.h"
 #include "../Zorro/ZorroTarget.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -360,6 +362,169 @@ ActionResult Find(Context& ctx, const Args&)
                                  win::HandleText(w.handle) + L", classe " + w.className);
 }
 
+// ---------------------------------------------------------------------------
+// Réglages réversibles : -select, -asset, -slider.
+//
+// Garde-fous communs, vérifiés juste avant d'écrire :
+//  - fenêtre redétectée, contrôle présent, visible et actif ;
+//  - Zorro au repos : les boutons Test, Train et Trade affichent leur libellé de repos ;
+//  - liste lue en entier (sinon refus) ; entrées spéciales [..] jamais sélectionnées ;
+//  - relecture après écriture : l'état affiché doit être celui demandé.
+// Aucun clic n'est envoyé ; seules les notifications d'une sélection à la souris le sont.
+
+constexpr double kSettleSeconds = 0.3; // laisse Zorro traiter la notification avant la relecture
+
+struct LiveWindow {
+    zorro::Target target;
+    std::map<int, win::WindowInfo> byId; // enfants directs de la fenêtre principale
+};
+
+std::optional<LiveWindow> Locate(Context& ctx, ActionResult& failure)
+{
+    auto t = RequireTarget(ctx, failure);
+    if (!t) return std::nullopt;
+    LiveWindow lw{ *t, {} };
+    const auto root = t->mainWindow.handle;
+    for (const auto& w : win::ChildWindows(root))
+        if (w.parent == root && w.controlId > 0 && !lw.byId.count(w.controlId)) lw.byId.emplace(w.controlId, w);
+    return lw;
+}
+
+const win::WindowInfo* Usable(const LiveWindow& lw, int controlId, const std::wstring& name, const std::wstring& cls,
+                              ActionResult& failure)
+{
+    auto it = lw.byId.find(controlId);
+    if (it == lw.byId.end() || !IEquals(it->second.className, cls)) {
+        failure = ActionResult::Failure(name + L" (ID " + std::to_wstring(controlId) + L") introuvable dans la fenêtre Zorro.");
+        return nullptr;
+    }
+    if (!it->second.visible) { failure = ActionResult::Failure(name + L" est invisible : modification refusée."); return nullptr; }
+    if (!it->second.enabled) { failure = ActionResult::Failure(name + L" est inactif : modification refusée."); return nullptr; }
+    return &it->second;
+}
+
+// Zorro au repos ? Au moindre doute (bouton absent ou illisible), refus.
+std::optional<std::wstring> NotIdle(const LiveWindow& lw)
+{
+    namespace zid = zorro::id;
+    const std::pair<int, const wchar_t*> buttons[] = { { zid::Test, L"Test" }, { zid::Train, L"Train" }, { zid::Trade, L"Trade" } };
+    for (const auto& [id, label] : buttons) {
+        auto it = lw.byId.find(id);
+        if (it == lw.byId.end()) return std::wstring(L"bouton ") + label + L" introuvable : état de Zorro inconnu.";
+        std::wstring err;
+        auto text = win::ReadControlText(it->second.handle, &err);
+        if (!text) return std::wstring(L"bouton ") + label + L" illisible (" + err + L") : état de Zorro inconnu.";
+        if (auto busy = zorro::BusyReason(label, *text)) return busy;
+    }
+    return std::nullopt;
+}
+
+unsigned NotifyTimeoutMs(const Context& ctx)
+{
+    double ms = ctx.timeoutSeconds * 1000.0;
+    return static_cast<unsigned>(std::clamp(ms, 1000.0, 60000.0));
+}
+
+std::wstring Uncertain(const std::wstring& what, const win::MessageResult& r)
+{
+    return what + L" : " + win::DescribeFailure(r) + L". État incertain : vérifier avec -status.";
+}
+
+ActionResult SelectInCombo(Context& ctx, int controlId, const std::wstring& listName, const std::wstring& what,
+                           const std::wstring& wanted)
+{
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const win::WindowInfo* combo = Usable(*lw, controlId, L"La liste " + listName, L"ComboBox", failure);
+    if (!combo) return failure;
+    if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Modification refusée.");
+
+    win::ComboState before = win::ReadCombo(combo->handle, kMaxComboItems);
+    if (!before.error.empty()) return ActionResult::Failure(L"lecture de la liste " + listName + L" : " + before.error);
+    if (before.truncated)
+        return ActionResult::Failure(L"la liste " + listName + L" compte " + std::to_wstring(before.count) +
+                                     L" entrées, au-delà de la limite de lecture : refus par prudence.");
+    zorro::ItemMatch m = zorro::MatchComboItem(before.items, wanted, what);
+    if (m.index < 0) return ActionResult::Failure(m.error);
+    const std::wstring& target = before.items[static_cast<size_t>(m.index)];
+    if (m.index == before.selected) return ActionResult::Success(listName + L" déjà sur « " + target + L" » : rien à faire");
+
+    ctx.log.Info(L"    " + listName + L" : « " + before.selectedText + L" » -> « " + target + L" »");
+    win::MessageResult set = win::SetComboSelection(combo->handle, m.index);
+    if (!set.ok) return ActionResult::Failure(Uncertain(L"sélection refusée par la liste " + listName, set));
+    win::MessageResult notify = win::NotifyComboSelection(lw->target.mainWindow.handle, controlId, combo->handle, NotifyTimeoutMs(ctx));
+    if (!notify.ok) return ActionResult::Failure(Uncertain(L"Zorro n'a pas traité le changement de " + listName, notify));
+
+    if (ctx.sleep) ctx.sleep(kSettleSeconds);
+    win::ComboState after = win::ReadCombo(combo->handle, kMaxComboItems);
+    if (!after.error.empty()) return ActionResult::Failure(L"relecture de la liste " + listName + L" : " + after.error);
+    if (after.selected != m.index || after.selectedText != target)
+        return ActionResult::Failure(L"Zorro n'a pas conservé la sélection : la liste " + listName + L" affiche « " +
+                                     after.selectedText + L" » au lieu de « " + target + L" ».");
+    return ActionResult::Success(listName + L" = « " + target + L" »");
+}
+
+struct SliderIds { int label, track, edit; };
+
+SliderIds SliderControls(int number)
+{
+    namespace zid = zorro::id;
+    if (number == 1) return { zid::Slider1Label, zid::Slider1, zid::Slider1Edit };
+    if (number == 2) return { zid::Slider2Label, zid::Slider2, zid::Slider2Edit };
+    return { zid::Slider3Label, zid::Slider3, zid::Slider3Edit };
+}
+
+ActionResult SetSlider(Context& ctx, const Args& a)
+{
+    std::wstring error;
+    auto req = zorro::ParseSliderArgs(a, error);
+    if (!req) return ActionResult::Failure(error);
+    const SliderIds ids = SliderControls(req->number);
+    const std::wstring name = L"Slider" + std::to_wstring(req->number);
+
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const win::WindowInfo* track = Usable(*lw, ids.track, L"Le curseur " + name, L"msctls_trackbar32", failure);
+    if (!track) return failure;
+    if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Modification refusée.");
+
+    auto readText = [&](int id) -> std::wstring {
+        auto it = lw->byId.find(id);
+        if (it == lw->byId.end()) return L"<absent>";
+        auto t = win::ReadControlText(it->second.handle);
+        return t ? *t : L"<illisible>";
+    };
+    const std::wstring label = readText(ids.label);
+
+    win::TrackBarState before = win::ReadTrackBar(track->handle);
+    if (!before.ok) return ActionResult::Failure(L"lecture du curseur " + name + L" : " + before.error);
+    if (req->position < before.minimum || req->position > before.maximum)
+        return ActionResult::Failure(L"position " + std::to_wstring(req->position) + L" hors de la plage du curseur " + name +
+                                     L" (« " + label + L" ») : " + std::to_wstring(before.minimum) + L".." +
+                                     std::to_wstring(before.maximum) + L".");
+    if (req->position == before.position)
+        return ActionResult::Success(name + L" (« " + label + L" ») déjà en position " + std::to_wstring(req->position) +
+                                     L", valeur affichée " + readText(ids.edit) + L" : rien à faire");
+
+    ctx.log.Info(L"    " + name + L" (« " + label + L" ») : position " + std::to_wstring(before.position) + L" -> " +
+                 std::to_wstring(req->position) + L" (valeur affichée avant : " + readText(ids.edit) + L")");
+    win::MessageResult set = win::SetTrackBarPosition(track->handle, req->position);
+    if (!set.ok) return ActionResult::Failure(Uncertain(L"positionnement du curseur " + name, set));
+    win::MessageResult notify = win::NotifyTrackBarPosition(lw->target.mainWindow.handle, track->handle, req->position,
+                                                            win::IsVerticalTrackBar(track->style), NotifyTimeoutMs(ctx));
+    if (!notify.ok) return ActionResult::Failure(Uncertain(L"Zorro n'a pas traité le déplacement de " + name, notify));
+
+    if (ctx.sleep) ctx.sleep(kSettleSeconds);
+    win::TrackBarState after = win::ReadTrackBar(track->handle);
+    if (!after.ok) return ActionResult::Failure(L"relecture du curseur " + name + L" : " + after.error);
+    if (after.position != req->position)
+        return ActionResult::Failure(L"Zorro n'a pas conservé la position : " + name + L" est en " +
+                                     std::to_wstring(after.position) + L" au lieu de " + std::to_wstring(req->position) + L".");
+    return ActionResult::Success(name + L" = position " + std::to_wstring(req->position) + L", valeur affichée " + readText(ids.edit));
+}
+
 } // namespace
 
 void RegisterZorroActions(Registry& r)
@@ -413,6 +578,49 @@ void RegisterZorroActions(Registry& r)
             L"    liste des messages n'est pas lu (seul le nombre de lignes l'est).";
         s.maxArgs = 1;
         s.run = Inspect;
+        r.Add(s);
+    }
+    const std::wstring settings = L"3. Réglages Zorro (réversibles)";
+    {
+        CommandSpec s;
+        s.name = L"select"; s.category = settings; s.syntax = L"-select <script>";
+        s.summary = L"Choisit le script dans la liste Script de Zorro.";
+        s.details =
+            L"    Nom exact, insensible à la casse (guillemets si espaces). Les entrées spéciales\n"
+            L"    [Change Folder] et [New Script] sont refusées. Refus si Zorro est occupé\n"
+            L"    (bouton Test, Train ou Trade hors repos). La sélection est relue après écriture.";
+        s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"script"); };
+        s.run = [](Context& c, const Args& a) { return SelectInCombo(c, zorro::id::Script, L"Script", L"script", a[0]); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"asset"; s.category = settings; s.syntax = L"-asset <actif>";
+        s.summary = L"Choisit l'actif dans la liste Asset de Zorro (ex. EUR/USD).";
+        s.details =
+            L"    Mêmes règles que -select : nom exact, entrées [..] refusées, Zorro au repos,\n"
+            L"    relecture après écriture.";
+        s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"actif"); };
+        s.run = [](Context& c, const Args& a) { return SelectInCombo(c, zorro::id::Asset, L"Asset", L"actif", a[0]); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"slider"; s.category = settings; s.syntax = L"-slider <1|2|3>, <position>";
+        s.summary = L"Place le curseur Slider1, 2 ou 3 de Zorro sur une position.";
+        s.details =
+            L"    La position est en unités du curseur (plage affichée par -status) ; la valeur\n"
+            L"    affichée par Zorro est relue et journalisée. Refus si le curseur est invisible,\n"
+            L"    inactif, si la position est hors plage ou si Zorro est occupé.";
+        s.minArgs = s.maxArgs = 2; s.modifiesZorro = true;
+        s.validate = [](const Args& a) -> std::optional<std::wstring> {
+            std::wstring e;
+            if (!zorro::ParseSliderArgs(a, e)) return e;
+            return std::nullopt;
+        };
+        s.run = SetSlider;
         r.Add(s);
     }
 }

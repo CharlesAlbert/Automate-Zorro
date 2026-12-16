@@ -9,9 +9,9 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.3. Socle C++, diagnostic en lecture seule validé sur la VM, configuration .ini.**
-> Aucune commande ne modifie encore Zorro. Les actions (sélection de stratégie,
-> curseurs, Test/Train…) viendront après la validation de l'inventaire natif sur la VM.
+> **État : 2.0.0-alpha.4. Diagnostic validé sur la VM ; premiers réglages réversibles à valider.**
+> `-select`, `-asset` et `-slider` modifient l'interface de Zorro (sans clic) et relisent
+> le résultat. Aucune commande ne lance encore Test, Train ou Trade.
 
 ## Commandes disponibles
 
@@ -26,6 +26,9 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | `-find` | Localise la fenêtre principale de Zorro |
 | `-status` | État des contrôles connus |
 | `-inspect [dir]` | Inventaire complet JSON/CSV/TXT, données sensibles masquées |
+| `-select <script>` | Choisit le script (entrées `[Change Folder]`, `[New Script]` refusées) |
+| `-asset <actif>` | Choisit l'actif |
+| `-slider <1\|2\|3>, <position>` | Place un des curseurs Slider1-3 |
 
 Grammaire complète : [docs/Syntaxe.md](docs/Syntaxe.md).
 Configuration (`<nom de l'exe>.ini` du dossier courant, droits `[Trade]`) :
@@ -82,6 +85,8 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.4** : réglages réversibles `-select`, `-asset`, `-slider`, avec garde-fous
+  (Zorro au repos, contrôle visible et actif, entrées spéciales refusées) et relecture.
 - **2.0.0-alpha.3** : inventaire validé sur la VM ; type de compte lu dans la liste Account ;
   critère de compte retiré des sections `[Trade]`.
 - **2.0.0-alpha.2** : configuration `.ini` (analyseur UTF-8 strict, options, sections `[Trade]`),

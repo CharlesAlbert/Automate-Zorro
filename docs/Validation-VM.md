@@ -85,3 +85,43 @@ Essai réalisé par le demandeur : `-find`, `-status`, `-inspect`.
 
 Les fichiers produits ne sont pas versionnés (dépôt public) : ils contiennent la liste des
 scripts du demandeur.
+
+## Essai des réglages réversibles (version 2.0.0-alpha.4)
+
+Ces commandes **modifient** l'interface de Zorro. Avant l'essai :
+- passer la liste **Account sur Demo** à la main (lors de l'inventaire, elle était sur Real) ;
+- noter le script, l'actif et les curseurs en cours pour pouvoir les remettre ;
+- aucun script ne doit tourner.
+
+Dans cmd.exe, remplacer `<script>` et `<actif>` par des entrées réelles des listes
+(données par `-status` ou `-inspect`) :
+
+```bat
+AutomateZorro.exe -dry-run -select <script> -asset <actif> -slider 1, 50
+AutomateZorro.exe -select "[New Script]"
+AutomateZorro.exe -slider 1, 500
+AutomateZorro.exe -status -select <script> -status
+AutomateZorro.exe -select <script>
+AutomateZorro.exe -asset <actif> -status
+AutomateZorro.exe -slider 1, 50 -status
+```
+
+Résultats attendus :
+1. plan de 3 actions marquées « agit sur Zorro », rien n'est modifié ;
+2. refus dès la validation (entrée spéciale), code 3, rien n'est modifié ;
+3. refus « hors de la plage » si le script courant n'a pas de curseur aussi large, code 2 ;
+4. le script change dans Zorro ; le second `-status` le confirme ;
+5. « déjà sur … : rien à faire » ;
+6. l'actif change ;
+7. le curseur se déplace, la valeur affichée est journalisée.
+
+À observer dans Zorro et à me signaler :
+- [ ] après `-select`, Zorro réagit **comme après un choix à la souris** (libellés des
+      curseurs mis à jour, message éventuel dans la fenêtre) ;
+- [ ] en cliquant **Test** à la main ensuite, Zorro lance bien le script choisi par l'automate,
+      et non le précédent ;
+- [ ] après `-slider`, la valeur affichée correspond à la position (ou noter la relation
+      position/valeur) et le script en tient compte au Test suivant ;
+- [ ] aucun dialogue ne s'est ouvert, aucune commande de la liste Action n'a été lancée ;
+- [ ] pendant un Test lancé à la main, `-select <script>` est refusé (« Zorro semble occupé ») :
+      noter le libellé affiché par le bouton Test pendant le calcul.
