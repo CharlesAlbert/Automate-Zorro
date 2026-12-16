@@ -9,7 +9,7 @@ ou ne modifie quoi que ce soit dans Zorro.
 Deux possibilités :
 - **GitHub Actions** : dépôt > onglet *Actions* > dernière exécution réussie de *Build*
   > artefact `AutomateZorro-x64-...` (un ZIP contenant `AutomateZorro.exe`) ;
-- **Visual Studio 2022** : ouvrir `AutomateZorro.sln`, configuration `Release | x64`,
+- **Visual Studio 2022 ou 2026** : ouvrir `AutomateZorro.sln`, configuration `Release | x64`,
   *Générer*. L'exe est produit dans `bin\x64\Release\`.
 
 L'exe est autonome : runtime C++ lié statiquement, pas de redistribuable à installer.

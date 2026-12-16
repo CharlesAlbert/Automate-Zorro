@@ -45,7 +45,8 @@ Procédure d'essai : [docs/Validation-VM.md](docs/Validation-VM.md).
 
 ## Compilation
 
-- **Visual Studio 2022** (outils v143, SDK Windows 10/11) : ouvrir `AutomateZorro.sln`,
+- **Visual Studio 2022 ou 2026** (outils par défaut de l'IDE : v143 ou v145, SDK Windows
+  10/11 ; aucun reciblage demandé) : ouvrir `AutomateZorro.sln`,
   `Release | x64`, Générer. Sortie : `bin\x64\Release\AutomateZorro.exe`.
 - **GitHub Actions** : chaque push compile, lance les tests unitaires et des tests
   de fumée, puis publie l'exe en artefact (onglet *Actions*).
