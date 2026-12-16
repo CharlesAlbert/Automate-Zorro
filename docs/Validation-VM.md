@@ -348,3 +348,9 @@ Le réglage de la fenêtre est vu par le script dès `main()`, et le déplacemen
 le calcul**. Les chiffres identiques de `CA_Swing_SRD` viennent donc du script, qui ne suit
 pas le réglage Period de la fenêtre. Exe utilisé : 2.0.0-alpha.7 (avant l'affichage du
 compilateur par `-version`).
+
+### Version 2.0.0-alpha.8 compilée sur la VM (16/12/2026)
+
+- Compilée avec VS 2026 sans reciblage : après ouverture puis fermeture de la solution,
+  `git status` ne montre ni `.sln` ni `.vcxproj` modifié.
+- `-version` : « AutomateZorro 2.0.0-alpha.8 (MSVC 19.52.37029) » (outils v145).
