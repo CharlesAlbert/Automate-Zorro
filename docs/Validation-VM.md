@@ -412,7 +412,8 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
 
    Attendu : « Zorro déjà au repos » ; deux Tests (« BarPeriod 60 » puis « 240 ») ; après
    chacun « 1 seuil(s) respecté(s) » ; `Balayage.csv` avec 2 lignes ; `Etat.json` lisible,
-   `auRepos` vrai, `compte` « Demo ».
+   `auRepos` vrai, `compte` « Demo ». `AZ_Period` ne passe aucun trade : l'avertissement
+   « Rapport de Zorro non mis à jour » est normal.
 3. Seuil non respecté (code de sortie attendu : 2) :
 
    ```powershell
@@ -423,6 +424,21 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
    Attendu : « PF>1 : PF vaut 0.89, NON respecté », puis arrêt, `2`.
 4. Compte : `-account Demo` (« déjà sur Demo : rien à faire ») ; `-account Real` refusé
    (« seuls les comptes de démo… ») **sans rien modifier** (vérifier dans Zorro).
-5. Lancement : Zorro ouvert, `-launch "<chemin>\Zorro64.exe"` → « déjà lancé : rien à faire ».
+5. Lancement : Zorro ouvert, `-launch "<chemin>\Zorro64.exe"` → « déjà lancé : rien à faire » ;
+   `-launch C:\Windows\System32\cmd.exe` refusé (code 3).
    Puis fermer Zorro à la main et relancer la même commande : Zorro démarre, « Zorro lancé
    (PID …) en … s, au repos » ; vérifier dans Zorro que rien d'autre n'a été lancé.
+
+### Résultat de l'essai (16/12/2026, version 2.0.0-alpha.10, Zorro 3.112, compte Demo)
+
+Les 5 étapes sont conformes :
+
+1. Plan : 7 actions, repères `[balayage slider1=10]`, `=20`, `=30`.
+2. « Zorro déjà au repos » ; deux Tests de 4 s (« BarPeriod 60 » puis « 240 ») ; après chacun
+   « Duree_s vaut 4, respecté » ; retour de Period à 60 ; `Etat.json` valide (`versionValidee`
+   vrai, `compte` Demo, `auRepos` vrai, `occupation` null, nombre de lignes de messages seul).
+3. CA_Swing_SRD : rapport lu (33 valeurs), « PF vaut 0.89, NON respecté », arrêt, code 2.
+4. `-account Demo` : rien à faire ; `-account Real` refusé, code 2, compte resté sur Demo.
+5. Zorro ouvert : « déjà lancé (PID …) : rien à faire » ; `cmd.exe` refusé dès l'analyse
+   (code 3) ; Zorro fermé : « Zorro lancé (PID …) en 1 s, au repos », dossier de travail
+   `<Zorro>` ; rien d'autre lancé.

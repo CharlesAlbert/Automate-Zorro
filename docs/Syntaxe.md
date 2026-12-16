@@ -344,7 +344,8 @@ AutomateZorro.exe -action Download, 1800
 `-status <fichier.json>` affiche l'état comme `-status` et l'écrit aussi en JSON (UTF-8 avec
 BOM), pour un autre programme : `outil`, `date`, `processus`, `pid`, `fenetre`,
 `versionZorro`, `versionValidee`, `broker`, `compte`, `typeCompte`, `script`, `actif`,
-`action`, `period` et `slider1..3` (`libelle`, `position`, `minimum`, `maximum`, `valeur`),
+`action`, `period` et `slider1..3` (`position`, `minimum`, `maximum`, `valeur`, plus
+`libelle` pour les sliders),
 `boutonsActifs`, `auRepos`, `occupation`, `lignesMessages` (nombre seulement). Login et code
 secret ne sont jamais lus ; le contenu de la fenêtre de messages n'est pas lu.
 
