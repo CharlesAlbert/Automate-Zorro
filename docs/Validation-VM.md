@@ -312,13 +312,17 @@ Précautions habituelles : **Account sur Demo**, aucun script en cours.
 ### Essai décisif de -period (à faire)
 
 1. Chercher `BarPeriod =` dans `CA_Swing_SRD.c`. S'il y figure, la première cause est la bonne.
-2. Copier `tools/Zorro/AZ_Period.c` dans `Strategy`, puis :
+2. Étalon, à la souris d'abord : copier `tools/Zorro/AZ_Period.c` dans `Strategy`, le
+   choisir dans Script, régler Period à 240 à la souris, cliquer Test et lire la ligne
+   « AZ_Period : BarPeriod … ». Si elle donne 240, le script est probant : passer à l'étape 3.
+   Si elle donne 60, le script ne voit pas le réglage depuis main() : me le signaler, je
+   fournirai une variante avec run().
+3. Avec l'outil :
 
    ```powershell
    .\AutomateZorro.exe --% -select AZ_Period -period 240 -test 30 -period 60 -test 30
    ```
 
-   Attendu : « AZ_Period : BarPeriod 240 » puis « AZ_Period : BarPeriod 60 ».
-3. Contrôle manuel : régler Period à 240 à la souris, cliquer Test, lire la ligne affichée.
-   Si la souris donne 240 et l'outil 60, la notification envoyée par `-period` ne suffit pas
+   Attendu : « AZ_Period : BarPeriod 240 » puis « AZ_Period : BarPeriod 60 ». Si la souris
+   donnait 240 et que l'outil donne 60, la notification envoyée par `-period` ne suffit pas
    et sera revue.
