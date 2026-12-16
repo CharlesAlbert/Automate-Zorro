@@ -103,6 +103,12 @@ ArchiveOutcome ArchiveFiles(const fs::path& base, const std::wstring& folderName
     return out;
 }
 
+std::wstring ArchiveColumnValue(const ArchiveOutcome& o)
+{
+    if (o.folder.empty()) return o.error.empty() ? std::wstring() : L"ÉCHEC : " + o.error;
+    return o.folder.wstring() + (o.error.empty() ? L"" : L" (incomplète)");
+}
+
 std::optional<std::wstring> ValidateArchivePath(const std::wstring& path)
 {
     const std::wstring t = Trim(path);

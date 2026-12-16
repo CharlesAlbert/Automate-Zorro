@@ -136,3 +136,17 @@ TEST(Archive_ValidationDuDossier)
     CHECK(ValidateArchivePath(L"  ").has_value());
     CHECK(ValidateArchivePath(L"a*b").has_value());
 }
+
+TEST(Archive_ColonneDuCsv)
+{
+    ArchiveOutcome ok;
+    ok.folder = fs::path("Archives") / "d";
+    CHECK(ArchiveColumnValue(ok) == ok.folder.wstring());
+    ArchiveOutcome partial = ok;
+    partial.error = L"copie de x impossible.";
+    CHECK(ArchiveColumnValue(partial) == ok.folder.wstring() + L" (incomplète)");
+    ArchiveOutcome none;
+    none.error = L"création du dossier impossible.";
+    CHECK(ArchiveColumnValue(none) == L"ÉCHEC : création du dossier impossible.");
+    CHECK(ArchiveColumnValue(ArchiveOutcome{}).empty());
+}

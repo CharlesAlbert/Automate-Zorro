@@ -226,8 +226,11 @@ calcul lancé en parallèle).
 
 Le dossier de Zorro est celui de son exécutable. Un dossier relatif part du dossier courant.
 Rien n'est supprimé ni écrasé : deux calculs dans la même seconde donnent un suffixe `-2`.
-Aucun fichier mis à jour : avertissement et `contexte.txt` seul. Une copie impossible fait
-échouer un calcul par ailleurs réussi, comme une écriture impossible dans `-results`.
+Aucun fichier mis à jour : avertissement et `contexte.txt` seul. Une copie impossible ou un
+dossier impossible à créer donne un **simple avertissement** (décision du demandeur) : le
+calcul garde son issue, son statut dans le CSV et le code de sortie. La colonne `Archive` du
+CSV le signale : `<dossier> (incomplète)`, ou `ÉCHEC : <motif>` si le dossier n'a pas pu être
+créé.
 Ces fichiers restent sur la VM : ils ne doivent pas être versionnés dans le dépôt public.
 
 ## Liste Action (-action)

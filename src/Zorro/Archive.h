@@ -53,6 +53,10 @@ struct ArchiveOutcome {
 ArchiveOutcome ArchiveFiles(const std::filesystem::path& base, const std::wstring& folderName,
                             const std::vector<std::filesystem::path>& files, const std::wstring& contextText);
 
+// Valeur de la colonne Archive du CSV : le dossier ; « <dossier> (incomplète) » si une copie
+// a échoué ; « ÉCHEC : <motif> » si le dossier n'a pas pu être créé.
+std::wstring ArchiveColumnValue(const ArchiveOutcome& outcome);
+
 // Validation du dossier de -archive.
 std::optional<std::wstring> ValidateArchivePath(const std::wstring& path);
 

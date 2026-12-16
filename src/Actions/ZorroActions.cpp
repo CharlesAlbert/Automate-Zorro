@@ -909,6 +909,7 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
     if (!archiveDir.empty()) {
         if (!zorroDir) {
             archiveError = L"dossier de Zorro introuvable (chemin du processus illisible).";
+            archiveFolder = L"ÉCHEC : " + archiveError;
         } else {
             std::wstring context;
             context += L"Date      : " + win::TimestampIso() + L"\r\n";
@@ -923,9 +924,9 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
             const zorro::ArchiveOutcome a = zorro::ArchiveFiles(
                 fs::path(archiveDir), zorro::ArchiveFolderName(startStamp, opt.command, rc.script, rc.asset, rc.period),
                 changedFiles, context);
+            archiveFolder = zorro::ArchiveColumnValue(a);
             if (!a.folder.empty()) {
-                archiveFolder = a.folder.wstring();
-                ctx.log.Info(L"    Archivé dans " + archiveFolder + L" : " +
+                ctx.log.Info(L"    Archivé dans " + a.folder.wstring() + L" : " +
                              (a.copied.empty() ? std::wstring(L"aucun fichier de Zorro mis à jour, contexte seul")
                                                : std::to_wstring(a.copied.size()) + L" fichier(s) (" + Join(a.copied, L", ") + L")"));
             }
@@ -936,9 +937,10 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         }
     }
 
-    // Archive incomplète : un calcul réussi devient un échec (aussi dans le CSV).
+    // Archive incomplète (décision du demandeur) : simple avertissement, le calcul garde son
+    // issue ; la colonne Archive du CSV le signale (« (incomplète) » ou « ÉCHEC : … »).
     if (!archiveError.empty()) {
-        if (result.ok) result = ActionResult::Failure(label + L" réussi, mais archivage incomplet : " + archiveError);
+        if (result.ok) ctx.log.Warning(L"    Archivage incomplet (le calcul reste réussi) : " + archiveError);
         else ctx.log.Error(L"    Archivage incomplet : " + archiveError);
     }
 

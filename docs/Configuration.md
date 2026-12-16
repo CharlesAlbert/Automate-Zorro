@@ -143,6 +143,7 @@ Scripts=CA_Screener_SRD_Rejeu, CA_Swing_SRD
 | Liste Action | `-action` seulement pour les éléments listés dans `ActionsAutorisees` (défaut : aucun) ; sans `.ini` : refus ; délai facultatif `-action <élément>, <secondes>` |
 | Action sans réaction visible en 5 s | Statut « lancée, sans suivi » (avertissement, colonne Statut du CSV), code de sortie 0 |
 | `-config` dans un scénario | Interdit : ligne de commande seulement |
+| Archivage `-archive` incomplet ou impossible | Simple avertissement : le calcul garde son issue, son statut CSV et le code de sortie ; la colonne `Archive` indique `(incomplète)` ou `ÉCHEC : <motif>` |
 | Erreurs Zorro non bloquantes (ex. `Error 047` : historique d'une année absent) | Toute ligne « Error » fait échouer `-test`/`-train`, sauf les codes listés dans `ErreursTolerees` (journalisés en avertissement) |
 
 Plus aucun point ouvert sur la configuration.
