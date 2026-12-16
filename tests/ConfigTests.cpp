@@ -262,3 +262,104 @@ TEST(Loader_DescribeShowsOriginsAndRules)
     CHECK(all.find(L"-trade-limit = Demo   (ligne de commande)") != std::wstring::npos);
     CHECK(all.find(L"OnError  = stop   (défaut") != std::wstring::npos);
 }
+
+// --- Exigences validées par le demandeur (16/12/2026) : un test par exemple et par cas.
+
+namespace {
+const char* kExemple1 = "[Trade]\nTrade=Real\n; tout le monde a le droit de passer des ordres\n";
+const char* kExemple2 = "[Trade]\nTrade=Real\nScript=CA_Screener_SRD_Rejeu,CA_Swing_SRD\n";
+const char* kExemple3 = "[Trade]\nTrade=Real\nScript=CA_Screener_SRD_Rejeu\nBroker=CA-Bourse,ITF_Finance\nComptes=CTO_CA,PEA_CA\n";
+const char* kExemple4 = "[Trade]\nTrade=Non\nScript=CA_Screener_SRD_Rejeu\nBroker=ITF_Finance\n";
+}
+
+TEST(Exemple1_ToutLeMonde)
+{
+    auto c = Cfg(kExemple1);
+    CHECK(c.valid());
+    CHECK(Right(c, L"N'importe", L"Quel", L"Compte") == TradeRight::Real);
+}
+
+TEST(Exemple2_DeuxScripts)
+{
+    auto c = Cfg(kExemple2);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"Tout", L"Compte") == TradeRight::Real);
+    CHECK(Right(c, L"CA_Swing_SRD", L"Autre", L"X") == TradeRight::Real);
+    CHECK(Right(c, L"Autre_Script", L"CA-Bourse", L"CTO_CA") == TradeRight::None);
+}
+
+TEST(Exemple3_ScriptBrokersComptes)
+{
+    auto c = Cfg(kExemple3);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"CTO_CA") == TradeRight::Real);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"ITF_Finance", L"PEA_CA") == TradeRight::Real);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"Autre") == TradeRight::None);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"Autre", L"CTO_CA") == TradeRight::None);
+    CHECK(Right(c, L"CA_Swing_SRD", L"CA-Bourse", L"CTO_CA") == TradeRight::None);
+}
+
+TEST(Exemple4_RetraitApresExemple3)
+{
+    auto c = Cfg(std::string(kExemple3) + kExemple4);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"CTO_CA") == TradeRight::Real);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"ITF_Finance", L"CTO_CA") == TradeRight::None);
+    CHECK(Right(c, L"CA_Screener_SRD_Rejeu", L"ITF_Finance", L"PEA_CA") == TradeRight::None);
+}
+
+TEST(Exigence1_SingulierPlurielSynonymes)
+{
+    for (const char* text : { "[Trade]\nTrade=Real\nScript=A\nBroker=B\nCompte=C\n",
+                              "[Trade]\nTrade=Real\nScripts=A\nBrokers=B\nComptes=C\n" }) {
+        auto c = Cfg(text);
+        CHECK(c.valid());
+        CHECK(Right(c, L"A", L"B", L"C") == TradeRight::Real);
+        CHECK(Right(c, L"A", L"B", L"X") == TradeRight::None);
+    }
+    auto bad = Cfg("[Trade]\nTrade=Real\nStrategie=A\n"); // clé inconnue
+    CHECK(!bad.valid());
+    CHECK(Right(bad, L"A", L"B", L"C") == TradeRight::None);
+}
+
+TEST(Exigence2_RealCouvreDemo)
+{
+    CHECK(RightPermits(TradeRight::Real, AccountKind::Real));
+    CHECK(RightPermits(TradeRight::Real, AccountKind::Demo));
+    CHECK(RightPermits(TradeRight::Real, AccountKind::Unknown));
+    CHECK(RightPermits(TradeRight::Demo, AccountKind::Demo));
+    CHECK(!RightPermits(TradeRight::Demo, AccountKind::Real));
+    CHECK(!RightPermits(TradeRight::None, AccountKind::Demo));
+    CHECK(!RightPermits(TradeRight::None, AccountKind::Real));
+}
+
+TEST(Exigence2_CompteIndetermineTraiteCommeReal)
+{
+    auto c = Cfg("[Trade]\nTrade=Demo\n");
+    CHECK(c.EvaluateOrder(L"S", L"B", L"C", AccountKind::Demo).allowed);
+    CHECK(!c.EvaluateOrder(L"S", L"B", L"C", AccountKind::Real).allowed);
+    auto d = c.EvaluateOrder(L"S", L"B", L"C", AccountKind::Unknown);
+    CHECK(!d.allowed);
+    CHECK(d.reason.find(L"indéterminé") != std::wstring::npos);
+    auto r = Cfg("[Trade]\nTrade=Real\n");
+    CHECK(r.EvaluateOrder(L"S", L"B", L"C", AccountKind::Unknown).allowed);
+    CHECK(!r.EvaluateOrder(L"S", L"B", L"C", AccountKind::Real, TradeRight::Demo).allowed); // -trade-limit
+}
+
+TEST(Exigence3_CasseEspacesSansJoker)
+{
+    auto c = Cfg("[Trade]\nTrade=Real\nScript= CA_Screener_SRD_Rejeu ,  CA_Swing_SRD  \n");
+    CHECK(Right(c, L"ca_screener_srd_rejeu", L"B", L"C") == TradeRight::Real);
+    CHECK(Right(c, L"CA_SWING_SRD", L"B", L"C") == TradeRight::Real);
+    auto j = Cfg("[Trade]\nTrade=Real\nScript=CA_*\n");
+    CHECK(Right(j, L"CA_Swing_SRD", L"B", L"C") == TradeRight::None); // pas de joker
+    CHECK(Right(j, L"CA_*", L"B", L"C") == TradeRight::Real);
+}
+
+TEST(Exigence4_ListeVideOuSansTradeRefuse)
+{
+    for (const char* text : { "[Trade]\nTrade=Real\nScript=\n", "[Trade]\nTrade=Real\nComptes=\n",
+                              "[Trade]\nScript=A\n" }) {
+        auto c = Cfg(text);
+        CHECK(!c.valid());
+        CHECK(!c.EvaluateOrder(L"A", L"B", L"C", AccountKind::Demo).allowed);
+        CHECK(c.EvaluateOrder(L"A", L"B", L"C", AccountKind::Demo).reason.find(L"invalide") != std::wstring::npos);
+    }
+}

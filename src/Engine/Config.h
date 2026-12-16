@@ -21,6 +21,21 @@ enum class TradeRight { None = 0, Demo = 1, Real = 2 };
 const wchar_t* ToString(TradeRight r);                       // "Non", "Demo", "Real"
 std::optional<TradeRight> ParseTradeRight(const std::wstring& s); // insensible à la casse
 
+// Type du compte affiché dans Zorro. Unknown : type non déterminé avec certitude,
+// traité comme Real (exigence du demandeur : refus au moindre doute).
+enum class AccountKind { Demo, Real, Unknown };
+
+const wchar_t* ToString(AccountKind k);
+
+// Real autorise les comptes démo et réels ; Demo, seulement les comptes démo ; Non, rien.
+bool RightPermits(TradeRight right, AccountKind kind);
+
+struct OrderDecision {
+    bool allowed = false;
+    TradeRight right = TradeRight::None;
+    std::wstring reason;     // explication lisible, pour le journal
+};
+
 // Règle issue d'une section [Trade]. Une liste vide signifie « tous » (clé absente).
 struct TradeRule {
     TradeRight right = TradeRight::None;
@@ -53,6 +68,11 @@ struct Configuration {
     // courant (la dernière gagne). Droit initial : Non. limit : restriction de la ligne de commande.
     TradeDecision EvaluateTrade(const std::wstring& script, const std::wstring& broker,
                                 const std::wstring& account,
+                                TradeRight limit = TradeRight::Real) const;
+
+    // Décision finale pour un ordre : droit calculé, puis confronté au type du compte.
+    OrderDecision EvaluateOrder(const std::wstring& script, const std::wstring& broker,
+                                const std::wstring& account, AccountKind kind,
                                 TradeRight limit = TradeRight::Real) const;
 };
 

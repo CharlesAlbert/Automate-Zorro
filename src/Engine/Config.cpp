@@ -24,10 +24,29 @@ std::optional<TradeRight> ParseTradeRight(const std::wstring& s)
     return std::nullopt;
 }
 
+const wchar_t* ToString(AccountKind k)
+{
+    switch (k) {
+    case AccountKind::Demo: return L"démo";
+    case AccountKind::Real: return L"réel";
+    case AccountKind::Unknown: return L"indéterminé (traité comme réel)";
+    }
+    return L"?";
+}
+
+bool RightPermits(TradeRight right, AccountKind kind)
+{
+    switch (right) {
+    case TradeRight::Real: return true;
+    case TradeRight::Demo: return kind == AccountKind::Demo; // Unknown est traité comme Real
+    case TradeRight::None: return false;
+    }
+    return false;
+}
+
 namespace {
 
-// Noms de clés admis. Provisoire : singulier et pluriel acceptés pour les listes de [Trade],
-// en attendant la décision du demandeur (docs/Configuration.md, points ouverts).
+// Noms de clés admis pour les listes de [Trade] : singulier et pluriel, synonymes (décision du demandeur).
 struct ListKey { const wchar_t* singular; const wchar_t* plural; };
 const ListKey kScriptKey{ L"script", L"scripts" };
 const ListKey kBrokerKey{ L"broker", L"brokers" };
@@ -54,7 +73,7 @@ std::optional<std::vector<std::wstring>> SplitList(const std::wstring& value)
 bool Matches(const std::vector<std::wstring>& list, const std::wstring& value)
 {
     if (list.empty()) return true; // clé absente : tous
-    // Provisoire : comparaison exacte, insensible à la casse, sans joker.
+    // Comparaison exacte, insensible à la casse, sans joker (décision du demandeur).
     const std::wstring v = ToLower(Trim(value));
     return std::any_of(list.begin(), list.end(), [&](const std::wstring& x) { return ToLower(x) == v; });
 }
@@ -181,6 +200,17 @@ TradeDecision Configuration::EvaluateTrade(const std::wstring& script, const std
         d.reason += std::wstring(L", restreint à ") + ToString(limit) + L" par -trade-limit";
     }
     return d;
+}
+
+OrderDecision Configuration::EvaluateOrder(const std::wstring& script, const std::wstring& broker,
+                                           const std::wstring& account, AccountKind kind, TradeRight limit) const
+{
+    TradeDecision t = EvaluateTrade(script, broker, account, limit);
+    OrderDecision o;
+    o.right = t.right;
+    o.allowed = RightPermits(t.right, kind);
+    o.reason = t.reason + L" ; compte " + ToString(kind) + (o.allowed ? L" : ordre autorisé" : L" : ordre refusé");
+    return o;
 }
 
 } // namespace az

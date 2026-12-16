@@ -1,7 +1,7 @@
 # Configuration : fichier .ini
 
-> Statut : version 2.0.0-alpha.2. Exigences du demandeur reçues le 16/12/2026 par l'intermédiaire
-> du relecteur. La lecture du fichier et le calcul du droit de passer des ordres sont implémentés
+> Statut : version 2.0.0-alpha.2. Exigences du demandeur reçues et précisées le 16/12/2026
+> par l'intermédiaire du relecteur. La lecture du fichier et le calcul du droit de passer des ordres sont implémentés
 > et testés. **La commande `-trade` elle-même n'existe pas encore.**
 
 ## Emplacement et nom
@@ -60,6 +60,11 @@ position.
   dans Zorro le script, le broker et le compte affichés. Chaque section qui correspond à ces trois
   valeurs **remplace** le droit courant : **la dernière section qui correspond gagne**. Droit
   initial : `Non`.
+- Les noms sont comparés sans tenir compte des majuscules, sans joker ; les espaces autour des
+  virgules sont ignorés.
+- **Droit et type de compte :** `Real` autorise les comptes démo et réels ; `Demo` autorise
+  seulement les comptes démo ; `Non` n'autorise rien. **Un compte dont le type ne peut pas être
+  déterminé avec certitude est traité comme réel**, donc refusé par `Trade=Demo`.
 - La ligne de commande ne peut que **restreindre** ce droit : `-trade-limit non|demo|real`.
   Elle ne peut jamais l'élargir.
 
@@ -83,15 +88,20 @@ Broker=ITF_Finance
 Résultat : `CA_Screener_SRD_Rejeu` sur `CA-Bourse` avec `CTO_CA` → `Real` ; sur `ITF_Finance`
 → `Non` ; tout autre script → `Non`. Un fichier complet commenté : `docs/AutomateZorro.exemple.ini`.
 
-## Points ouverts (choix provisoires, faciles à changer)
+## Décisions du demandeur (16/12/2026)
+
+| Question | Décision |
+|---|---|
+| Noms des clés de liste | `Script`/`Scripts`, `Broker`/`Brokers`, `Compte`/`Comptes` synonymes ; toute autre clé est refusée (les deux formes dans une même section : erreur) |
+| `Trade=Real` et comptes démo | `Real` couvre `Demo` |
+| Type de compte incertain | Traité comme réel |
+| Comparaison des noms | Insensible à la casse, sans joker, espaces autour des virgules ignorés |
+| Liste vide `Script=`, section sans `Trade=` | Erreur : fichier refusé, motif au journal |
+
+## Points encore ouverts
 
 | Question | Choix provisoire |
 |---|---|
-| Noms des clés de liste (`Scripts` ou `Script`…) | Singulier et pluriel acceptés ; les deux dans la même section = erreur |
-| `Trade=Real` autorise-t-il un compte démo ? | Non tranché : le droit est calculé, son usage sera défini avec `-trade` |
-| Comment savoir qu'un compte est réel ? | Non tranché : à établir avec l'inventaire sur la VM |
-| Comparaison des noms | Exacte, insensible à la casse, sans joker |
-| Liste vide `Script=` | Erreur |
-| Section `[Trade]` sans `Trade=` | Erreur |
+| Comment savoir qu'un compte est réel ? | À établir avec l'inventaire `-inspect` sur la VM ; d'ici là, tout compte est « indéterminé », donc traité comme réel |
 | Fichier invalide | AutomateZorro ne s'exécute pas du tout (code 3), pas seulement le trading |
-| « Dossier d'exécution » | Dossier courant au lancement |
+| « Dossier d'exécution » | Dossier courant au lancement (à confirmer) |
