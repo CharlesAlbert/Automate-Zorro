@@ -28,9 +28,19 @@ constexpr int Test = 1016;
 constexpr int Train = 1019;
 constexpr int Trade = 1062;
 constexpr int Result = 1015;
-constexpr int Unknown1025 = 1025;
+constexpr int Unknown1025 = 1025; // Edit en lecture seule (ES_READONLY), masqué par défaut
 constexpr int Messages = 1028;   // ListBox : contenu jamais exporté
+constexpr int Image1007 = 1007;  // Static SS_BITMAP à droite de Status (voyant probable), sans texte
+constexpr int Image1026 = 1026;  // Static SS_BITMAP au-dessus de 1025 (barre probable), sans texte
 } // namespace id
+
+// Inventaire du 16/12/2026 (Zorro64 3.11, VM du demandeur) : points d'attention pour les actions.
+//  - Account (1003) contient « Demo » et « Real » : source du type de compte (AccountKindFromText).
+//  - Action (1023) : sélectionner un élément LANCE la commande (History, Download, Compile to Exe,
+//    Launch TWS...). Ne jamais la modifier sans commande dédiée et protégée.
+//  - Script (1031) : les entrées « [Change Folder] » et « [New Script] » ouvrent des dialogues ;
+//    -select devra les refuser.
+//  - Period (1053) : curseur 1..19, la position 11 affiche 60 : échelle de valeurs prédéfinies.
 
 // Rôle connu d'un contrôle enfant direct de la fenêtre principale, ou chaîne vide.
 std::wstring RoleOf(int controlId);
