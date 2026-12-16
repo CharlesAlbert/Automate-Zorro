@@ -258,7 +258,9 @@ TEST(Pointer_MasksAndLimit)
 TEST(Csv_FormulaNeutralized)
 {
     CHECK(CsvField(L"=1+1") == L"\"'=1+1\"");
-    CHECK(CsvField(L"-5") == L"\"'-5\"");
+    CHECK(CsvField(L"-5") == L"\"-5\"");
+    CHECK(CsvField(L"-32000") == L"\"-32000\"");
+    CHECK(CsvField(L"-cmd") == L"\"'-cmd\"");
     CHECK(CsvField(L"@x") == L"\"'@x\"");
     CHECK(CsvField(L"abc") == L"\"abc\"");
 }

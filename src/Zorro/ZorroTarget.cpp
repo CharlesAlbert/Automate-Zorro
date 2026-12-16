@@ -15,13 +15,19 @@ std::optional<Target> FindTarget(const Context& ctx, std::wstring& error)
     auto processes = win::FindProcesses(processName);
     // Seule la session interactive courante est pilotable : ignorer les autres sessions (RDP...).
     const auto mySession = win::SessionOf(GetCurrentProcessId());
-    const size_t before = processes.size();
+    // Un processus dont la session n'a pas pu être lue est conservé : la suite (fenêtre visible
+    // dans cette session) tranchera, sans le compter à tort parmi les autres sessions.
+    size_t otherSessions = 0;
     if (mySession) {
         processes.erase(std::remove_if(processes.begin(), processes.end(),
-                                       [&](const win::ProcessInfo& p) { return win::SessionOf(p.pid) != mySession; }),
+                                       [&](const win::ProcessInfo& p) {
+                                           auto s = win::SessionOf(p.pid);
+                                           bool other = s && *s != *mySession;
+                                           if (other) ++otherSessions;
+                                           return other;
+                                       }),
                         processes.end());
     }
-    const size_t otherSessions = before - processes.size();
     if (!pidText.empty()) {
         unsigned long wanted = static_cast<unsigned long>(ParseInt(pidText).value_or(0));
         processes.erase(std::remove_if(processes.begin(), processes.end(),

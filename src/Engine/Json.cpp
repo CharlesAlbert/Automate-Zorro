@@ -90,8 +90,10 @@ JsonWriter& JsonWriter::Null() { BeforeValue(); out_ += "null"; return *this; }
 std::wstring CsvField(const std::wstring& v)
 {
     std::wstring r = L"\"";
-    // Neutraliser l'interprétation en formule par Excel (= + - @, tabulation, retour chariot).
-    if (!v.empty() && (v[0] == L'=' || v[0] == L'+' || v[0] == L'-' || v[0] == L'@' || v[0] == L'\t' || v[0] == L'\r'))
+    // Neutraliser l'interprétation en formule par Excel (= + - @, tabulation, retour chariot),
+    // sauf pour un nombre (coordonnée négative d'un écran secondaire, -32000 d'une fenêtre réduite).
+    if (!v.empty() && (v[0] == L'=' || v[0] == L'+' || v[0] == L'-' || v[0] == L'@' || v[0] == L'\t' || v[0] == L'\r') &&
+        !ParseDouble(v))
         r += L'\'';
     for (wchar_t c : v) {
         if (c == L'"') r += L"\"\"";
