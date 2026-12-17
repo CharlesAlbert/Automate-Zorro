@@ -1806,7 +1806,7 @@ ActionResult Stop(Context& ctx, const Args& a)
                         (logout ? L", déconnexion du broker confirmée" : L", déconnexion du broker non vue dans les messages");
     if (mode == zorro::StopMode::Close)
         text += closeAsked ? L" ; fermeture des trades demandée à Zorro (Oui à « Close open trades? ») : vérifier chez le broker"
-                           : L" ; aucune question de fermeture : Zorro n'avait pas de trade réel à fermer";
+                           : L" ; aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé";
     else if (closeAsked)
         text += L" ; trades conservés (Non à « Close open trades? ») : Zorro les reprendra au prochain Trade, "
                 L"un ordre en attente reste chez le broker selon sa validité";

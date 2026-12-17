@@ -76,8 +76,11 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 - **`fermer` peut envoyer des ordres réels** : annulation d'un ordre en attente (prouvée à l'étape
   2b), et sans doute vente au marché d'une position exécutée (non observée). Le résultat dit
   « fermeture demandée à Zorro ; vérifier chez le broker », jamais « fermé ». Si Zorro ne pose pas
-  la question : « aucune question de fermeture : Zorro n'avait pas de trade réel à fermer » (cas
-  d'un trade fantôme seul, étape 2a).
+  la question : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ». Que Zorro ne la pose qu'avec des trades réels est déduit des seules
+  étapes 2a (trade fantôme : pas de question) et 2b (ordre réel : question).
+- **Non validé par l'outil** : la réponse d'AutomateZorro à « Close open trades? » (`fermer` ou
+  `garder` avec un trade réel) n'a jamais tourné sur la VM ; le dialogue n'a été répondu qu'à la
+  souris (étape 2b). Validation : étape 2c facultative, sur décision du demandeur.
 - `garder` : Zorro conserve les trades et les reprend au prochain Trade (`resumed`). Un ordre en
   attente reste chez le broker selon sa validité (avec CA-Bourse : jusqu'au soir, ordres toujours
   « jour »).
@@ -184,16 +187,17 @@ qu'un moyen fiable de fermer n'est pas établi (2.0.0-alpha.12 à 2.0.0-alpha.14
   l'exécution.
 - Au Stop (clic manuel), Zorro pose **d'abord** un dialogue de titre « Zorro64 », texte
   **« Close open trades? »**, boutons Oui/Non, **puis** « Stop trading? » Oui/Non.
-- Après Oui à la première question, Zorro appelle `BROKER_CMD`/`DO_CANCEL` : le pilote a annulé
-  l'ordre chez le broker (trace d'annulation réussie), et le site de la banque montre l'ordre
-  annulé.
-- L'étape 2a s'explique donc : Zorro ne pose pas la question pour un trade fantôme seul.
+- Après Oui à la première question, le pilote a reçu une demande d'annulation
+  (`CA_ORDER_CANCEL … ok=1` dans son journal) et le site de la banque montre l'ordre annulé. Le
+  mécanisme interne de Zorro n'a pas été observé.
+- Hypothèse compatible avec 2a et 2b : Zorro ne pose pas la question pour un trade fantôme seul.
 
 **Décision du demandeur (17/12/2026, après 2b)** : le refus de `-stop fermer` est levé
 (2.0.0-alpha.15), avec ces garde-fous : détection stricte de « Close open trades? » (un seul texte,
 exactement les boutons Oui et Non) ; droit `Trade=Real` exigé quel que soit le compte ; message
 « fermeture demandée à Zorro ; vérifier chez le broker » ; absence de question signalée comme
-« Zorro n'avait pas de trade réel à fermer » ; `garder` répond Non.
+« aucune question de fermeture posée par Zorro … : rien n'a été fermé » ; `garder` répond Non.
+Réponse par l'outil avec un trade réel : non validée (étape 2c facultative).
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 

@@ -74,8 +74,9 @@ bool IsBarLine(const std::wstring& line);
 std::vector<std::wstring> TradeLinesToShow(const std::vector<std::wstring>& lines,
                                            const std::vector<std::wstring>& tolerated);
 
-// Dialogues « Stop trading? » et « Close open trades? » de Zorro (boutons IDYES et IDNO) : reconnu par le texte de son message
-// et ses deux boutons, jamais par leurs libellés (langue de Windows). Tout écart : non reconnu.
+// Dialogues « Stop trading? » et « Close open trades? » de Zorro (boutons IDYES et IDNO) : reconnus par
+// le texte de leur message et leurs deux boutons, jamais par leurs libellés (langue de Windows). Titre
+// non vérifié (seuls les dialogues du processus Zorro sont examinés). Tout écart : non reconnu.
 constexpr int kIdYes = 6;
 constexpr int kIdNo = 7;
 struct DialogContent {

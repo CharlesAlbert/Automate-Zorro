@@ -385,7 +385,9 @@ AutomateZorro.exe -stop garder
   au marché d'une position exécutée, non observée). Exige une section `[Trade]` avec
   **`Trade=Real`** sur le script et le broker relus, quel que soit le compte affiché. Résultat :
   « fermeture des trades demandée à Zorro … : vérifier chez le broker », jamais « fermé ». Sans
-  question de Zorro : « aucune question de fermeture : Zorro n'avait pas de trade réel à fermer ».
+  question de Zorro : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ».
+- Réponse de l'outil à « Close open trades? » avec un trade réel : **non validée sur la VM**
+  (dialogue répondu seulement à la souris, étape 2b).
 - Tout autre dialogue : **aucune réponse**, échec, le dialogue est laissé à l'humain.
 - La clé `ErreursTolerees` s'applique aussi au suivi de `-trade` (lignes tolérées affichées).
 
