@@ -799,7 +799,8 @@ ne relance rien : annuler l'ordre sur le site si besoin, puis fin d'essai compl�
    dialogue** : capture, **aucune réponse**, le demandeur décide.
 4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
 5. Relever pour le développeur du pilote :
-   - dans la trace IT_FINANCE : la ligne `BUILD … commit=44a0553 …` ;
+   - dans la trace IT_FINANCE : **uniquement** la ligne `BUILD … commit=44a0553 …` ; ne transmettre ni
+     recopier le reste de ce fichier (il peut contenir des réponses de la banque et des identifiants) ;
    - dans `Plugin64\CA-Zorro-Ordres.log` (journal d'audit, écrit même avec `Trace=0`, il fait foi ;
      ces lignes figurent aussi dans la trace IT_FINANCE) :
    - `CA_ORDER_PLACED … reglement=CPT compte=CTO_CA` ;
