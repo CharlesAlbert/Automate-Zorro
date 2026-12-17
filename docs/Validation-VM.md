@@ -527,3 +527,48 @@ Les 5 essais sont conformes :
    (IDYES), « session Trade arrêtée (confirmation Oui), déconnexion du broker confirmée ».
 5. `CA_Swing_SRD` autorisé temporairement : son garde-fou arrête le script, `-trade` échoue
    (« session Trade terminée sans avoir démarré », 13 s), aucun ordre.
+
+## Essai de -trade et -stop, étape 2a : trade fantôme, aucun ordre
+
+But : observer le ou les dialogues de Zorro au Stop **quand un trade est ouvert** (texte exact,
+titre, boutons), avant de coder la réponse de `-stop garder|fermer`.
+
+Précautions :
+- **Le compte Demo ne protège de rien** avec CA-Bourse (le pilote se connecte au compte réel) :
+  vérifier que `CA-Zorro.ini` contient `AllowOrderPlacement=0` (le plugin refuse alors tout ordre
+  avant la banque).
+- Script : `tools/Zorro/AZ_Phantom.cpp`, compilé en DLL dans `Strategy`. Il n'ouvre qu'un trade
+  **fantôme** (`TR_PHANTOM`), jamais envoyé au broker. Possible marché fermé.
+- `AutomateZorro.ini` du dossier d'essai :
+
+  ```ini
+  [Trade]
+  Trade=Demo
+  Script=AZ_Phantom
+  Broker=CA-Bourse
+  ```
+
+1. **À la souris d'abord.** Sélectionner `AZ_Phantom`, Account sur Demo, cliquer Trade. Attendre
+   « [AZ_Phantom] trade fantome ouvert … fantome=oui » (après la première barre, 1 à 2 minutes la
+   nuit). Si « ouverture refusee par Zorro … » se répète, noter le message et arrêter : Zorro
+   refuse peut-être d'ouvrir un trade quand l'actif est « Closed », et l'essai devra se faire en
+   séance. Cliquer Stop, puis **pour chaque dialogue** : capture d'écran (titre, texte, boutons).
+   À la question sur la fermeture des trades, répondre **Oui** ; à « Stop trading? », Oui.
+2. **Réponse Non.** Recommencer, mais répondre **Non** à la question de fermeture, puis Oui à
+   « Stop trading? ». Noter ce que deviennent le trade et les messages. Relancer Trade : le script
+   doit écrire « trade repris de la session precedente » (Zorro recharge les trades ouverts), sans
+   en ouvrir un autre. Cliquer Stop et répondre Oui partout pour le fermer.
+3. **Par AutomateZorro, comportement actuel.** Avec un trade fantôme ouvert :
+
+   ```powershell
+   .\AutomateZorro.exe --% -select AZ_Phantom -trade AZ_Phantom, CA-Bourse, 180
+   .\AutomateZorro.exe -stop garder
+   ```
+
+   Attendu aujourd'hui : `-stop` ne connaît pas encore le dialogue sur les trades : « dialogue
+   inattendu … aucune réponse envoyée », échec. Répondre à la main (Oui, puis Oui).
+   Après observation, `-stop` saura y répondre (garder → Non, fermer → Oui) et cette étape sera
+   refaite.
+
+Si le dialogue sur les trades n'apparaît pas pour un trade fantôme, l'étape 2b (vrai ordre en
+attente, en séance) ne se fera que sur décision explicite du demandeur.

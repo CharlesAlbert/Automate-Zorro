@@ -76,6 +76,9 @@ demandeur du 16/12/2026).
   seulement les comptes démo ; `Non` n'autorise rien. Le type est lu dans la liste **Account**
   de Zorro : `Demo` → démo, `Real` → réel. **Toute autre valeur, ou une valeur illisible, est
   traitée comme réelle**, donc refusée par `Trade=Demo`.
+- **Le type de compte n'est pas une protection technique :** Zorro transmet seulement Demo/Real au
+  plugin, qui peut l'ignorer. Le pilote CA-Bourse l'ignore et se connecte au compte réel même en
+  Demo ; seul son réglage `AllowOrderPlacement` empêche les ordres. Voir `docs/Trade.md`.
 - La ligne de commande ne peut que **restreindre** ce droit : `-trade-limit non|demo|real`.
   Elle ne peut jamais l'élargir. **Exception : `-config`**, qui choisit le fichier lu sans modifier
   les droits qu'il contient.

@@ -106,11 +106,43 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 ## Validation progressive (décision 6)
 
 1. Compte **Demo**, script qui ne passe aucun ordre : démarrage, suivi, `-stop garder`.
-2. Compte **Demo**, script qui passe des ordres : `-stop garder`, puis `-stop fermer`.
+2. Script qui ouvre des trades : `-stop garder`, puis `-stop fermer`.
+   - **2a** : trade **fantôme** (`tools/Zorro/AZ_Phantom.cpp`, `TR_PHANTOM`), jamais envoyé au
+     broker, plugin en plus incapable de passer un ordre. Possible marché fermé. Sert à observer
+     le dialogue de Zorro sur les trades ouverts.
+   - **2b** : seulement si 2a ne fait pas apparaître ce dialogue : un vrai ordre en attente (GTC,
+     limite très loin du cours, en séance), donc un **ordre réel** : sur décision explicite du
+     demandeur, comme l'étape 3.
 3. Compte **réel** : uniquement sur décision explicite du demandeur, après les deux étapes
    précédentes.
    Vérifier alors avec `-status` que la version reste reconnue pendant la session
    (`versionValidee` vrai), le titre de la fenêtre contenant probablement « Real ».
+
+## Le compte Demo n'est pas une protection (17/12/2026)
+
+Le choix Demo/Real de Zorro est seulement transmis au plugin (paramètre `Type` de
+`BrokerLogin`, manuel de Zorro, brokerplugin.htm) ; Zorro ne simule pas les ordres en Demo.
+Le plugin en fait ce qu'il veut. D'après son développeur, le pilote **CA-Bourse ignore `Type`** :
+en Demo, il se connecte au **compte réel**, comme en Real. Ce qui empêche un ordre réel, c'est le
+réglage du plugin (`AllowOrderPlacement=0` dans `CA-Zorro.ini`, valeur par défaut).
+
+Conséquences :
+- `Trade=Demo` dans la section `[Trade]` exprime l'intention du demandeur et reste vérifié avant le
+  clic, mais ce n'est **pas une barrière technique** : avec CA-Bourse, un script lancé en Demo peut
+  passer de vrais ordres si le plugin y est autorisé.
+- AutomateZorro reste indépendant du broker et ne lit pas la configuration du plugin.
+- Pour un essai sans risque, le script ne doit passer aucun ordre, ou seulement des trades
+  fantômes, et le plugin doit refuser les ordres.
+
+## Dialogue au Stop avec des trades ouverts (manuel de Zorro, à observer)
+
+Manuel (trading.htm, « Manually closing trades ») : au Stop, Zorro demande **d'abord** s'il faut
+fermer tous les trades, **puis** s'il faut arrêter le trading ; [Yes] ferme les trades du script.
+Si un trade ne peut pas être fermé (marché fermé, pas de connexion), il reste ouvert. Le texte
+exact et les boutons ne sont pas donnés : ils seront observés à l'étape 2a. D'ici là, `-stop`
+ne répond à aucun dialogue autre que « Stop trading? » (échec, dialogue laissé à l'humain).
+Correspondance prévue, après observation : `fermer` → Oui à la première question, `garder` → Non,
+puis Oui à « Stop trading? ».
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 
