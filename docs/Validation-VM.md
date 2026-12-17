@@ -626,3 +626,66 @@ Précautions : Zorro au repos, Account sur Demo. Noter d'abord les brokers de la
 
 À la souris : changer de broker modifie le contenu de la liste Broker et **absolument rien
 d'autre** (aucun message, Account et Script inchangés, aucun dialogue).
+
+### Résultat de l'essai de -broker par l'outil (17/12/2026, version 2.0.0-alpha.14)
+
+`-broker Offline` : changement, puis observation de 3 s : Account « Demo » et Script inchangés,
+aucun dialogue, aucun message. Retour sur `CA-Bourse`, puis « déjà sur CA-Bourse : rien à
+faire ». `-broker CA-Bours` : échec avec la suggestion « CA-Bourse », rien modifié.
+
+## Essai de -trade et -stop, étape 2b : VRAI ordre en attente (décision du demandeur, 17/12/2026)
+
+**Cet essai passe un vrai ordre à la banque.** But : voir si Zorro demande de fermer les trades
+au Stop quand un vrai trade est en attente (il ne l'a pas demandé pour un trade fantôme).
+L'essai se fait **entièrement à la souris** : AutomateZorro n'intervient pas, aucune section
+`[Trade]` n'est ajoutée.
+
+Préparation :
+1. **En séance** (9 h 05 – 17 h 25, heure de Paris, lundi-vendredi) et **bourse ouverte ce
+   jour-là** (le script ne connaît pas les jours fériés d'Euronext).
+2. `tools/Zorro/AZ_Ordre.cpp` : passer `ESSAI_AUTORISE` à 1 **localement**, compiler en DLL dans
+   `Strategy`. Ne jamais commiter cette modification. Le témoin `Data\AZ_Ordre.envoye` ne doit pas
+   exister (sinon le script quitte sans rien faire).
+3. `CA-Zorro.ini` : passer `AllowOrderPlacement` à 1 **pour cet essai seulement**. Recopier la ligne
+   dans le compte rendu.
+
+Ce qu'en dit le développeur du pilote CA-Bourse (17/12/2026) :
+- l'ordre part sur le **compte principal** (celui du login), **au comptant** (CPT) pour un CTO ;
+- la banque le reçoit avec une validité **« jour » (GFD)**, même en GTC dans Zorro : non annulé,
+  il **tombe le soir** ; risque résiduel : exécution si SOI perd environ 20 % dans la journée ;
+- le pilote envoie **toujours** une validité jour (GFD) : TR_GTC ne change que son comportement
+  vis-à-vis de Zorro (identifiant rendu tout de suite, trade en attente) ; −20 % : aucun rejet
+  constaté lors de ses recettes. Si la banque refusait l'écart : **ne rien improviser sur la VM** ;
+  rapprocher la limite (−10 %) augmente le risque d'exécution et demande une **nouvelle décision**
+  du demandeur, puis un nouvel essai (témoin supprimé seulement sur cette décision) ;
+- un premier refus « cours incohérent » est normal : le pilote apprend le pas de cotation et
+  refait **un** envoi calé au pas inférieur ;
+- à la fermeture d'un trade dont l'ordre n'est pas exécuté, le pilote **annule** l'ordre à la
+  banque, sans ordre de clôture (`CA_EXIT_PENDING_CANCELLED … annulation=ok`) ; en cas d'échec
+  (`annulation=ECHEC`), annuler sur le site.
+
+Déroulement, **à la souris** :
+1. Sélectionner `AZ_Ordre`, cliquer Trade. Attendu : « [AZ_Ordre] ACHAT LIMITE 10 x FR0013227113
+   a … », puis une ligne sur l'état de l'ordre.
+   Noter dans le compte rendu la ligne « etat Zorro du trade : TradeIsPending=… TradeIsOpen=… » et
+   le **chemin réel du témoin** `AZ_Ordre.envoye` (attendu dans `<Zorro>\Data`, non vérifié).
+2. **Sur le site de la banque**, avant tout autre geste : l'ordre d'achat limité apparaît.
+   - **En attente (non exécuté)** : passer à l'étape 3.
+   - **Exécuté** (position réelle de 10 SOI) : **ne pas cliquer Stop**. Un Oui à une question de
+     fermeture vendrait les 10 SOI. Le demandeur décide d'abord : garder la position (Stop, puis
+     **Non** à la question de fermeture) ou la vendre (Stop, puis Oui).
+3. Cliquer Stop. **Capture de chaque dialogue** (titre, texte, boutons). Ordre en attente : à une
+   question sur la fermeture des trades, répondre **Oui** (le pilote annule l'ordre à la banque) ;
+   à « Stop trading? », Oui. Noter les messages de Zorro jusqu'à `Logout`.
+4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
+5. Relever `Plugin64\CA-Zorro-Ordres.log` (lignes `CA_ORDER_PLACED … type=GTC`, puis
+   `CA_EXIT_PENDING_CANCELLED` s'il y a eu fermeture). Ne pas le commiter.
+
+Fin d'essai, dans tous les cas :
+- **supprimer la DLL d'`AZ_Ordre` de `Strategy` (obligatoire)** : la DLL compilée avec la valeur 1
+  reste armée ; puis remettre `ESSAI_AUTORISE` à 0 dans le source ;
+- `AllowOrderPlacement=0` dans `CA-Zorro.ini`, ligne recopiée dans le compte rendu ;
+- sur le site : **aucun ordre en cours et aucune position SOI** (sauf décision de garder) ;
+- dans Zorro : aucun trade résiduel d'`AZ_Ordre` (fichier `.trd` du script dans `Data`), sinon il
+  serait rechargé au prochain lancement ;
+- garder le témoin `Data\AZ_Ordre.envoye` tant qu'aucun nouvel essai n'est décidé.
