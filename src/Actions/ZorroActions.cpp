@@ -1286,33 +1286,6 @@ std::wstring ComboText(const LiveWindow& lw, int id)
     return it == lw.byId.end() ? std::wstring() : win::ReadCombo(it->second.handle, kMaxComboItems).selectedText;
 }
 
-// -broker : choisit le broker dans la liste Broker (réglage réversible, comme -select). Zorro ne se
-// connecte qu'au clic sur Trade. Le compte et le script affichés sont relus avant et après : un
-// changement de broker qui modifierait le compte est signalé comme un échec (à vérifier par -status).
-ActionResult SelectBroker(Context& ctx, const Args& a)
-{
-    namespace zid = zorro::id;
-    ActionResult failure;
-    auto before = Locate(ctx, failure);
-    if (!before) return failure;
-    const std::wstring accountBefore = ComboText(*before, zid::Account);
-    const std::wstring scriptBefore = ComboText(*before, zid::Script);
-    ActionResult r = SelectInCombo(ctx, zid::Broker, L"Broker", L"broker", a[0]);
-    if (!r.ok) return r;
-    auto after = Locate(ctx, failure);
-    if (!after) return ActionResult::Failure(r.message + L" ; relecture impossible : " + failure.message);
-    const std::wstring accountAfter = ComboText(*after, zid::Account);
-    const std::wstring scriptAfter = ComboText(*after, zid::Script);
-    if (accountAfter != accountBefore)
-        return ActionResult::Failure(r.message + L", mais la liste Account est passée de « " + accountBefore + L" » à « " +
-                                     accountAfter + L" » : vérifier avec -status.");
-    if (scriptAfter != scriptBefore)
-        return ActionResult::Failure(r.message + L", mais la liste Script est passée de « " + scriptBefore + L" » à « " +
-                                     scriptAfter + L" » : vérifier avec -status.");
-    r.message += L" (compte « " + accountAfter + L" » inchangé ; aucune connexion avant -trade)";
-    return r;
-}
-
 // Valeurs relues juste avant un clic de -trade ou -stop.
 struct TradeView {
     std::wstring script, broker, account, asset;
@@ -1437,6 +1410,92 @@ std::vector<std::wstring> NewDialogs(unsigned long pid, std::uintptr_t root, con
         titles.push_back(w.title);
     }
     return titles;
+}
+
+// -broker : choisit le broker dans la liste Broker (réglage réversible, mêmes garde-fous que
+// -select). Hypothèse, à confirmer sur la VM : Zorro ne se connecte au broker qu'au clic sur Trade ;
+// changer de broker peut toutefois charger son plugin. D'où une observation de kBrokerObserveSeconds
+// après le changement : Account (contenu et sélection) et Script relus, Zorro brièvement muet toléré,
+// tout nouveau dialogue = échec sans réponse (laissé à l'humain). Messages : nombre seul.
+constexpr double kBrokerObserveSeconds = 3.0;
+constexpr double kBrokerUnreadableLimitSeconds = 20.0;
+
+zorro::BrokerSideView ReadBrokerSide(const std::optional<LiveWindow>& lw)
+{
+    namespace zid = zorro::id;
+    zorro::BrokerSideView v;
+    if (!lw) { v.readable = false; return v; }
+    auto acc = lw->byId.find(zid::Account);
+    auto scr = lw->byId.find(zid::Script);
+    if (acc == lw->byId.end() || scr == lw->byId.end()) { v.readable = false; return v; }
+    win::ComboState a = win::ReadCombo(acc->second.handle, kMaxComboItems);
+    win::ComboState s = win::ReadCombo(scr->second.handle, kMaxComboItems);
+    if (!a.error.empty() || !s.error.empty() || a.truncated) { v.readable = false; return v; }
+    v.accountItems = a.items;
+    v.account = a.selectedText;
+    v.script = s.selectedText;
+    return v;
+}
+
+std::optional<int> MessageCount(const std::optional<LiveWindow>& lw)
+{
+    const auto* list = lw ? MessagesList(*lw) : nullptr;
+    if (!list) return std::nullopt;
+    win::ListBoxState st = win::ReadListBoxCount(list->handle);
+    if (!st.ok) return std::nullopt;
+    return st.count;
+}
+
+ActionResult SelectBroker(Context& ctx, const Args& a)
+{
+    namespace zid = zorro::id;
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const unsigned long pid = lw->target.pid;
+    const std::uintptr_t root = lw->target.mainWindow.handle;
+    const zorro::BrokerSideView before = ReadBrokerSide(lw);
+    if (!before.readable) return ActionResult::Failure(L"listes Account et Script illisibles : modification refusée.");
+    const std::optional<int> countBefore = MessageCount(lw);
+    const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
+    const std::wstring brokerBefore = ComboText(*lw, zid::Broker);
+
+    ActionResult r = SelectInCombo(ctx, zid::Broker, L"Broker", L"broker", a[0]);
+    if (!r.ok) return r;
+    auto again = Relocate(ctx, pid);
+    if (again && IEquals(ComboText(*again, zid::Broker), brokerBefore)) return r; // déjà sur ce broker : rien envoyé
+
+    // Observation : au moins kBrokerObserveSeconds, prolongée tant que Zorro ne répond pas.
+    const auto t0 = std::chrono::steady_clock::now();
+    std::set<std::uintptr_t> handled;
+    std::optional<LiveWindow> last;
+    double elapsed = 0;
+    while (true) {
+        win::SleepSeconds(kPollSeconds);
+        elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const auto cur = Relocate(ctx, pid);
+        if (!cur && !win::IsWindowAlive(root)) return ActionResult::Failure(r.message + L", mais la fenêtre de Zorro a disparu.");
+        std::vector<win::WindowInfo> dialogs;
+        if (!NewDialogs(pid, cur ? cur->target.mainWindow.handle : root, windowsBefore, handled, dialogs).empty())
+            return ActionResult::Failure(r.message + L", mais un dialogue « " + dialogs.front().title +
+                                         L" » s'est ouvert après le changement de broker : aucune réponse envoyée, dialogue laissé à l'humain.");
+        const bool readable = ReadBrokerSide(cur).readable;
+        if (readable) last = cur;
+        if (elapsed >= kBrokerObserveSeconds && readable) break;
+        if (elapsed >= kBrokerUnreadableLimitSeconds)
+            return ActionResult::Failure(r.message + L", mais Zorro ne répond plus depuis " +
+                                         std::to_wstring(static_cast<long long>(elapsed)) + L" s : vérifier avec -status.");
+    }
+    if (auto change = zorro::BrokerSideEffect(before, ReadBrokerSide(last)))
+        return ActionResult::Failure(r.message + L", mais " + *change + L" : vérifier avec -status.");
+    const std::optional<int> countAfter = MessageCount(last);
+    std::wstring messages = L"messages de Zorro illisibles";
+    if (countBefore && countAfter)
+        messages = *countAfter >= *countBefore ? std::to_wstring(*countAfter - *countBefore) + L" nouvelle(s) ligne(s) de messages, contenu non recopié"
+                                               : std::wstring(L"liste des messages raccourcie");
+    r.message += L" ; observé " + std::to_wstring(static_cast<long long>(elapsed + 0.5)) + L" s : Account « " + before.account +
+                 L" » et Script inchangés, aucun dialogue ; " + messages;
+    return r;
 }
 
 // Fichiers du script dans les dossiers Log de Zorro (pour -archive).
@@ -1824,11 +1883,12 @@ void RegisterZorroActions(Registry& r)
     {
         CommandSpec s;
         s.name = L"broker"; s.category = settings; s.syntax = L"-broker <broker>";
-        s.summary = L"Choisit le broker dans la liste Broker de Zorro (aucune connexion avant -trade).";
+        s.summary = L"Choisit le broker dans la liste Broker de Zorro.";
         s.details =
             L"    Mêmes règles que -select : nom exact, entrées [..] refusées, Zorro au repos,\n"
-            L"    relecture après écriture. Les listes Account et Script sont relues avant et\n"
-            L"    après : si l'une a changé, échec (vérifier avec -status).";
+            L"    relecture après écriture. Zorro est ensuite observé 3 s : si la liste Account\n"
+            L"    (contenu ou sélection) ou Script change, ou si un dialogue s'ouvre, échec sans\n"
+            L"    réponse (vérifier avec -status). Messages : nombre seul.";
         s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
         s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"broker"); };
         s.run = SelectBroker;

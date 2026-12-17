@@ -204,4 +204,17 @@ std::optional<std::wstring> LaunchRefusal(const std::wstring& exeFileName, const
     return std::nullopt;
 }
 
+std::optional<std::wstring> BrokerSideEffect(const BrokerSideView& before, const BrokerSideView& after)
+{
+    if (!before.readable || !after.readable) return std::wstring(L"listes Account et Script illisibles");
+    if (after.accountItems != before.accountItems)
+        return L"le contenu de la liste Account a changé (" + std::to_wstring(before.accountItems.size()) + L" -> " +
+               std::to_wstring(after.accountItems.size()) + L" entrée(s))";
+    if (after.account != before.account)
+        return L"la liste Account est passée de « " + before.account + L" » à « " + after.account + L" »";
+    if (after.script != before.script)
+        return L"la liste Script est passée de « " + before.script + L" » à « " + after.script + L" »";
+    return std::nullopt;
+}
+
 } // namespace az::zorro

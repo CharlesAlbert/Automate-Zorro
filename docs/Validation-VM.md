@@ -607,8 +607,9 @@ Précautions : Zorro au repos, Account sur Demo. Noter d'abord les brokers de la
 (avec `-status`) et le broker affiché.
 
 1. **À la souris d'abord** : choisir un autre broker dans la liste, puis revenir au broker
-   d'origine. Noter si Zorro écrit des messages, et si les listes **Account** et **Script**
-   changent. Si un dialogue s'ouvre, ou si Zorro se connecte : s'arrêter et prévenir.
+   d'origine. Noter : les messages apparus dans la fenêtre de Zorro ; la liste **Account**
+   (son contenu, liste déroulée, et l'entrée choisie) ; la liste **Script**. Si un dialogue
+   s'ouvre, ou si Zorro se connecte : s'arrêter et prévenir.
 2. Par AutomateZorro, `<autre>` étant un autre broker de la liste :
 
    ```powershell
@@ -617,6 +618,6 @@ Précautions : Zorro au repos, Account sur Demo. Noter d'abord les brokers de la
    .\AutomateZorro.exe --% -broker CA-Bours
    ```
 
-   Attendu : « Broker = « <autre> » (compte « Demo » inchangé ; aucune connexion avant
-   -trade) », puis le retour sur CA-Bourse et « Broker déjà sur « CA-Bourse » : rien à
+   Attendu : « Broker = « <autre> » ; observé 3 s : Account « Demo » et Script inchangés,
+   aucun dialogue ; N nouvelle(s) ligne(s) de messages », puis le retour sur CA-Bourse et « Broker déjà sur « CA-Bourse » : rien à
    faire » ; le dernier échoue avec une suggestion, sans rien modifier.
