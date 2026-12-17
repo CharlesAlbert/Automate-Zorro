@@ -600,3 +600,23 @@ attente, en séance) ne se fera que sur décision explicite du demandeur.
 
 Le trade fantôme reste enregistré par Zorro : sans effet chez le broker. Le dialogue de fermeture
 des trades n'est pas apparu ; voir `docs/Trade.md`.
+
+## Essai de -broker (version 2.0.0-alpha.14)
+
+Précautions : Zorro au repos, Account sur Demo. Noter d'abord les brokers de la liste Broker
+(avec `-status`) et le broker affiché.
+
+1. **À la souris d'abord** : choisir un autre broker dans la liste, puis revenir au broker
+   d'origine. Noter si Zorro écrit des messages, et si les listes **Account** et **Script**
+   changent. Si un dialogue s'ouvre, ou si Zorro se connecte : s'arrêter et prévenir.
+2. Par AutomateZorro, `<autre>` étant un autre broker de la liste :
+
+   ```powershell
+   .\AutomateZorro.exe --% -broker <autre> -status
+   .\AutomateZorro.exe --% -broker CA-Bourse -broker CA-Bourse
+   .\AutomateZorro.exe --% -broker CA-Bours
+   ```
+
+   Attendu : « Broker = « <autre> » (compte « Demo » inchangé ; aucune connexion avant
+   -trade) », puis le retour sur CA-Bourse et « Broker déjà sur « CA-Bourse » : rien à
+   faire » ; le dernier échoue avec une suggestion, sans rien modifier.

@@ -1286,6 +1286,33 @@ std::wstring ComboText(const LiveWindow& lw, int id)
     return it == lw.byId.end() ? std::wstring() : win::ReadCombo(it->second.handle, kMaxComboItems).selectedText;
 }
 
+// -broker : choisit le broker dans la liste Broker (réglage réversible, comme -select). Zorro ne se
+// connecte qu'au clic sur Trade. Le compte et le script affichés sont relus avant et après : un
+// changement de broker qui modifierait le compte est signalé comme un échec (à vérifier par -status).
+ActionResult SelectBroker(Context& ctx, const Args& a)
+{
+    namespace zid = zorro::id;
+    ActionResult failure;
+    auto before = Locate(ctx, failure);
+    if (!before) return failure;
+    const std::wstring accountBefore = ComboText(*before, zid::Account);
+    const std::wstring scriptBefore = ComboText(*before, zid::Script);
+    ActionResult r = SelectInCombo(ctx, zid::Broker, L"Broker", L"broker", a[0]);
+    if (!r.ok) return r;
+    auto after = Locate(ctx, failure);
+    if (!after) return ActionResult::Failure(r.message + L" ; relecture impossible : " + failure.message);
+    const std::wstring accountAfter = ComboText(*after, zid::Account);
+    const std::wstring scriptAfter = ComboText(*after, zid::Script);
+    if (accountAfter != accountBefore)
+        return ActionResult::Failure(r.message + L", mais la liste Account est passée de « " + accountBefore + L" » à « " +
+                                     accountAfter + L" » : vérifier avec -status.");
+    if (scriptAfter != scriptBefore)
+        return ActionResult::Failure(r.message + L", mais la liste Script est passée de « " + scriptBefore + L" » à « " +
+                                     scriptAfter + L" » : vérifier avec -status.");
+    r.message += L" (compte « " + accountAfter + L" » inchangé ; aucune connexion avant -trade)";
+    return r;
+}
+
 // Valeurs relues juste avant un clic de -trade ou -stop.
 struct TradeView {
     std::wstring script, broker, account, asset;
@@ -1792,6 +1819,19 @@ void RegisterZorroActions(Registry& r)
         s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
         s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"actif"); };
         s.run = [](Context& c, const Args& a) { return SelectInCombo(c, zorro::id::Asset, L"Asset", L"actif", a[0]); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"broker"; s.category = settings; s.syntax = L"-broker <broker>";
+        s.summary = L"Choisit le broker dans la liste Broker de Zorro (aucune connexion avant -trade).";
+        s.details =
+            L"    Mêmes règles que -select : nom exact, entrées [..] refusées, Zorro au repos,\n"
+            L"    relecture après écriture. Les listes Account et Script sont relues avant et\n"
+            L"    après : si l'une a changé, échec (vérifier avec -status).";
+        s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"broker"); };
+        s.run = SelectBroker;
         r.Add(s);
     }
     {

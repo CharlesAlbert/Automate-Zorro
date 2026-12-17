@@ -81,7 +81,7 @@ L'exécutable lit la ligne brute (`GetCommandLineW`), sans passer par `argv`.
   la virgule disparaît et la commande reçoit un seul paramètre. AutomateZorro le signale
   et rappelle d'utiliser `--%`.
 
-## Réglages de Zorro (-select, -asset, -slider)
+## Réglages de Zorro (-select, -asset, -broker, -slider)
 
 ```bat
 AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -status
@@ -105,6 +105,14 @@ AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -
   notification de changement (`CBN_SELCHANGE` pour une liste ; `TB_THUMBPOSITION` puis
   `TB_ENDTRACK` pour un curseur). L'état est ensuite relu : s'il diffère, échec.
 - Si la valeur est déjà la bonne, rien n'est envoyé à Zorro.
+
+### Broker (-broker)
+
+`-broker <broker>` choisit une entrée de la liste Broker, avec les mêmes règles que `-select`.
+Zorro ne se connecte au broker qu'au clic sur Trade : changer de broker ne connecte rien et ne
+passe aucun ordre. Les listes **Account** et **Script** sont relues avant et après : si l'une a
+changé, la commande échoue (à vérifier avec `-status`). Comme tout réglage, `-broker` est refusé
+après un `-trade` de la même ligne.
 
 ### Compte (-account)
 

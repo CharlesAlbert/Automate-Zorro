@@ -126,7 +126,7 @@ std::vector<std::wstring> DescribeConfiguration(const Context& ctx)
                     L"   (" + origin(L"allowed-actions") + L")");
     lines.push_back(L"  DemoNonFiable = " + (c.demoUnreliableBrokers.empty() ? std::wstring(L"aucun") : Join(c.demoUnreliableBrokers, L", ")) +
                     (c.demoUnreliableBrokers.empty() ? std::wstring(L"   (défaut)")
-                                                     : L"   (ligne " + std::to_wstring(c.demoUnreliableLine) + L" ; compte Demo traité comme réel pour ces brokers)"));
+                                                     : L"   (.ini ligne " + std::to_wstring(c.demoUnreliableLine) + L" ; compte Demo traité comme réel pour ces brokers)"));
     lines.push_back(L"  LogDir   = " + value(L"log-dir", L"Logs à côté de l'exécutable") + L"   (" + origin(L"log-dir") + L")");
     lines.push_back(L"  Process  = " + value(L"process", L"Zorro64") + L"   (" + origin(L"process") + L")");
     if (ctx.settings.count(L"pid")) lines.push_back(L"  Pid      = " + value(L"pid", L"") + L"   (" + origin(L"pid") + L")");
