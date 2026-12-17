@@ -1794,7 +1794,10 @@ ActionResult Stop(Context& ctx, const Args& a)
         if (elapsed >= limitSeconds) {
             LogTradeMessages(ctx, LinesSince(cur, mark));
             return ActionResult::Failure(L"session Trade toujours en cours après " + std::to_wstring(static_cast<long long>(limitSeconds)) +
-                                         L" s : vérifier Zorro.");
+                                         L" s : vérifier Zorro." +
+                                         (closeAsked && mode == zorro::StopMode::Close
+                                              ? L" Fermeture déjà demandée à Zorro : vérifier chez le broker."
+                                              : L""));
         }
     }
     const auto lines = LinesSince(Relocate(ctx, pid), mark);
