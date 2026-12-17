@@ -1,7 +1,8 @@
 # Spécification de -trade et -stop
 
 > Statut : décisions du demandeur des 16 et 17/12/2026, observations sur la VM du 17/12/2026.
-> **Implémenté en 2.0.0-alpha.11**, à valider sur la VM (étape 1 : Demo, script sans ordre).
+> **Implémenté en 2.0.0-alpha.11** ; étapes 1 et 2a validées sur la VM. **2.0.0-alpha.12 : `-stop
+> fermer` refusé** (voir « Dialogue au Stop avec des trades ouverts »).
 > Limite connue : le dialogue sur les positions ouvertes n'est pas encore observé ; `-stop`
 > n'y répond pas (échec, dialogue laissé à l'humain).
 
@@ -65,7 +66,8 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 
 - Arrête la session Trade en cours (décision 3, option b). Le paramètre est **obligatoire** et
   n'a pas de valeur par défaut : `garder` laisse les positions ouvertes chez le broker,
-  `fermer` les ferme.
+  `fermer` les ferme. **Depuis la 2.0.0-alpha.12, `fermer` est refusé à l'analyse (code 3)** :
+  Zorro 3.11 ne propose pas de fermer les trades au Stop (voir plus bas).
 - L'outil répond au dialogue de Zorro sur les positions ouvertes selon ce paramètre. Un dialogue
   dont le texte n'est pas celui attendu : **aucune réponse**, échec, le dialogue est laissé à
   l'humain.
@@ -155,8 +157,12 @@ Correspondance prévue, si ce dialogue apparaît : `fermer` → Oui à la premi�
 
 Deux explications restent possibles : Zorro ne pose pas la question pour un trade fantôme, ou
 Zorro 3.11 ne la pose plus du tout. Seul un vrai trade (étape 2b, ordre réel, sur décision
-explicite du demandeur) permettrait de trancher. Conséquence actuelle : `-stop fermer` ne ferme
-rien de plus que `-stop garder` ; la fermeture des trades reste l'affaire du script ou de l'humain.
+explicite du demandeur) permettrait de trancher.
+
+**Décision du demandeur (17/12/2026)** : tant qu'un moyen fiable de fermer n'est pas établi,
+`-stop fermer` est **refusé à l'analyse** (code 3) : « fermeture des positions non disponible avec
+Zorro 3.11 : utiliser -stop garder, puis fermer les positions dans Zorro ou chez le broker ». Un
+succès de `fermer` laisserait croire les positions fermées alors qu'elles restent ouvertes.
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 
@@ -204,5 +210,6 @@ rien de plus que `-stop garder` ; la fermeture des trades reste l'affaire du scr
 | -archive avec -trade | Permis |
 | Validation | Demo sans ordre, Demo avec ordres, réel sur décision explicite |
 | Droit pour -stop fermer (17/12) | Même droit [Trade] que -trade ; -stop garder toujours permis |
+| -stop fermer (17/12, après l'étape 2a) | Refusé à l'analyse tant qu'une fermeture fiable n'est pas établie |
 | Messages pendant -trade (17/12) | Nombre seulement, plus les erreurs et la ligne `Trade:` |
 | -trade dans un scénario (17/12) | Autorisé |

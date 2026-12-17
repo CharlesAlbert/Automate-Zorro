@@ -360,16 +360,19 @@ AutomateZorro.exe -stop garder
 
 - N'agit que sur une session Trade (bouton Trade sur « Stop ») ; un Test ou un Train en cours
   est refusé ; sans session : « rien à faire ».
-- `garder` (positions laissées ouvertes) ne demande aucun droit ; `fermer` exige le droit
-  `[Trade]` de `-trade`. Le paramètre est obligatoire, sans valeur par défaut.
+- `garder` (positions laissées ouvertes) ne demande aucun droit. Le paramètre est obligatoire,
+  sans valeur par défaut.
+- **`fermer` est refusé à l'analyse (code 3)** depuis la 2.0.0-alpha.12 : avec Zorro 3.11, Stop ne
+  propose pas de fermer les trades (observé avec un trade fantôme, `docs/Trade.md`), et `fermer`
+  laisserait croire les positions fermées. Message : « fermeture des positions non disponible
+  avec Zorro 3.11 : utiliser -stop garder, puis fermer les positions dans Zorro ou chez le
+  broker ». Le droit `[Trade]` prévu pour `fermer` reste dans le code pour le jour où une
+  fermeture fiable sera établie.
 - Répond **Oui** au seul dialogue « Stop trading? » (reconnu par son texte et ses boutons Oui et
   Non, quelle que soit la langue de Windows), puis attend que le bouton revienne à « Trade »
   (60 s par défaut) et signale la déconnexion du broker (`Logout`).
 - Tout autre dialogue, en particulier une question sur les positions ouvertes (pas encore
-  observée) : **aucune réponse**, échec, le dialogue est laissé à l'humain. `garder` et `fermer`
-  ne diffèrent donc pour l'instant que par le droit demandé ; le succès de `fermer` précise
-  « aucun dialogue de positions apparu : aucune position à fermer, ou fermeture non demandée
-  par Zorro ».
+  observée) : **aucune réponse**, échec, le dialogue est laissé à l'humain.
 - La clé `ErreursTolerees` s'applique aussi au suivi de `-trade` (lignes tolérées affichées).
 
 ## Liste Action (-action)

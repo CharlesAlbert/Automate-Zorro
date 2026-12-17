@@ -36,8 +36,15 @@ std::optional<std::wstring> ValidateTradeArgs(const std::vector<std::wstring>& a
 std::optional<std::wstring> ValidateStopArgs(const std::vector<std::wstring>& args)
 {
     if (args.empty() || args.size() > 2) return L"garder ou fermer attendu, puis un délai facultatif.";
-    if (!ParseStopMode(args[0]))
-        return L"'" + args[0] + L"' : garder (positions laissées ouvertes) ou fermer (positions fermées) attendu ; aucune valeur par défaut.";
+    const auto mode = ParseStopMode(args[0]);
+    if (!mode)
+        return L"'" + args[0] + L"' : garder (positions laissées ouvertes) attendu ; aucune valeur par défaut.";
+    // Décision du 17/12/2026 : avec Zorro 3.11, Stop ne propose pas de fermer les trades (observé avec un
+    // trade fantôme). Tant qu'un moyen fiable n'est pas établi, « fermer » est refusé plutôt que de laisser
+    // croire les positions fermées.
+    if (*mode == StopMode::Close)
+        return std::wstring(L"fermeture des positions non disponible avec Zorro 3.11 : utiliser -stop garder, "
+                            L"puis fermer les positions dans Zorro ou chez le broker.");
     if (args.size() == 2) return ValidateSeconds(args[1]);
     return std::nullopt;
 }

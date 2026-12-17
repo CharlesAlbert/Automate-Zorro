@@ -32,7 +32,10 @@ TEST(Trade_Parametres)
     CHECK(OptionalSeconds({ L"S", L"B", L"90" }, 2, 60) == 90);
     // -stop : garder ou fermer obligatoire, sans valeur par défaut.
     CHECK(!ValidateStopArgs({ L"garder" }));
-    CHECK(!ValidateStopArgs({ L"FERMER", L"30" }));
+    CHECK(!ValidateStopArgs({ L"garder", L"30" }));
+    // fermer : refusé à l'analyse tant que la fermeture par Zorro n'est pas établie (17/12/2026).
+    CHECK(ValidateStopArgs({ L"FERMER", L"30" }));
+    CHECK(ValidateStopArgs({ L"fermer" })->find(L"non disponible") != std::wstring::npos);
     CHECK(ValidateStopArgs({}));
     CHECK(ValidateStopArgs({ L"oui" }));
     CHECK(ValidateStopArgs({ L"garder", L"-1" }));
