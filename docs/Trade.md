@@ -109,6 +109,8 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 2. Compte **Demo**, script qui passe des ordres : `-stop garder`, puis `-stop fermer`.
 3. Compte **réel** : uniquement sur décision explicite du demandeur, après les deux étapes
    précédentes.
+   Vérifier alors avec `-status` que la version reste reconnue pendant la session
+   (`versionValidee` vrai), le titre de la fenêtre contenant probablement « Real ».
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 
