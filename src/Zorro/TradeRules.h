@@ -46,8 +46,9 @@ enum class StopMode { Keep, Close };
 std::optional<StopMode> ParseStopMode(const std::wstring& text); // « garder » / « fermer »
 const wchar_t* ToString(StopMode m);
 
-// Droit de -stop (décision A) : garder est toujours permis ; fermer envoie des ordres de clôture
-// et exige le droit [Trade] de -trade sur le script, le broker et le compte relus.
+// Droit de -stop (décision A) : garder est toujours permis ; fermer peut envoyer des ordres réels
+// (annulation d'un ordre en attente, vente au marché d'une position exécutée) et exige le droit
+// Trade=Real sur le script et le broker relus, quel que soit le compte affiché.
 TradeCheck EvaluateStop(StopMode mode, const Configuration& config, const std::wstring& displayedScript,
                         const std::wstring& displayedBroker, const std::wstring& accountText, TradeRight limit);
 
@@ -73,8 +74,9 @@ bool IsBarLine(const std::wstring& line);
 std::vector<std::wstring> TradeLinesToShow(const std::vector<std::wstring>& lines,
                                            const std::vector<std::wstring>& tolerated);
 
-// Dialogue « Stop trading? » de Zorro (boutons IDYES et IDNO) : reconnu par le texte de son message
-// et ses deux boutons, jamais par leurs libellés (langue de Windows). Tout écart : non reconnu.
+// Dialogues « Stop trading? » et « Close open trades? » de Zorro (boutons IDYES et IDNO) : reconnus par
+// le texte de leur message et leurs deux boutons, jamais par leurs libellés (langue de Windows). Titre
+// non vérifié (seuls les dialogues du processus Zorro sont examinés). Tout écart : non reconnu.
 constexpr int kIdYes = 6;
 constexpr int kIdNo = 7;
 struct DialogContent {
@@ -83,6 +85,9 @@ struct DialogContent {
     std::vector<int> buttonIds;        // identifiants des boutons
 };
 bool IsStopTradingDialog(const DialogContent& d);
+// Dialogue « Close open trades? » (Oui/Non), posé par Zorro au Stop quand il a des trades réels
+// (observé à l'étape 2b avec un ordre en attente ; pas posé pour un trade fantôme seul).
+bool IsCloseTradesDialog(const DialogContent& d);
 
 // Suivi du démarrage d'une session Trade, alimenté par des observations périodiques.
 struct TradeObservation {

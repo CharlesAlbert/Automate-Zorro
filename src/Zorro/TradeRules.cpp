@@ -38,13 +38,7 @@ std::optional<std::wstring> ValidateStopArgs(const std::vector<std::wstring>& ar
     if (args.empty() || args.size() > 2) return L"garder ou fermer attendu, puis un délai facultatif.";
     const auto mode = ParseStopMode(args[0]);
     if (!mode)
-        return L"'" + args[0] + L"' : garder (positions laissées ouvertes) attendu ; aucune valeur par défaut.";
-    // Décision du 17/12/2026 : avec Zorro 3.11, Stop ne propose pas de fermer les trades (observé avec un
-    // trade fantôme). Tant qu'un moyen fiable n'est pas établi, « fermer » est refusé plutôt que de laisser
-    // croire les positions fermées.
-    if (*mode == StopMode::Close)
-        return std::wstring(L"fermeture des positions non disponible avec Zorro 3.11 : utiliser -stop garder, "
-                            L"puis fermer les positions dans Zorro ou chez le broker.");
+        return L"'" + args[0] + L"' : garder ou fermer attendu ; aucune valeur par défaut.";
     if (args.size() == 2) return ValidateSeconds(args[1]);
     return std::nullopt;
 }
@@ -109,9 +103,11 @@ TradeCheck EvaluateStop(StopMode mode, const Configuration& config, const std::w
     if (Trim(displayedScript).empty()) return { false, L"fermer : script affiché par Zorro vide ou illisible" };
     if (Trim(displayedBroker).empty()) return { false, L"fermer : broker affiché par Zorro vide ou illisible" };
     if (!config.fileFound) return { false, L"fermer : aucun fichier de configuration, aucun droit de passer des ordres" };
-    const AccountKind kind = AccountKindFromText(accountText);
-    OrderDecision d = config.EvaluateOrder(Trim(displayedScript), Trim(displayedBroker), kind, limit);
-    return { d.allowed, L"fermer : " + d.reason + L" (liste Account " + Shown(accountText) + L")" };
+    // Fermer peut vendre au marché une position exécutée : c'est un ordre réel quel que soit le compte
+    // affiché (le compte Demo n'est pas une protection avec tous les plugins). Le droit exigé est donc
+    // toujours Trade=Real, et -trade-limit doit le couvrir.
+    OrderDecision d = config.EvaluateOrder(Trim(displayedScript), Trim(displayedBroker), AccountKind::Real, limit);
+    return { d.allowed, L"fermer : " + d.reason + L" (droit Real exigé quel que soit le compte ; liste Account " + Shown(accountText) + L")" };
 }
 
 bool IsIdleLabel(const std::wstring& displayed, const std::wstring& idleLabel)
@@ -171,13 +167,25 @@ std::vector<std::wstring> TradeLinesToShow(const std::vector<std::wstring>& line
     return shown;
 }
 
-bool IsStopTradingDialog(const DialogContent& d)
+namespace {
+bool IsYesNoDialog(const DialogContent& d, const wchar_t* text)
 {
-    if (d.texts.size() != 1 || !IEquals(Trim(d.texts[0]), L"Stop trading?")) return false;
+    if (d.texts.size() != 1 || !IEquals(Trim(d.texts[0]), text)) return false;
     if (d.buttonIds.size() != 2) return false;
     const bool yes = std::count(d.buttonIds.begin(), d.buttonIds.end(), kIdYes) == 1;
     const bool no = std::count(d.buttonIds.begin(), d.buttonIds.end(), kIdNo) == 1;
     return yes && no;
+}
+} // namespace
+
+bool IsStopTradingDialog(const DialogContent& d)
+{
+    return IsYesNoDialog(d, L"Stop trading?");
+}
+
+bool IsCloseTradesDialog(const DialogContent& d)
+{
+    return IsYesNoDialog(d, L"Close open trades?");
 }
 
 const wchar_t* ToString(TradeStartState s)
