@@ -340,7 +340,7 @@ AutomateZorro.exe -stop garder
 - **Suivi du démarrage** (60 s par défaut) : succès quand la ligne `Trade: <script> …` est
   apparue et que la session tourne encore à la fin du suivi ; Zorro continue alors seul. Le
   message précise « première barre traitée » ou « en attente de la première barre » : Zorro
-  attend la première barre (jusqu'à BarPeriod) avant d'exécuter le script. Une
+  attend la première barre (délai variable selon BarPeriod et l'ouverture du marché) avant d'exécuter le script. Une
   session terminée d'elle-même après cette ligne est aussi un succès ; terminée sans elle (script
   qui refuse le mode Trade), un échec.
 - **Aucun dialogue n'est répondu** pendant le suivi : un dialogue, une ligne `Error`, ou un

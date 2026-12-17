@@ -133,7 +133,8 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
    l'identifiant IDYES, jamais le libellé (« Oui »/« Yes » dépend de la langue de Windows).
    Tout écart : aucune réponse, échec.
 4. **Première barre** : après la ligne `Trade:`, Zorro attend la première barre avant d'exécuter
-   le script (1 à 2 minutes observées ; jusqu'à BarPeriod), puis écrit `[1: <date>] (<prix>)`.
+   le script (1 à 2 minutes observées la nuit, marché fermé, avec BarPeriod = 1 ; délai
+   variable selon BarPeriod et l'ouverture du marché), puis écrit `[1: <date>] (<prix>)`.
    `-trade` ne l'attend pas : son succès précise « première barre traitée » ou « en attente de la
    première barre ». Avec un suivi de 180 s, la session de vérification s'est terminée d'elle-même
    pendant le suivi (97 s).

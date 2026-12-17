@@ -1577,7 +1577,7 @@ ActionResult Trade(Context& ctx, const Args& a)
         switch (state) {
         case S::Started:
             result = ActionResult::Success(L"session Trade démarrée (" + view.script + L", " + view.broker + L", compte " + view.account +
-                                           (barLine ? L"), première barre traitée" : L"), en attente de la première barre (Zorro attend jusqu'à BarPeriod)") +
+                                           (barLine ? L"), première barre traitée" : L"), en attente de la première barre (délai variable : BarPeriod, marché fermé)") +
                                            L" ; Zorro continue seul. Arrêt : -stop garder|fermer.");
             break;
         case S::EndedByItself:
