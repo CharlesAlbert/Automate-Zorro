@@ -10,6 +10,8 @@
 // But : observer le ou les dialogues de Zorro au Stop avec un vrai trade en attente.
 // Fin d'essai : au Stop, répondre Oui à une éventuelle question de fermeture (le pilote CA-Bourse
 // annule alors l'ordre à la banque), puis VÉRIFIER SUR LE SITE que l'ordre est « Annulé ».
+// Selon le développeur du pilote (17/12/2026) : l'ordre part sur le compte principal, au comptant,
+// avec une validité « jour » à la banque (GFD) même en GTC Zorro : non annulé, il tombe le soir.
 //
 // Verrous :
 //   1. ESSAI_AUTORISE vaut 0 dans le dépôt : le script ne fait rien. Le passer à 1 localement pour
@@ -29,7 +31,8 @@
 #define ACTIF "FR0013227113"     // SOITEC (SOI), Euronext Paris, par son ISIN
 #define QUANTITE 10              // actions
 #define ECART_PCT 20.0           // limite à 20 % sous le cours
-#define MONTANT_MIN 500.0        // euros (fourchette du pilote CA-Bourse)
+#define MONTANT_MIN 520.0        // euros : pilote CA-Bourse 500-1000, avec une marge (le pilote cale la
+                                 // limite au pas inférieur, ce qui baisse le montant)
 #define MONTANT_MAX 1000.0
 #define TEMOIN "Data\\AZ_Ordre.envoye"   // témoin persistant : un seul ordre, toutes sessions confondues
 

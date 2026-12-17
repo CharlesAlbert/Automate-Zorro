@@ -649,6 +649,16 @@ Préparation :
 3. `CA-Zorro.ini` : passer `AllowOrderPlacement` à 1 **pour cet essai seulement**. Recopier la ligne
    dans le compte rendu.
 
+Ce qu'en dit le développeur du pilote CA-Bourse (17/12/2026) :
+- l'ordre part sur le **compte principal** (celui du login), **au comptant** (CPT) pour un CTO ;
+- la banque le reçoit avec une validité **« jour » (GFD)**, même en GTC dans Zorro : non annulé,
+  il **tombe le soir** ; risque résiduel : exécution si SOI perd environ 20 % dans la journée ;
+- un premier refus « cours incohérent » est normal : le pilote apprend le pas de cotation et
+  refait **un** envoi calé au pas inférieur ;
+- à la fermeture d'un trade dont l'ordre n'est pas exécuté, le pilote **annule** l'ordre à la
+  banque, sans ordre de clôture (`CA_EXIT_PENDING_CANCELLED … annulation=ok`) ; en cas d'échec
+  (`annulation=ECHEC`), annuler sur le site.
+
 Déroulement, **à la souris** :
 1. Sélectionner `AZ_Ordre`, cliquer Trade. Attendu : « [AZ_Ordre] ACHAT LIMITE 10 x FR0013227113
    a … », puis une ligne sur l'état de l'ordre.
@@ -661,6 +671,8 @@ Déroulement, **à la souris** :
    question sur la fermeture des trades, répondre **Oui** (le pilote annule l'ordre à la banque) ;
    à « Stop trading? », Oui. Noter les messages de Zorro jusqu'à `Logout`.
 4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
+5. Relever `Plugin64\CA-Zorro-Ordres.log` (lignes `CA_ORDER_PLACED … type=GTC`, puis
+   `CA_EXIT_PENDING_CANCELLED` s'il y a eu fermeture). Ne pas le commiter.
 
 Fin d'essai, dans tous les cas :
 - **supprimer la DLL d'`AZ_Ordre` de `Strategy` (obligatoire)** : la DLL compilée avec la valeur 1
