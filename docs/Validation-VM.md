@@ -714,8 +714,8 @@ Fin d'essai, dans tous les cas :
   « Stop trading? », Oui/Non ; Oui.
 - Le pilote a reçu une demande d'annulation (`CA_ORDER_CANCEL … ok=1`) ; sur le site, l'ordre est
   **annulé**. Le mécanisme interne de Zorro n'est pas observé.
-- Témoin `Data\AZ_Ordre.envoye` écrit ; DLL d'`AZ_Ordre` supprimée de `Strategy`.
-- Fin d'essai confirmée par le demandeur : `AllowOrderPlacement=0` remis dans `CA-Zorro.ini` ;
+- Témoin `Data\AZ_Ordre.envoye` écrit (conservé).
+- Fin d'essai confirmée par le demandeur : **DLL d'`AZ_Ordre` supprimée de `Strategy`** ; `AllowOrderPlacement=0` remis dans `CA-Zorro.ini` ;
   `Data\AZ_Ordre.trd` supprimé, Zorro fermé ; ordre vu sur le compte CTO_CA sur le site.
 - Conclusion (relecteur et développeur du pilote) : essai probant ; décision du demandeur : rétablir
   `-stop fermer` (2.0.0-alpha.15).
