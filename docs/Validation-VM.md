@@ -655,7 +655,9 @@ Ce qu'en dit le développeur du pilote CA-Bourse (17/12/2026) :
   il **tombe le soir** ; risque résiduel : exécution si SOI perd environ 20 % dans la journée ;
 - le pilote envoie **toujours** une validité jour (GFD) : TR_GTC ne change que son comportement
   vis-à-vis de Zorro (identifiant rendu tout de suite, trade en attente) ; −20 % : aucun rejet
-  constaté lors de ses recettes ; si la banque refusait l'écart, rapprocher à −10 % ;
+  constaté lors de ses recettes. Si la banque refusait l'écart : **ne rien improviser sur la VM** ;
+  rapprocher la limite (−10 %) augmente le risque d'exécution et demande une **nouvelle décision**
+  du demandeur, puis un nouvel essai (témoin supprimé seulement sur cette décision) ;
 - un premier refus « cours incohérent » est normal : le pilote apprend le pas de cotation et
   refait **un** envoi calé au pas inférieur ;
 - à la fermeture d'un trade dont l'ordre n'est pas exécuté, le pilote **annule** l'ordre à la
