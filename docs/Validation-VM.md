@@ -739,19 +739,71 @@ Avec `AZ_Phantom` en Trade (étape 2a, aucun ordre) :
 
 **`-stop fermer`/`garder` avec un trade réel : non validé par l'outil, seulement à la souris (2b).**
 
-## Étape 2c (facultative, sur décision explicite du demandeur) : -stop fermer par l'outil
+## Étape 2c (décision du demandeur, 17/12/2026) : -stop fermer par l'outil, trace `compte=` du pilote
 
-**Nouvel ordre réel.** Même préparation et mêmes vérifications que l'étape 2b (séance, bourse
-ouverte, `ESSAI_AUTORISE` à 1 localement, `AllowOrderPlacement=1` pour l'essai seulement, compte
-CTO_CA). Le témoin `Data\AZ_Ordre.envoye` n'est supprimé **que sur cette décision**.
+**Nouvel ordre réel.** Un seul ordre, en attente, non exécutable, annulé par `-stop fermer`. Il sert
+à deux validations :
+- AutomateZorro : réponse de l'outil à « Close open trades? » (Oui), puis à « Stop trading? » ;
+- pilote CA-Bourse : nouvelle trace `compte=<nom>` (PR CA-Zorro 20, non fusionnée) sur
+  `CA_ORDER_PLACED` et `CA_ORDER_CANCEL`. Les ordres envoyés ne changent pas.
 
-1. Ajouter à `AutomateZorro.ini` une section `[Trade]` avec `Trade=Real`, `Script=AZ_Ordre`,
-   `Broker=CA-Bourse` (droit exigé par `-stop fermer`, même en Demo).
-2. Lancer `AZ_Ordre` en Trade (souris ou `-trade AZ_Ordre, CA-Bourse`) ; vérifier sur le site que
-   l'ordre est **en attente**. S'il est exécuté : ne rien lancer, le demandeur décide.
-3. `AutomateZorro.exe -stop fermer`. Attendu dans le journal : « Close open trades? » : réponse Oui,
-   « Stop trading? » : réponse Oui, puis « fermeture des trades demandée à Zorro … : vérifier chez
-   le broker ».
-4. Sur le site : ordre **annulé** ; dans le journal du pilote : `CA_ORDER_CANCEL … ok=1`.
-5. Fin d'essai identique à 2b (DLL supprimée, `AllowOrderPlacement=0`, `.trd` supprimé Zorro fermé),
-   et retirer la section `[Trade]` d'`AZ_Ordre`.
+### Préalables, dans cet ordre
+
+1. **AutomateZorro 2.0.0-alpha.15** (PR 20 fusionnée) compilé sur la VM : `-version` donne
+   `2.0.0-alpha.15`, et les essais sans ordre de la section « Essai de -stop (version
+   2.0.0-alpha.15) » sont conformes.
+2. **Pilote de la PR** : sur le poste de développement, compiler la DLL x64 depuis la branche
+   `claude/wizardly-euler-bq2r9i` (commit `44a0553`), **sans aucune modification locale**.
+3. Sur la VM : installer cette DLL et faire passer `banc_zorro` **entièrement vert avant l'ordre
+   réel**.
+4. Dans `Plugin64\CA-Zorro-Ordres.log`, la ligne `BUILD id=V3.50.2 commit=44a0553 compiled=… arch=x64`
+   prouve que c'est la DLL de la PR. **`commit=44a0553+`** (compilée avec des fichiers modifiés) :
+   **arrêt, pas d'ordre**.
+5. **En séance** (9 h 05 – 17 h 25, heure de Paris, lundi-vendredi), **bourse ouverte ce jour-là**.
+6. `AZ_Ordre` : supprimer le témoin `Data\AZ_Ordre.envoye` (la décision de 2c l'autorise), garder
+   une copie ailleurs si voulu ; vérifier que `Data\AZ_Ordre.trd` n'existe pas ; passer
+   `ESSAI_AUTORISE` à 1 **localement**, compiler la DLL dans `Strategy` (ne jamais commiter).
+7. `CA-Zorro.ini` : `AllowOrderPlacement=1` **pour cet essai seulement** (ligne recopiée).
+8. `AutomateZorro.ini` : section temporaire, exigée par `-stop fermer` (droit Real, même en Demo) :
+
+   ```ini
+   [Trade]
+   Trade=Real
+   Script=AZ_Ordre
+   Broker=CA-Bourse
+   ```
+
+   Contrôle sans effet : `AutomateZorro.exe -dry-run -stop fermer` → code 0.
+
+### Déroulement
+
+1. Lancer `AZ_Ordre` en Trade, à la souris comme en 2b (ou `-trade AZ_Ordre, CA-Bourse`). Attendu :
+   « compte des ordres CTO_CA, reglement CPT : acceptes par le pilote », puis « ACHAT LIMITE 10 x
+   FR0013227113 a … » et la ligne « etat Zorro du trade … ».
+2. **Sur le site** : l'ordre d'achat limité est **en attente** sur CTO_CA.
+   **Exécuté** : ne rien lancer ; le demandeur décide (un Oui vendrait les 10 SOI).
+3. `AutomateZorro.exe -stop fermer`. Attendu dans la console et le journal :
+   « Dialogue « Close open trades? » : réponse Oui (IDYES), fermeture demandée à Zorro. »,
+   « Dialogue « Stop trading? » : réponse Oui (IDYES). », puis un succès « session Trade arrêtée …
+   fermeture des trades demandée à Zorro (Oui à « Close open trades? ») : vérifier chez le broker ».
+   Tout autre dialogue : l'outil ne répond pas (échec) : capture, puis réponse à la souris (Oui à
+   la fermeture d'un ordre **en attente**).
+4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
+5. Relever dans `Plugin64\CA-Zorro-Ordres.log` (écrit même avec `Trace=0`), pour le développeur du
+   pilote :
+   - la ligne `BUILD … commit=44a0553 …` ;
+   - `CA_ORDER_PLACED … reglement=CPT compte=CTO_CA` ;
+   - `CA_ORDER_CANCEL id=… ok=1 compte=CTO_CA reponse=…` (ou `… ok=1 compte=CTO_CA (annulation de
+     tous les ordres)`, également valable).
+   Vérifier que `compte=` donne le **nom** CTO_CA et qu'**aucun numéro de compte** n'apparaît ; si un
+   numéro apparaît, le signaler **sans le recopier**. Ne pas commiter ce journal.
+
+### Fin d'essai, dans tous les cas
+
+- **supprimer la DLL d'`AZ_Ordre` de `Strategy` (obligatoire)** ; `ESSAI_AUTORISE` à 0 ;
+- `AllowOrderPlacement=0` dans `CA-Zorro.ini`, ligne recopiée ;
+- retirer la section `[Trade]` d'`AZ_Ordre` d'`AutomateZorro.ini` ;
+- Zorro fermé : supprimer `Data\AZ_Ordre.trd` ;
+- sur le site : aucun ordre en cours, aucune position SOI ;
+- remettre la DLL du pilote de la version validée (V3.50.2) si celle de la PR ne doit pas rester ;
+- garder le nouveau témoin `Data\AZ_Ordre.envoye`.
