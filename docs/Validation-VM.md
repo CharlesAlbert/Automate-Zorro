@@ -459,9 +459,9 @@ Broker=CA-Bourse
 1. Refus avant toute action (aucun clic) :
 
    ```powershell
-   .\AutomateZorro.exe -dry-run -trade CA_AssetsCA_Verification, CA-Bourse
-   .\AutomateZorro.exe -dry-run -trade CA_Swing_SRD, CA-Bourse
-   .\AutomateZorro.exe -trade CA_AssetsCA_Verification, CA-Bourse -select CA_Swing_SRD
+   .\AutomateZorro.exe --% -dry-run -trade CA_AssetsCA_Verification, CA-Bourse
+   .\AutomateZorro.exe --% -dry-run -trade CA_Swing_SRD, CA-Bourse
+   .\AutomateZorro.exe --% -trade CA_AssetsCA_Verification, CA-Bourse -select CA_Swing_SRD
    ```
 
    Attendu : le premier affiche le droit (`Trade=Demo`) et réussit ; le deuxième est refusé
@@ -470,14 +470,14 @@ Broker=CA-Bourse
 2. Double clé : Zorro sur un **autre** script (ex. `AZ_Period`), puis :
 
    ```powershell
-   .\AutomateZorro.exe -trade CA_AssetsCA_Verification, CA-Bourse
+   .\AutomateZorro.exe --% -trade CA_AssetsCA_Verification, CA-Bourse
    ```
 
    Attendu : « double clé : Zorro affiche le script « AZ_Period »… », Trade **non cliqué**.
 3. Session complète, fin naturelle :
 
    ```powershell
-   .\AutomateZorro.exe -select CA_AssetsCA_Verification -trade CA_AssetsCA_Verification, CA-Bourse, 180
+   .\AutomateZorro.exe --% -select CA_AssetsCA_Verification -trade CA_AssetsCA_Verification, CA-Bourse, 180
    ```
 
    Attendu : « Autorisation Trade : section [Trade] ligne … : Trade=Demo … ordre autorisé » ;
