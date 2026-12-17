@@ -34,5 +34,7 @@
 - `AZ_Ordre.cpp` : script d'essai de l'étape 2b. **Il passe un VRAI ordre à la banque** : un achat
   à cours limité de 10 SOI, environ 20 % sous le cours, en GTC, en séance seulement. Il est
   verrouillé dans le dépôt (`ESSAI_AUTORISE 0` : aucun ordre). Pour l'essai, passer la valeur à 1
-  **localement**, compiler, et ne jamais commiter cette modification. Procédure complète :
+  **localement**, compiler, et ne jamais commiter cette modification. **Après l'essai, supprimer
+  la DLL** (elle reste armée). Un témoin `Data\AZ_Ordre.envoye` interdit un second ordre, même
+  après relance. Procédure complète :
   `docs/Validation-VM.md`, étape 2b.

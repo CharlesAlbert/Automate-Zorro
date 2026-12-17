@@ -637,34 +637,36 @@ faire ». `-broker CA-Bours` : échec avec la suggestion « CA-Bourse », rien m
 
 **Cet essai passe un vrai ordre à la banque.** But : voir si Zorro demande de fermer les trades
 au Stop quand un vrai trade est en attente (il ne l'a pas demandé pour un trade fantôme).
+L'essai se fait **entièrement à la souris** : AutomateZorro n'intervient pas, aucune section
+`[Trade]` n'est ajoutée.
 
 Préparation :
-1. **En séance** (9 h 05 – 17 h 25, heure de Paris, lundi-vendredi).
+1. **En séance** (9 h 05 – 17 h 25, heure de Paris, lundi-vendredi) et **bourse ouverte ce
+   jour-là** (le script ne connaît pas les jours fériés d'Euronext).
 2. `tools/Zorro/AZ_Ordre.cpp` : passer `ESSAI_AUTORISE` à 1 **localement**, compiler en DLL dans
-   `Strategy`. Ne jamais commiter cette modification.
+   `Strategy`. Ne jamais commiter cette modification. Le témoin `Data\AZ_Ordre.envoye` ne doit pas
+   exister (sinon le script quitte sans rien faire).
 3. `CA-Zorro.ini` : passer `AllowOrderPlacement` à 1 **pour cet essai seulement**. Recopier la ligne
    dans le compte rendu.
-4. `AutomateZorro.ini` : ajouter une section pour ce script seul (`DemoNonFiable=CA-Bourse` exige
-   `Real`) :
-
-   ```ini
-   [Trade]
-   Trade=Real
-   Script=AZ_Ordre
-   Broker=CA-Bourse
-   ```
 
 Déroulement, **à la souris** :
 1. Sélectionner `AZ_Ordre`, cliquer Trade. Attendu : « [AZ_Ordre] ACHAT LIMITE 10 x FR0013227113
-   a … », puis « ordre en attente (non execute) ». Si « !!! ORDRE EXECUTE » : ne plus rien lancer,
-   décider de la suite (position réelle de 10 SOI).
-2. **Sur le site de la banque** : l'ordre d'achat limité apparaît, en attente.
-3. Cliquer Stop. **Capture de chaque dialogue** (titre, texte, boutons). À une question sur la
-   fermeture des trades, répondre **Oui** (le pilote annule l'ordre à la banque) ; à « Stop
-   trading? », Oui. Noter les messages de Zorro jusqu'à `Logout`.
-4. **Sur le site** : vérifier que l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
+   a … », puis une ligne sur l'état de l'ordre.
+2. **Sur le site de la banque**, avant tout autre geste : l'ordre d'achat limité apparaît.
+   - **En attente (non exécuté)** : passer à l'étape 3.
+   - **Exécuté** (position réelle de 10 SOI) : **ne pas cliquer Stop**. Un Oui à une question de
+     fermeture vendrait les 10 SOI. Le demandeur décide d'abord : garder la position (Stop, puis
+     **Non** à la question de fermeture) ou la vendre (Stop, puis Oui).
+3. Cliquer Stop. **Capture de chaque dialogue** (titre, texte, boutons). Ordre en attente : à une
+   question sur la fermeture des trades, répondre **Oui** (le pilote annule l'ordre à la banque) ;
+   à « Stop trading? », Oui. Noter les messages de Zorro jusqu'à `Logout`.
+4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
 
 Fin d'essai, dans tous les cas :
-- `AllowOrderPlacement=0` dans `CA-Zorro.ini` ;
-- retirer la section `[Trade]` d'`AZ_Ordre` ;
-- remettre `ESSAI_AUTORISE` à 0 (ou supprimer la DLL d'`AZ_Ordre` de `Strategy`).
+- **supprimer la DLL d'`AZ_Ordre` de `Strategy` (obligatoire)** : la DLL compilée avec la valeur 1
+  reste armée ; puis remettre `ESSAI_AUTORISE` à 0 dans le source ;
+- `AllowOrderPlacement=0` dans `CA-Zorro.ini`, ligne recopiée dans le compte rendu ;
+- sur le site : **aucun ordre en cours et aucune position SOI** (sauf décision de garder) ;
+- dans Zorro : aucun trade résiduel d'`AZ_Ordre` (fichier `.trd` du script dans `Data`), sinon il
+  serait rechargé au prochain lancement ;
+- garder le témoin `Data\AZ_Ordre.envoye` tant qu'aucun nouvel essai n'est décidé.

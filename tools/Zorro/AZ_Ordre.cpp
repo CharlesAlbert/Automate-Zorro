@@ -15,9 +15,13 @@
 //   1. ESSAI_AUTORISE vaut 0 dans le dépôt : le script ne fait rien. Le passer à 1 localement pour
 //      compiler l'essai, ne jamais commiter cette modification ;
 //   2. ordre toujours limité, montant QUANTITE x limite entre MONTANT_MIN et MONTANT_MAX, séance
-//      vérifiée (heure de Paris), un seul envoi (drapeau posé AVANT enterLong), jamais fantôme ;
-//   3. côté plugin : AllowOrderPlacement=1 pendant l'essai SEULEMENT ;
-//   4. côté AutomateZorro : section [Trade] Trade=Real pour ce script seul, retirée après l'essai.
+//      vérifiée (heure de Paris ; jours fériés NON connus : vérifier que la bourse est ouverte),
+//      jamais fantôme ;
+//   3. UN SEUL ORDRE, même si Zorro est relancé : le témoin TEMOIN est écrit AVANT enterLong ; s'il
+//      existe au démarrage, le script quitte sans rien faire. Le supprimer à la main pour refaire
+//      un essai ;
+//   4. côté plugin : AllowOrderPlacement=1 pendant l'essai SEULEMENT.
+// L'essai se fait à la souris : AutomateZorro n'intervient pas (aucune section [Trade] nécessaire).
 // N'utilise que des fonctions de Zorro. Zorro64 n'exécute pas de lite-C : compiler en DLL (Strategy).
 #include <zorro.h>
 
@@ -27,6 +31,7 @@
 #define ECART_PCT 20.0           // limite à 20 % sous le cours
 #define MONTANT_MIN 500.0        // euros (fourchette du pilote CA-Bourse)
 #define MONTANT_MAX 1000.0
+#define TEMOIN "Data\\AZ_Ordre.envoye"   // témoin persistant : un seul ordre, toutes sessions confondues
 
 static int g_envoye = 0;         // 1 dès que l'ordre a été tenté : plus jamais d'autre tentative
 
@@ -46,7 +51,13 @@ DLLFUNC void run()
 	if (!ESSAI_AUTORISE) { quit("AZ_Ordre : ESSAI_AUTORISE a 0, aucun ordre (verrou du script)."); return; }
 	asset(ACTIF);
 	TradeMode &= ~TR_PHANTOM;    // un vrai trade : c'est le but de l'essai
-	if (is(INITRUN)) return;
+	if (is(INITRUN)) {
+		if (file_date(TEMOIN) > 0) {
+			g_envoye = 1;
+			quit("AZ_Ordre : un ordre a deja ete envoye (temoin Data\\AZ_Ordre.envoye). Aucun nouvel ordre.");
+		}
+		return;
+	}
 	if (g_envoye) return;
 
 	// Trade repris d'une session précédente : on le garde tel quel, sans nouvel ordre.
@@ -72,7 +83,9 @@ DLLFUNC void run()
 		return;
 	}
 
-	g_envoye = 1;                // posé AVANT l'envoi : une seule tentative, quoi qu'il arrive
+	g_envoye = 1;                // posés AVANT l'envoi : une seule tentative, quoi qu'il arrive
+	file_append(TEMOIN, strf("ordre %d x %s limite %.2f\n", QUANTITE, ACTIF, (double)limite));
+	if (file_date(TEMOIN) <= 0) { quit("AZ_Ordre : temoin non ecrit, aucun ordre (verrou du script)."); return; }
 	TradeMode |= TR_GTC;
 	Lots = QUANTITE;
 	OrderLimit = limite;
@@ -89,8 +102,10 @@ DLLFUNC void run()
 		printf("\n[AZ_Ordre] !!! trade FANTOME : l'essai n'est pas probant (TR_PHANTOM actif ?).");
 		return;
 	}
+	// TradeIsPending vise d'abord les entrées gérées par Zorro : pour un ordre limité transmis au
+	// broker, son sens reste à confirmer. Sans lui, on n'affirme rien : vérification sur le site.
 	if (TradeIsPending)
-		printf("\n[AZ_Ordre] ordre en attente (non execute) : verifier sur le site, puis Stop et noter les dialogues.");
+		printf("\n[AZ_Ordre] ordre en attente selon Zorro : VERIFIER SUR LE SITE qu'il n'est pas execute.");
 	else
-		printf("\n[AZ_Ordre] !!! ORDRE EXECUTE : position REELLE de %d %s. Ne plus rien lancer ; decider de la suite.", QUANTITE, ACTIF);
+		printf("\n[AZ_Ordre] !!! etat de l'ordre NON DETERMINE par Zorro : VERIFIER SUR LE SITE. S'il est execute, ne PAS cliquer Stop.");
 }
