@@ -81,7 +81,7 @@ L'exécutable lit la ligne brute (`GetCommandLineW`), sans passer par `argv`.
   la virgule disparaît et la commande reçoit un seul paramètre. AutomateZorro le signale
   et rappelle d'utiliser `--%`.
 
-## Réglages de Zorro (-select, -asset, -slider)
+## Réglages de Zorro (-select, -asset, -broker, -slider)
 
 ```bat
 AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -status
@@ -105,6 +105,18 @@ AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -
   notification de changement (`CBN_SELCHANGE` pour une liste ; `TB_THUMBPOSITION` puis
   `TB_ENDTRACK` pour un curseur). L'état est ensuite relu : s'il diffère, échec.
 - Si la valeur est déjà la bonne, rien n'est envoyé à Zorro.
+
+### Broker (-broker)
+
+`-broker <broker>` choisit une entrée de la liste Broker, avec les mêmes règles que `-select`.
+Observé à la souris sur la VM (17/12/2026, Zorro 3.11.2) : changer de broker modifie la liste
+Broker et **rien d'autre** (aucun message, Account et Script inchangés, aucun dialogue). Zorro ne
+se connecte qu'au clic sur Trade. Un autre plugin pourrait réagir autrement au changement. Après le changement, Zorro est donc **observé 3 s**
+(plus longtemps s'il ne répond pas, 20 s au plus) : si la liste **Account** (contenu ou sélection)
+ou la liste **Script** change, ou si un dialogue s'ouvre, la commande échoue **sans répondre**
+(dialogue laissé à l'humain, état à vérifier avec `-status`). Seul le nombre de nouvelles lignes
+de messages est indiqué. Comme tout réglage, `-broker` est refusé
+après un `-trade` de la même ligne.
 
 ### Compte (-account)
 

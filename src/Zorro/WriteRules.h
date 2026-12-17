@@ -93,4 +93,15 @@ const std::vector<std::wstring>& LaunchableExecutables();
 // autre processus (l'outil ne pilote que Zorro64). nullopt : lancement permis.
 std::optional<std::wstring> LaunchRefusal(const std::wstring& exeFileName, const std::wstring& processSetting);
 
+// État relu autour d'un -broker : contenu et sélection de la liste Account, script affiché.
+struct BrokerSideView {
+    std::vector<std::wstring> accountItems;
+    std::wstring account, script;
+    bool readable = true;
+};
+
+// Effet de bord d'un changement de broker : description de ce qui a changé (Account : contenu ou
+// sélection ; Script), ou rien. Un état illisible est un effet de bord (refus au moindre doute).
+std::optional<std::wstring> BrokerSideEffect(const BrokerSideView& before, const BrokerSideView& after);
+
 } // namespace az::zorro

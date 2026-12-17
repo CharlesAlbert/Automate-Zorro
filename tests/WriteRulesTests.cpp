@@ -183,3 +183,18 @@ TEST(Write_LancementListeFixe)
     auto r = LaunchRefusal(L"Zorro64.exe", L"cmd");
     CHECK(r && r->find(L"-process") != std::wstring::npos);
 }
+
+TEST(Write_BrokerEffetDeBord)
+{
+    BrokerSideView b{ { L"Demo", L"Real" }, L"Demo", L"AZ_Phantom", true };
+    CHECK(!BrokerSideEffect(b, b));
+    auto contenu = b; contenu.accountItems = { L"Demo" };
+    CHECK(BrokerSideEffect(b, contenu)->find(L"contenu") != std::wstring::npos);
+    auto compte = b; compte.account = L"Real";
+    CHECK(BrokerSideEffect(b, compte)->find(L"Real") != std::wstring::npos);
+    auto script = b; script.script = L"Autre";
+    CHECK(BrokerSideEffect(b, script)->find(L"Script") != std::wstring::npos);
+    auto illisible = b; illisible.readable = false;
+    CHECK(BrokerSideEffect(b, illisible));
+    CHECK(BrokerSideEffect(illisible, b));
+}

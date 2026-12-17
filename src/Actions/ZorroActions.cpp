@@ -1412,6 +1412,96 @@ std::vector<std::wstring> NewDialogs(unsigned long pid, std::uintptr_t root, con
     return titles;
 }
 
+// -broker : choisit le broker dans la liste Broker (réglage réversible, mêmes garde-fous que
+// -select). Observé sur la VM (17/12/2026, à la souris) : seul le broker change, aucun message ni
+// dialogue ; Zorro ne se connecte qu'au clic sur Trade. Un autre plugin pourrait réagir autrement
+// au changement. D'où une observation de kBrokerObserveSeconds
+// après le changement : Account (contenu et sélection) et Script relus, Zorro brièvement muet toléré,
+// tout nouveau dialogue = échec sans réponse (laissé à l'humain). Messages : nombre seul.
+constexpr double kBrokerObserveSeconds = 3.0;
+constexpr double kBrokerUnreadableLimitSeconds = 20.0;
+
+zorro::BrokerSideView ReadBrokerSide(const std::optional<LiveWindow>& lw)
+{
+    namespace zid = zorro::id;
+    zorro::BrokerSideView v;
+    if (!lw) { v.readable = false; return v; }
+    auto acc = lw->byId.find(zid::Account);
+    auto scr = lw->byId.find(zid::Script);
+    if (acc == lw->byId.end() || scr == lw->byId.end()) { v.readable = false; return v; }
+    win::ComboState a = win::ReadCombo(acc->second.handle, kMaxComboItems);
+    win::ComboState s = win::ReadCombo(scr->second.handle, kMaxComboItems);
+    if (!a.error.empty() || !s.error.empty() || a.truncated) { v.readable = false; return v; }
+    v.accountItems = a.items;
+    v.account = a.selectedText;
+    v.script = s.selectedText;
+    return v;
+}
+
+std::optional<int> MessageCount(const std::optional<LiveWindow>& lw)
+{
+    const auto* list = lw ? MessagesList(*lw) : nullptr;
+    if (!list) return std::nullopt;
+    win::ListBoxState st = win::ReadListBoxCount(list->handle);
+    if (!st.ok) return std::nullopt;
+    return st.count;
+}
+
+ActionResult SelectBroker(Context& ctx, const Args& a)
+{
+    namespace zid = zorro::id;
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const unsigned long pid = lw->target.pid;
+    const std::uintptr_t root = lw->target.mainWindow.handle;
+    const zorro::BrokerSideView before = ReadBrokerSide(lw);
+    if (!before.readable) return ActionResult::Failure(L"listes Account et Script illisibles : modification refusée.");
+    const std::optional<int> countBefore = MessageCount(lw);
+    const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
+    const std::wstring brokerBefore = ComboText(*lw, zid::Broker);
+
+    // « Rien à faire » décidé avant toute écriture : SelectInCombo n'envoie alors rien. Dès qu'un
+    // changement est envoyé, l'observation a toujours lieu.
+    const bool alreadyThere = IEquals(Trim(a[0]), Trim(brokerBefore));
+    ActionResult r = SelectInCombo(ctx, zid::Broker, L"Broker", L"broker", a[0]);
+    if (!r.ok || alreadyThere) return r;
+
+    // Observation : au moins kBrokerObserveSeconds, prolongée tant que Zorro ne répond pas.
+    const auto t0 = std::chrono::steady_clock::now();
+    std::set<std::uintptr_t> handled;
+    std::optional<LiveWindow> last;
+    double elapsed = 0;
+    while (true) {
+        win::SleepSeconds(kPollSeconds);
+        elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const auto cur = Relocate(ctx, pid);
+        if (!cur && !win::IsWindowAlive(root)) return ActionResult::Failure(r.message + L", mais la fenêtre de Zorro a disparu.");
+        std::vector<win::WindowInfo> dialogs;
+        if (!NewDialogs(pid, cur ? cur->target.mainWindow.handle : root, windowsBefore, handled, dialogs).empty())
+            return ActionResult::Failure(r.message + L", mais un dialogue « " + dialogs.front().title +
+                                         L" » s'est ouvert après le changement de broker : aucune réponse envoyée, dialogue laissé à l'humain.");
+        const bool readable = ReadBrokerSide(cur).readable;
+        if (readable) last = cur;
+        if (elapsed >= kBrokerObserveSeconds && readable) break;
+        if (elapsed >= kBrokerUnreadableLimitSeconds)
+            return ActionResult::Failure(r.message + L", mais Zorro ne répond plus depuis " +
+                                         std::to_wstring(static_cast<long long>(elapsed)) + L" s : vérifier avec -status.");
+    }
+    if (const std::wstring brokerNow = last ? ComboText(*last, zid::Broker) : std::wstring(); !IEquals(Trim(brokerNow), Trim(a[0])))
+        return ActionResult::Failure(r.message + L", mais la liste Broker affiche maintenant « " + brokerNow + L" » : vérifier avec -status.");
+    if (auto change = zorro::BrokerSideEffect(before, ReadBrokerSide(last)))
+        return ActionResult::Failure(r.message + L", mais " + *change + L" : vérifier avec -status.");
+    const std::optional<int> countAfter = MessageCount(last);
+    std::wstring messages = L"messages de Zorro illisibles";
+    if (countBefore && countAfter)
+        messages = *countAfter >= *countBefore ? std::to_wstring(*countAfter - *countBefore) + L" nouvelle(s) ligne(s) de messages, contenu non recopié"
+                                               : std::wstring(L"liste des messages raccourcie");
+    r.message += L" ; observé " + std::to_wstring(static_cast<long long>(elapsed + 0.5)) + L" s : Account « " + before.account +
+                 L" » et Script inchangés, aucun dialogue ; " + messages;
+    return r;
+}
+
 // Fichiers du script dans les dossiers Log de Zorro (pour -archive).
 struct ScriptFilesWatch {
     std::optional<fs::path> zorroDir;
@@ -1792,6 +1882,20 @@ void RegisterZorroActions(Registry& r)
         s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
         s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"actif"); };
         s.run = [](Context& c, const Args& a) { return SelectInCombo(c, zorro::id::Asset, L"Asset", L"actif", a[0]); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"broker"; s.category = settings; s.syntax = L"-broker <broker>";
+        s.summary = L"Choisit le broker dans la liste Broker de Zorro.";
+        s.details =
+            L"    Mêmes règles que -select : nom exact, entrées [..] refusées, Zorro au repos,\n"
+            L"    relecture après écriture. Zorro est ensuite observé 3 s : si la liste Account\n"
+            L"    (contenu ou sélection) ou Script change, ou si un dialogue s'ouvre, échec sans\n"
+            L"    réponse (vérifier avec -status). Messages : nombre seul.";
+        s.minArgs = s.maxArgs = 1; s.modifiesZorro = true;
+        s.validate = [](const Args& a) { return zorro::ValidateItemName(a[0], L"broker"); };
+        s.run = SelectBroker;
         r.Add(s);
     }
     {
