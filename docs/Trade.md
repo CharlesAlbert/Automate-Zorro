@@ -108,16 +108,25 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
    inactifs, le titre de la fenêtre se termine par le type de compte (`… <script> Demo`).
    `-status` donne `auRepos` faux et `occupation` « le bouton Trade affiche « Stop » … » :
    NotIdle reconnaît déjà la session, toute commande qui modifie Zorro est refusée.
+   Une session Trade est détectée **par le bouton Trade (identifiant 1062) uniquement** : le
+   bouton Test affiche aussi « Stop » pendant un calcul (règle couverte par un test unitaire).
 3. **Arrêt par Stop** : dialogue `Zorro64` « **Stop trading?** » (boutons Oui / Non). Après
    Oui, aucun autre dialogue (script sans position ouverte) ; Zorro écrit `[Stop] at hh:mm`,
    le script termine sa boucle, puis `Logout.. ok`, et le bouton revient à « Trade ».
    Le dialogue sur les positions ouvertes, s'il existe, sera observé à l'étape 2 de la
    validation (Demo avec ordres) ; d'ici là, `-stop` ne répond à aucun autre dialogue.
+   **Reconnaissance et réponse** : le dialogue est reconnu par le texte de son message
+   (« Stop trading? ») et la présence des deux boutons IDYES et IDNO ; la réponse vise
+   l'identifiant IDYES, jamais le libellé (« Oui »/« Yes » dépend de la langue de Windows).
+   Tout écart : aucune réponse, échec.
 4. **Fin naturelle** : sans `[Stop]` ni dialogue ; dernières lignes du script, puis
    `Logout.. ok`. `-trade` doit accepter une session qui se termine d'elle-même pendant le
    suivi (« session terminée d'elle-même »), sauf erreur ; `-stop` répond alors « rien à faire ».
 5. **Journal** : en Trade, Zorro écrit `Log\<script>_demo.log` (type de compte dans le nom) ;
-   il contient la liste des actifs : jamais commité.
+   il contient la liste des actifs : jamais commité. Ce journal (`_demo.log`, et
+   vraisemblablement `_real.log`) appartient au script au sens de `-archive` : **une archive
+   de session Trade le contient**, avec ce qu'il renferme (actifs, prix, et éventuellement des
+   informations du compte broker).
 
 ## Décisions du demandeur (16/12/2026)
 
