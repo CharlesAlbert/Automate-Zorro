@@ -368,12 +368,12 @@ ActionResult Status(Context& ctx, const Args& a)
         if (it == byId.end() || !it->second.readError.empty()) { busy = std::wstring(L"bouton ") + name + L" absent ou illisible : état inconnu"; break; }
         if (auto b = zorro::BusyReason(name, it->second.text)) { busy = b; break; }
     }
-    auto label = [&](int id) -> std::optional<std::wstring> {
+    auto buttonLabel = [&](int id) -> std::optional<std::wstring> {
         auto it = byId.find(id);
         if (it == byId.end() || !it->second.readError.empty()) return std::nullopt;
         return it->second.text;
     };
-    const zorro::ZorroActivity activity = zorro::ClassifyActivity(label(zid::Test), label(zid::Train), label(zid::Trade));
+    const zorro::ZorroActivity activity = zorro::ClassifyActivity(buttonLabel(zid::Test), buttonLabel(zid::Train), buttonLabel(zid::Trade));
     JsonWriter j;
     j.BeginObject()
         .Field(L"outil", AutomateZorroIdentity())
@@ -813,11 +813,11 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         zorroDir = image->parent_path();
         // Log et Data dans le dossier de l'exécutable ou dans son parent (Zorro64.exe peut être
         // dans un sous-dossier Zorro64 et écrire dans le Log du dossier de Zorro).
-        for (const auto& root : zorro::ZorroRootCandidates(*zorroDir)) {
+        for (const auto& dir : zorro::ZorroRootCandidates(*zorroDir)) {
             std::error_code ec;
-            if (fs::is_directory(root / L"Log", ec)) watchedDirs.push_back(root / L"Log");
-            if (!archiveDir.empty() && opt.command == L"train" && fs::is_directory(root / L"Data", ec))
-                watchedDirs.push_back(root / L"Data");
+            if (fs::is_directory(dir / L"Log", ec)) watchedDirs.push_back(dir / L"Log");
+            if (!archiveDir.empty() && opt.command == L"train" && fs::is_directory(dir / L"Data", ec))
+                watchedDirs.push_back(dir / L"Data");
         }
         for (const auto& d : watchedDirs) snapshotsBefore.push_back(zorro::SnapshotScriptFiles(d, rc.script));
         // Dossiers surveillés : une ligne au premier calcul (diagnostic), puis seulement s'ils changent.
