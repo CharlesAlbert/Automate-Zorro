@@ -737,7 +737,7 @@ Avec `AZ_Phantom` en Trade (étape 2a, aucun ordre) :
   (droit Real exigé, même en Demo).
 - `-stop garder` : « Stop trading? » répondu Oui ; aucune question de fermeture attendue.
 
-**`-stop fermer`/`garder` avec un trade réel : non validé par l'outil, seulement à la souris (2b).**
+**`-stop fermer` avec un trade réel : validé par l'outil à l'étape 2c (voir son résultat) ; `-stop garder` avec un trade réel : non essayé.**
 
 ## Étape 2c (décision du demandeur, 17/12/2026) : -stop fermer par l'outil, trace `compte=` du pilote
 
@@ -820,3 +820,28 @@ ne relance rien : annuler l'ordre sur le site si besoin, puis fin d'essai compl�
 - sur le site : aucun ordre en cours, aucune position SOI ;
 - remettre la DLL du pilote de la version validée (V3.50.2) si celle de la PR ne doit pas rester ;
 - garder le nouveau témoin `Data\AZ_Ordre.envoye`.
+
+### Résultat de l'étape 2c (17/12/2026, AutomateZorro 2.0.0-alpha.15, pilote CA-Bourse 44a0553)
+
+- Préalables conformes : `-version` 2.0.0-alpha.15 (MSVC 19.52) ; `banc_zorro` vert (49 PASS,
+  0 échec) ; `BUILD id=V3.50.2 commit=44a0553 compiled=Dec 17 2026 14:24:57 arch=x64` (sans suffixe) ;
+  `-dry-run -stop fermer` et `-dry-run -stop fermer, 120` → 0, `-dry-run -stop fermer, 0` → 3.
+- `AZ_Ordre` lancé à la souris (liste Account sur Real) : ordre d'achat limite 10 x FR0013227113 à
+  89,28, CPT, compte CTO_CA, GTC, **en attente** sur le site.
+- Incident sans conséquence : `.\AutomateZorro.exe -stop fermer, 120` lancé sous **PowerShell** sans
+  `--%` est refusé à l'analyse (« 'fermer 120' : garder ou fermer attendu »), **aucune action** :
+  PowerShell retire la virgule. Relancé avec `--%`.
+- `.\AutomateZorro.exe --% -stop fermer, 120` : droit `[Trade]` ligne 20 `Trade=Real` (compte Real) ;
+  clic sur Stop ; « Close open trades? » : **Oui (IDYES)** ; « Stop trading? » : **Oui (IDYES)** ;
+  2 lignes de messages (non recopiées) ; « session Trade arrêtée (confirmation Oui), déconnexion du
+  broker confirmée ; fermeture des trades demandée à Zorro (Oui à « Close open trades? ») : vérifier
+  chez le broker ». Code 0.
+- Journal d'audit du pilote : `CA_ORDER_PLACED id=… reglement=CPT compte=CTO_CA type=GTC` à 14:03:01Z,
+  puis `CA_ORDER_CANCEL id=… ok=1 compte=CTO_CA` à 14:06:55Z (une seconde après le Stop) ; aucun
+  numéro de compte. Ordre **annulé** chez CA-Bourse (confirmé par le demandeur).
+- Fin d'essai confirmée par le demandeur : DLL d'`AZ_Ordre` supprimée ; `AllowOrderPlacement=0` ;
+  `Trace` remis à sa valeur d'origine ; section `[Trade]` d'`AZ_Ordre` retirée ; `.trd` supprimé,
+  Zorro fermé ; aucun ordre ni position chez la banque.
+- Titre de la fenêtre et `-status` relevés seulement **après** la session (Zorro au repos :
+  « Zorro64 3.11 - AZ_Ordre », Account Real) : à relever **pendant** la session à l'étape 3.
+- Conclusion : `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. Trace `compte=` du pilote validée par son développeur.

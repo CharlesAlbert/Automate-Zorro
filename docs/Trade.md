@@ -1,11 +1,10 @@
 # Spécification de -trade et -stop
 
 > Statut : décisions du demandeur des 16 et 17/12/2026, observations sur la VM du 17/12/2026.
-> **Implémenté en 2.0.0-alpha.11** ; étapes 1, 2a et 2b validées sur la VM. 2.0.0-alpha.12 : `-stop
+> **Implémenté en 2.0.0-alpha.11** ; étapes 1, 2a, 2b et 2c validées sur la VM. 2.0.0-alpha.12 : `-stop
 > fermer` refusé ; **2.0.0-alpha.15 : `-stop fermer` rétabli** après l'observation de « Close open
 > trades? » à l'étape 2b (voir « Dialogue au Stop avec des trades ouverts »).
-> Limite connue : seule la fermeture d'un **ordre en attente** est prouvée (annulation chez le
-> broker) ; la fermeture d'une position exécutée (vente au marché) n'est pas observée.
+> `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**.
 
 ## Principe
 
@@ -78,9 +77,7 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
   « fermeture demandée à Zorro ; vérifier chez le broker », jamais « fermé ». Si Zorro ne pose pas
   la question : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ». Que Zorro ne la pose qu'avec des trades réels est déduit des seules
   étapes 2a (trade fantôme : pas de question) et 2b (ordre réel : question).
-- **Non validé par l'outil** : la réponse d'AutomateZorro à « Close open trades? » (`fermer` ou
-  `garder` avec un trade réel) n'a jamais tourné sur la VM ; le dialogue n'a été répondu qu'à la
-  souris (étape 2b). Validation : étape 2c facultative, sur décision du demandeur.
+- `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. `-stop garder` avec un trade réel (réponse Non) n'a pas tourné sur la VM.
 - `garder` : Zorro conserve les trades et les reprend au prochain Trade (`resumed`). Un ordre en
   attente reste chez le broker selon sa validité (avec CA-Bourse : jusqu'au soir, ordres toujours
   « jour »).
@@ -134,7 +131,10 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 3. Compte **réel** : uniquement sur décision explicite du demandeur, après les deux étapes
    précédentes.
    Vérifier alors avec `-status` que la version reste reconnue pendant la session
-   (`versionValidee` vrai), le titre de la fenêtre contenant probablement « Real ».
+   (`versionValidee` vrai), le titre de la fenêtre contenant probablement « Real ». **Pendant la
+   session**, relever le titre (attendu : « … AZ_Ordre Real » ?) et `-status` : à l'étape 2c, Account
+   était sur Real, mais titre et `-status` n'ont été relevés qu'après la session (« Zorro64 3.11 -
+   AZ_Ordre », sans suffixe, Zorro au repos).
 
 ## Le compte Demo n'est pas une protection (17/12/2026)
 
@@ -197,7 +197,7 @@ qu'un moyen fiable de fermer n'est pas établi (2.0.0-alpha.12 à 2.0.0-alpha.14
 exactement les boutons Oui et Non) ; droit `Trade=Real` exigé quel que soit le compte ; message
 « fermeture demandée à Zorro ; vérifier chez le broker » ; absence de question signalée comme
 « aucune question de fermeture posée par Zorro … : rien n'a été fermé » ; `garder` répond Non.
-Réponse par l'outil avec un trade réel : non validée (étape 2c facultative).
+Étape 2c (17/12/2026) : `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**.
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 
