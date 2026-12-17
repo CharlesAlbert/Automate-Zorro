@@ -1460,10 +1460,11 @@ ActionResult SelectBroker(Context& ctx, const Args& a)
     const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
     const std::wstring brokerBefore = ComboText(*lw, zid::Broker);
 
+    // « Rien à faire » décidé avant toute écriture : SelectInCombo n'envoie alors rien. Dès qu'un
+    // changement est envoyé, l'observation a toujours lieu.
+    const bool alreadyThere = IEquals(Trim(a[0]), Trim(brokerBefore));
     ActionResult r = SelectInCombo(ctx, zid::Broker, L"Broker", L"broker", a[0]);
-    if (!r.ok) return r;
-    auto again = Relocate(ctx, pid);
-    if (again && IEquals(ComboText(*again, zid::Broker), brokerBefore)) return r; // déjà sur ce broker : rien envoyé
+    if (!r.ok || alreadyThere) return r;
 
     // Observation : au moins kBrokerObserveSeconds, prolongée tant que Zorro ne répond pas.
     const auto t0 = std::chrono::steady_clock::now();
@@ -1486,6 +1487,8 @@ ActionResult SelectBroker(Context& ctx, const Args& a)
             return ActionResult::Failure(r.message + L", mais Zorro ne répond plus depuis " +
                                          std::to_wstring(static_cast<long long>(elapsed)) + L" s : vérifier avec -status.");
     }
+    if (const std::wstring brokerNow = last ? ComboText(*last, zid::Broker) : std::wstring(); !IEquals(Trim(brokerNow), Trim(a[0])))
+        return ActionResult::Failure(r.message + L", mais la liste Broker affiche maintenant « " + brokerNow + L" » : vérifier avec -status.");
     if (auto change = zorro::BrokerSideEffect(before, ReadBrokerSide(last)))
         return ActionResult::Failure(r.message + L", mais " + *change + L" : vérifier avec -status.");
     const std::optional<int> countAfter = MessageCount(last);
