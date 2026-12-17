@@ -756,9 +756,12 @@ Avec `AZ_Phantom` en Trade (étape 2a, aucun ordre) :
    `claude/wizardly-euler-bq2r9i` (commit `44a0553`), **sans aucune modification locale**.
 3. Sur la VM : installer cette DLL et faire passer `banc_zorro` **entièrement vert avant l'ordre
    réel**.
-4. Dans `Plugin64\CA-Zorro-Ordres.log`, la ligne `BUILD id=V3.50.2 commit=44a0553 compiled=… arch=x64`
-   prouve que c'est la DLL de la PR. **`commit=44a0553+`** (compilée avec des fichiers modifiés) :
-   **arrêt, pas d'ordre**.
+4. La ligne `BUILD id=V3.50.2 commit=44a0553 compiled=… arch=x64`, écrite à chaque connexion dans la
+   **trace IT_FINANCE** du pilote (fichier de `TraceFile` dans `CA-Zorro.ini`, `CA-Zorro-ITF.log` par
+   défaut, en pratique à côté de Zorro ; **pas** dans `CA-Zorro-Ordres.log`), prouve que c'est la DLL
+   de la PR. Elle n'est écrite qu'avec `[IT_FINANCE] Trace=1` (ou plus) : le passer à 1 pour l'essai
+   si besoin, en notant sa valeur d'origine. **Pas de ligne `BUILD`, ou `commit=44a0553+`**
+   (compilée avec des fichiers modifiés) : **arrêt, pas d'ordre**.
 5. **En séance** (9 h 05 – 17 h 25, heure de Paris, lundi-vendredi), **bourse ouverte ce jour-là**.
 6. `AZ_Ordre` : supprimer le témoin `Data\AZ_Ordre.envoye` (la décision de 2c l'autorise), garder
    une copie ailleurs si voulu ; vérifier que `Data\AZ_Ordre.trd` n'existe pas ; passer
@@ -795,19 +798,21 @@ ne relance rien : annuler l'ordre sur le site si besoin, puis fin d'essai compl�
    (défaut de l'outil), puis répondre Oui à la souris si l'ordre est **en attente**. **Tout autre
    dialogue** : capture, **aucune réponse**, le demandeur décide.
 4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
-5. Relever dans `Plugin64\CA-Zorro-Ordres.log` (écrit même avec `Trace=0`), pour le développeur du
-   pilote :
-   - la ligne `BUILD … commit=44a0553 …` ;
+5. Relever pour le développeur du pilote :
+   - dans la trace IT_FINANCE : la ligne `BUILD … commit=44a0553 …` ;
+   - dans `Plugin64\CA-Zorro-Ordres.log` (journal d'audit, écrit même avec `Trace=0`, il fait foi ;
+     ces lignes figurent aussi dans la trace IT_FINANCE) :
    - `CA_ORDER_PLACED … reglement=CPT compte=CTO_CA` ;
    - `CA_ORDER_CANCEL id=… ok=1 compte=CTO_CA reponse=…` (ou `… ok=1 compte=CTO_CA (annulation de
      tous les ordres)`, également valable).
    Vérifier que `compte=` donne le **nom** CTO_CA et qu'**aucun numéro de compte** n'apparaît ; si un
-   numéro apparaît, le signaler **sans le recopier**. Ne pas commiter ce journal.
+   numéro apparaît, le signaler **sans le recopier**. Ne commiter aucun de ces journaux.
 
 ### Fin d'essai, dans tous les cas
 
 - **supprimer la DLL d'`AZ_Ordre` de `Strategy` (obligatoire)** ; `ESSAI_AUTORISE` à 0 ;
-- `AllowOrderPlacement=0` dans `CA-Zorro.ini`, ligne recopiée ;
+- `AllowOrderPlacement=0` dans `CA-Zorro.ini`, ligne recopiée ; `[IT_FINANCE] Trace` remis à sa
+  valeur d'origine s'il a été changé ;
 - retirer la section `[Trade]` d'`AZ_Ordre` d'`AutomateZorro.ini` ;
 - Zorro fermé : supprimer `Data\AZ_Ordre.trd` ;
 - sur le site : aucun ordre en cours, aucune position SOI ;
