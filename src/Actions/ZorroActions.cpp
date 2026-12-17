@@ -1314,8 +1314,10 @@ zorro::DialogContent ReadDialog(const win::WindowInfo& dialog, std::map<int, std
 }
 
 // Lignes de la fenêtre de messages ajoutées depuis un repère (nombre et dernière ligne). La liste
-// est recherchée dans la fenêtre relue à chaque fois : Zorro recrée ses contrôles au démarrage
-// d'une session Trade (constat VM du 17/12/2026) ; une liste recréée est entièrement nouvelle.
+// est recherchée dans la fenêtre relue à chaque fois. Constat VM du 17/12/2026 : messages et compte
+// illisibles juste après le clic sur Trade. Hypothèses : Zorro bloqué par la connexion du plugin,
+// ou contrôles recréés (handles de 1028 et 1062 comparés en Debug pour le vérifier). Une liste
+// recréée est entièrement nouvelle.
 struct MessagesMark {
     int count = 0;
     std::optional<std::wstring> last;
@@ -1354,13 +1356,26 @@ std::optional<std::vector<std::wstring>> LinesSince(const std::optional<LiveWind
     return lines.lines;
 }
 
-// Fenêtre de Zorro relue (mêmes contrôles par identifiant, handles à jour), du même processus.
+// Fenêtre de Zorro relue (contrôles par identifiant, handles à jour), du même processus. Lecture
+// seule, processus déjà validé avant le clic : la barrière de version n'est pas réappliquée (un
+// titre modifié pendant la session ne doit pas rendre l'état illisible).
 std::optional<LiveWindow> Relocate(Context& ctx, unsigned long pid)
 {
     ActionResult ignored;
-    auto lw = Locate(ctx, ignored);
-    if (!lw || lw->target.pid != pid) return std::nullopt;
+    auto t = RequireTarget(ctx, ignored);
+    if (!t || t->pid != pid) return std::nullopt;
+    LiveWindow lw{ *t, {} };
+    const auto root = t->mainWindow.handle;
+    for (const auto& w : win::ChildWindows(root))
+        if (w.parent == root && w.controlId > 0 && !lw.byId.count(w.controlId)) lw.byId.emplace(w.controlId, w);
     return lw;
+}
+
+std::wstring HandleOf(const std::optional<LiveWindow>& lw, int id)
+{
+    if (!lw) return L"?";
+    auto it = lw->byId.find(id);
+    return it == lw->byId.end() ? std::wstring(L"absent") : win::HandleText(it->second.handle);
 }
 
 // Décision B : nombre de lignes, plus les erreurs et la ligne « Trade: ».
@@ -1488,6 +1503,8 @@ ActionResult Trade(Context& ctx, const Args& a)
     // Relecture au plus près du clic : rien ne doit avoir changé depuis la décision.
     if (!(ReadTradeView(*lw) == view)) return ActionResult::Failure(L"script, broker, actif ou compte modifié dans Zorro pendant les contrôles : Trade refusé.");
     if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Trade refusé.");
+    const std::wstring handlesBefore = L"fenêtre " + win::HandleText(root) + L", messages " + HandleOf(lw, zid::Messages) +
+                                       L", Trade " + HandleOf(lw, zid::Trade);
     win::MessageResult click = win::PostButtonClick(root, zid::Trade, button->handle);
     if (!click.ok) return ActionResult::Failure(L"clic sur Trade impossible : " + win::DescribeFailure(click));
     ctx.log.Warning(L"    Clic sur Trade envoyé (compte " + view.account + L") ; suivi du démarrage, aucun dialogue ne sera répondu.");
@@ -1503,6 +1520,7 @@ ActionResult Trade(Context& ctx, const Args& a)
         win::SleepSeconds(kPollSeconds);
         const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         const auto cur = Relocate(ctx, pid);
+        if (!cur && !win::IsWindowAlive(root)) return ActionResult::Failure(L"la fenêtre de Zorro a disparu pendant le démarrage du Trade.");
         zorro::TradeObservation o;
         o.elapsed = elapsed;
         const auto label = cur ? ButtonLabel(*cur, zid::Trade) : std::nullopt;
@@ -1543,6 +1561,9 @@ ActionResult Trade(Context& ctx, const Args& a)
         win::ComboState account = win::ReadCombo(it->second.handle, kMaxComboItems);
         if (account.error.empty() && account.selected >= 0) accountAfter = account.selectedText;
     }
+    ctx.log.Debug(L"    Handles avant le clic : " + handlesBefore + L" ; après le suivi : fenêtre " +
+                  (after ? win::HandleText(after->target.mainWindow.handle) : std::wstring(L"?")) + L", messages " +
+                  HandleOf(after, zid::Messages) + L", Trade " + HandleOf(after, zid::Trade));
     LogTradeMessages(ctx, LinesSince(after, mark));
     ActionResult result;
     using S = zorro::TradeStartState;
@@ -1632,6 +1653,7 @@ ActionResult Stop(Context& ctx, const Args& a)
         win::SleepSeconds(kPollSeconds);
         const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
         const auto cur = Relocate(ctx, pid);
+        if (!cur && !win::IsWindowAlive(root)) return ActionResult::Failure(L"la fenêtre de Zorro a disparu pendant l'arrêt du Trade.");
         std::vector<win::WindowInfo> dialogs;
         NewDialogs(pid, cur ? cur->target.mainWindow.handle : root, windowsBefore, handled, dialogs);
         for (const auto& d : dialogs) {

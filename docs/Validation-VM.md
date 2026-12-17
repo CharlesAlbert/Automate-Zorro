@@ -492,7 +492,8 @@ Broker=CA-Bourse
    .\AutomateZorro.exe -stop garder
    ```
 
-   Attendu : `etat-trade.json` avec `"activite": "trade"` et `"auRepos": false` ; `-select`
+   Attendu : `etat-trade.json` avec `"activite": "trade"`, `"auRepos": false` et
+   `"versionValidee": true` (noter le titre `fenetre` pendant la session) ; `-select`
    refusé (« le bouton Trade affiche « Stop » ») ; `-stop garder` :
    « Dialogue « Stop trading? » : réponse Oui (IDYES) », puis « session Trade arrêtée
    (confirmation Oui), déconnexion du broker confirmée ». Un second `-stop garder` : « rien à
@@ -501,5 +502,8 @@ Broker=CA-Bourse
    pour CA_Swing_SRD, puis `-trade CA_Swing_SRD, CA-Bourse`. Attendu : échec (« session
    terminée sans avoir démarré » ou dialogue laissé à l'humain), aucun ordre. Retirer ensuite
    la section.
+
+Pour le diagnostic, ajouter `-verbose` à l'étape 3 : le journal compare les handles de la
+fenêtre, des messages et du bouton Trade avant le clic et après le suivi.
 
 Ne jamais commiter `Log\<script>_demo.log` ni les archives d'une session Trade.
