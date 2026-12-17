@@ -386,8 +386,9 @@ AutomateZorro.exe -stop garder
   **`Trade=Real`** sur le script et le broker relus, quel que soit le compte affiché. Résultat :
   « fermeture des trades demandée à Zorro … : vérifier chez le broker », jamais « fermé ». Sans
   question de Zorro : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ».
-- Réponse de l'outil à « Close open trades? » avec un trade réel : **non validée sur la VM**
-  (dialogue répondu seulement à la souris, étape 2b).
+- `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. Sous **PowerShell**, écrire
+  `.\AutomateZorro.exe --% -stop fermer, 120` (ou utiliser cmd) : sans `--%`, PowerShell retire la
+  virgule et la ligne est refusée à l'analyse, sans aucune action.
 - Tout autre dialogue : **aucune réponse**, échec, le dialogue est laissé à l'humain.
 - La clé `ErreursTolerees` s'applique aussi au suivi de `-trade` (lignes tolérées affichées).
 
