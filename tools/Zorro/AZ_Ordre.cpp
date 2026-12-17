@@ -25,7 +25,8 @@
 //   4. côté plugin : AllowOrderPlacement=1 pendant l'essai SEULEMENT.
 // L'essai se fait à la souris : AutomateZorro n'intervient pas (aucune section [Trade] nécessaire).
 // Compte des ordres : CTO_CA (choix du demandeur, 17/12/2026), règlement au comptant (CPT), par deux
-// commandes du pilote CA-Bourse (code fourni par son développeur). Ce sont les seules dépendances au
+// commandes du pilote CA-Bourse (code fourni par son développeur), à l'INITRUN puis de nouveau juste
+// avant l'envoi (une reconnexion remet le compte principal). Ce sont les seules dépendances au
 // broker ; elles sont refusées par tout autre plugin (le script quitte alors sans ordre).
 // Zorro64 n'exécute pas de lite-C : compiler en DLL (Strategy).
 #include <zorro.h>
@@ -55,13 +56,9 @@ static int seance()              // Euronext Paris, avec une marge : 9:05-17:25 
 
 DLLFUNC void run()
 {
-	if (is(EXITRUN)) {          // facultatif (le pilote les remet à zéro à chaque connexion) : propreté
-		if (is(TRADEMODE) && g_compteOk) {
-			brokerCommand(CA_BOURSE_REGLEMENT, (void*)"");
-			brokerCommand(CA_BOURSE_COMPTES, (void*)"");
-		}
-		return;
-	}
+	// Pas de remise à zéro en EXITRUN : le pilote remet le compte à zéro à chaque connexion, et rien
+	// ne doit toucher au compte pendant la fermeture des trades au Stop.
+	if (is(EXITRUN)) return;
 	if (is(INITRUN)) { g_envoye = 0; g_compteOk = 0; }
 	BarPeriod = 1;
 	LookBack = 0;
@@ -115,6 +112,12 @@ DLLFUNC void run()
 	g_envoye = 1;                // posés AVANT l'envoi : une seule tentative, quoi qu'il arrive
 	file_append(TEMOIN, strf("ordre %d x %s limite %.2f\n", QUANTITE, ACTIF, (double)limite));
 	if (file_date(TEMOIN) <= 0) { quit("AZ_Ordre : temoin non ecrit, aucun ordre (verrou du script)."); return; }
+	// Compte et règlement redemandés juste avant l'envoi : une reconnexion du pilote depuis l'INITRUN
+	// les aurait remis sur le compte principal.
+	if (!(brokerCommand(CA_BOURSE_COMPTES, (void*)COMPTE) > 0 && brokerCommand(CA_BOURSE_REGLEMENT, (void*)"CPT") > 0)) {
+		quit("AZ_Ordre : compte " COMPTE " ou reglement CPT refuse par le pilote juste avant l'envoi, aucun ordre.");
+		return;
+	}
 	TradeMode |= TR_GTC;
 	Lots = QUANTITE;
 	OrderLimit = limite;
