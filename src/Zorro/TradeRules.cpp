@@ -176,6 +176,7 @@ const wchar_t* ToString(TradeStartState s)
     case TradeStartState::Error: return L"erreur signalée par Zorro";
     case TradeStartState::Dialog: return L"dialogue ouvert";
     case TradeStartState::NoReaction: return L"aucune réaction";
+    case TradeStartState::Unknown: return L"état inconnu";
     }
     return L"?";
 }
@@ -200,6 +201,12 @@ TradeStartState TradeStartMonitor::Feed(const TradeObservation& o)
     if (IsFinal(state_)) return state_;
     if (o.newDialog) return state_ = TradeStartState::Dialog;
     if (o.errorSeen) return state_ = TradeStartState::Error;
+    // Bouton illisible : jamais pris pour une fin ni pour un démarrage ; deux relevés de suite : inconnu.
+    if (o.buttonUnreadable) {
+        if (++unreadableStreak_ >= 2) return state_ = TradeStartState::Unknown;
+        return state_;
+    }
+    unreadableStreak_ = 0;
     if (o.tradeButtonBusy) {
         sawBusy_ = true;
         idleStreak_ = 0;

@@ -162,6 +162,17 @@ TEST(Trade_SuiviDuDemarrage)
     // Dialogue ou erreur : échec immédiat, même session démarrée.
     CHECK(run({ { 1, true, false, true }, { 2, true, true, true } }) == TradeStartState::Dialog);
     CHECK(run({ { 1, true, false, true }, { 2, true, false, true, true } }) == TradeStartState::Error);
+    // Bouton illisible : jamais un succès, même avec la ligne « Trade: » ; deux relevés de suite : inconnu.
+    TradeObservation u{ 2, false, false, true };
+    u.buttonUnreadable = true;
+    TradeObservation u2 = u;
+    u2.elapsed = 60;
+    CHECK(run({ { 1, true, false, true }, u, u2 }) == TradeStartState::Unknown);
+    CHECK(run({ { 1, true, false, true }, u }) == TradeStartState::Running);
+    TradeObservation u3 = u;
+    u3.elapsed = 61;
+    CHECK(run({ { 1, true, false, true }, u, { 30, true, false, true }, u3, { 62, true, false, true } }) == TradeStartState::Started);
+    CHECK(!IsSuccess(TradeStartState::Unknown));
     // Aucune réaction.
     CHECK(run({ { 5, false }, { 15, false } }) == TradeStartState::NoReaction);
     // Les états finaux sont définitifs.

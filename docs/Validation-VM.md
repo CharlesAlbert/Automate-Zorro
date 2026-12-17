@@ -487,11 +487,13 @@ Broker=CA-Bourse
    la session :
 
    ```powershell
+   .\AutomateZorro.exe -status etat-trade.json
    .\AutomateZorro.exe -select AZ_Period
    .\AutomateZorro.exe -stop garder
    ```
 
-   Attendu : `-select` refusé (« le bouton Trade affiche « Stop » »), `-stop garder` :
+   Attendu : `etat-trade.json` avec `"activite": "trade"` et `"auRepos": false` ; `-select`
+   refusé (« le bouton Trade affiche « Stop » ») ; `-stop garder` :
    « Dialogue « Stop trading? » : réponse Oui (IDYES) », puis « session Trade arrêtée
    (confirmation Oui), déconnexion du broker confirmée ». Un second `-stop garder` : « rien à
    faire ».

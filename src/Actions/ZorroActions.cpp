@@ -1490,7 +1490,8 @@ ActionResult Trade(Context& ctx, const Args& a)
         zorro::TradeObservation o;
         o.elapsed = elapsed;
         const auto label = ButtonLabel(*lw, zid::Trade);
-        o.tradeButtonBusy = !label || !zorro::IsIdleLabel(*label, L"Trade"); // illisible : jamais pris pour une fin
+        o.buttonUnreadable = !label;
+        o.tradeButtonBusy = label && !zorro::IsIdleLabel(*label, L"Trade");
         std::vector<win::WindowInfo> dialogs;
         if (!NewDialogs(pid, root, windowsBefore, handled, dialogs).empty()) {
             o.newDialog = true;
@@ -1543,6 +1544,9 @@ ActionResult Trade(Context& ctx, const Args& a)
             break;
         case S::NoReaction:
             result = ActionResult::Failure(L"Zorro n'a pas réagi au clic sur Trade.");
+            break;
+        case S::Unknown:
+            result = ActionResult::Failure(L"état du bouton Trade illisible : vérifier Zorro (rien n'a été arrêté).");
             break;
         default:
             result = ActionResult::Failure(L"état inattendu du suivi du Trade.");
@@ -1629,8 +1633,11 @@ ActionResult Stop(Context& ctx, const Args& a)
     bool logout = false;
     if (lines)
         for (const auto& line : *lines) logout = logout || zorro::IsLogoutLine(line);
-    return ActionResult::Success(std::wstring(L"session Trade arrêtée") + (answered ? L" (confirmation Oui)" : L"") +
-                                 (logout ? L", déconnexion du broker confirmée" : L", déconnexion du broker non vue dans les messages"));
+    std::wstring text = std::wstring(L"session Trade arrêtée") + (answered ? L" (confirmation Oui)" : L"") +
+                        (logout ? L", déconnexion du broker confirmée" : L", déconnexion du broker non vue dans les messages");
+    if (mode == zorro::StopMode::Close)
+        text += L" ; aucun dialogue de positions apparu : aucune position à fermer, ou fermeture non demandée par Zorro";
+    return ActionResult::Success(text);
 }
 } // namespace
 

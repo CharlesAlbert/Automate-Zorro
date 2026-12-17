@@ -137,7 +137,9 @@ std::optional<std::filesystem::path> GitRepositoryContaining(const std::filesyst
 {
     namespace fs = std::filesystem;
     std::error_code ec;
-    fs::path p = fs::absolute(dir, ec);
+    // weakly_canonical résout liens symboliques et jonctions de la partie existante du chemin.
+    fs::path p = fs::weakly_canonical(fs::absolute(dir, ec), ec);
+    if (ec) { ec.clear(); p = fs::absolute(dir, ec); }
     if (ec) p = dir;
     p = p.lexically_normal();
     while (true) {

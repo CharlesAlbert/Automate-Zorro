@@ -35,6 +35,11 @@ AutomateZorro.exe -trade CA_Screener_SRD_Rejeu, CA-Bourse [, secondes]
   `secondes` (défaut à fixer après observation) que la session démarre (libellé du bouton,
   messages de Zorro, absence d'erreur), puis **rend la main en laissant Zorro trader**. Une
   erreur de Zorro pendant ce délai fait échouer `-trade`, sans rien arrêter.
+- **Erreurs tolérées** : la clé `ErreursTolerees` du `.ini`, décidée pour `-test`/`-train`,
+  s'applique aussi au suivi de `-trade` : une ligne `Error` dont le code y figure ne fait pas
+  échouer `-trade`, mais reste affichée.
+- **Bouton Trade illisible** pendant le suivi sur deux relevés de suite : échec « état du bouton
+  Trade illisible », jamais un succès, rien n'est arrêté.
 - **Aucune réponse à un dialogue** : pendant le suivi, l'outil ne répond jamais à un dialogue
   de Zorro (confirmation de compte réel, erreur de connexion…). Un dialogue (classe `#32770`)
   fait échouer `-trade` ; il est laissé à l'humain et rien n'est arrêté.

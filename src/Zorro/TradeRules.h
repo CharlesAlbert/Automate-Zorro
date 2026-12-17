@@ -87,6 +87,7 @@ struct TradeObservation {
     bool newDialog = false;        // un nouveau dialogue (#32770) de Zorro
     bool startLineSeen = false;    // une ligne « Trade: » est apparue depuis le clic
     bool errorSeen = false;        // une ligne d'erreur non tolérée est apparue depuis le clic
+    bool buttonUnreadable = false; // libellé du bouton Trade illisible à ce relevé
 };
 
 enum class TradeStartState {
@@ -98,7 +99,8 @@ enum class TradeStartState {
     NotConfirmed,        // fin du suivi : bouton occupé mais aucune ligne « Trade: » -> échec
     Error,               // ligne d'erreur de Zorro -> échec, rien n'est arrêté
     Dialog,              // dialogue ouvert -> échec, laissé à l'humain
-    NoReaction           // bouton jamais passé hors repos dans le délai de démarrage -> échec
+    NoReaction,          // bouton jamais passé hors repos dans le délai de démarrage -> échec
+    Unknown              // bouton Trade illisible sur 2 relevés de suite -> échec, rien n'est arrêté
 };
 const wchar_t* ToString(TradeStartState s);
 bool IsFinal(TradeStartState s);
@@ -114,6 +116,7 @@ private:
     double startTimeout_, follow_;
     int stablePolls_;
     int idleStreak_ = 0;
+    int unreadableStreak_ = 0;
     bool sawBusy_ = false;
     TradeStartState state_ = TradeStartState::WaitingStart;
 };

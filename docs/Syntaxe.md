@@ -365,7 +365,10 @@ AutomateZorro.exe -stop garder
   (60 s par défaut) et signale la déconnexion du broker (`Logout`).
 - Tout autre dialogue, en particulier une question sur les positions ouvertes (pas encore
   observée) : **aucune réponse**, échec, le dialogue est laissé à l'humain. `garder` et `fermer`
-  ne diffèrent donc pour l'instant que par le droit demandé.
+  ne diffèrent donc pour l'instant que par le droit demandé ; le succès de `fermer` précise
+  « aucun dialogue de positions apparu : aucune position à fermer, ou fermeture non demandée
+  par Zorro ».
+- La clé `ErreursTolerees` s'applique aussi au suivi de `-trade` (lignes tolérées affichées).
 
 ## Liste Action (-action)
 
