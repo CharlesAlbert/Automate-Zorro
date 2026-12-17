@@ -100,6 +100,7 @@
     <ClCompile Include="Zorro\Performance.cpp" />
     <ClCompile Include="Zorro\Report.cpp" />
     <ClCompile Include="Zorro\RunRules.cpp" />
+    <ClCompile Include="Zorro\TradeRules.cpp" />
     <ClCompile Include="Zorro\WriteRules.cpp" />
     <ClCompile Include="Zorro\ZorroTarget.cpp" />
     <ClCompile Include="main.cpp" />
@@ -129,6 +130,7 @@
     <ClInclude Include="Zorro\Performance.h" />
     <ClInclude Include="Zorro\Report.h" />
     <ClInclude Include="Zorro\RunRules.h" />
+    <ClInclude Include="Zorro\TradeRules.h" />
     <ClInclude Include="Zorro\WriteRules.h" />
     <ClInclude Include="Zorro\ZorroTarget.h" />
   </ItemGroup>

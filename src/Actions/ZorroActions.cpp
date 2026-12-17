@@ -11,6 +11,7 @@
 #include "../Zorro/Performance.h"
 #include "../Zorro/Report.h"
 #include "../Zorro/RunRules.h"
+#include "../Zorro/TradeRules.h"
 #include "../Zorro/WriteRules.h"
 #include "../Zorro/ZorroTarget.h"
 
@@ -367,6 +368,12 @@ ActionResult Status(Context& ctx, const Args& a)
         if (it == byId.end() || !it->second.readError.empty()) { busy = std::wstring(L"bouton ") + name + L" absent ou illisible : état inconnu"; break; }
         if (auto b = zorro::BusyReason(name, it->second.text)) { busy = b; break; }
     }
+    auto buttonLabel = [&](int id) -> std::optional<std::wstring> {
+        auto it = byId.find(id);
+        if (it == byId.end() || !it->second.readError.empty()) return std::nullopt;
+        return it->second.text;
+    };
+    const zorro::ZorroActivity activity = zorro::ClassifyActivity(buttonLabel(zid::Test), buttonLabel(zid::Train), buttonLabel(zid::Trade));
     JsonWriter j;
     j.BeginObject()
         .Field(L"outil", AutomateZorroIdentity())
@@ -406,6 +413,7 @@ ActionResult Status(Context& ctx, const Args& a)
     }
     j.EndObject();
     j.Field(L"auRepos", !busy.has_value());
+    j.Field(L"activite", zorro::ToString(activity));
     j.Key(L"occupation");
     if (busy) j.String(*busy); else j.Null();
     j.Key(L"lignesMessages");
@@ -805,11 +813,11 @@ ActionResult FollowRun(Context& ctx, const LiveWindow& lw, const RunContext& rc,
         zorroDir = image->parent_path();
         // Log et Data dans le dossier de l'exécutable ou dans son parent (Zorro64.exe peut être
         // dans un sous-dossier Zorro64 et écrire dans le Log du dossier de Zorro).
-        for (const auto& root : zorro::ZorroRootCandidates(*zorroDir)) {
+        for (const auto& dir : zorro::ZorroRootCandidates(*zorroDir)) {
             std::error_code ec;
-            if (fs::is_directory(root / L"Log", ec)) watchedDirs.push_back(root / L"Log");
-            if (!archiveDir.empty() && opt.command == L"train" && fs::is_directory(root / L"Data", ec))
-                watchedDirs.push_back(root / L"Data");
+            if (fs::is_directory(dir / L"Log", ec)) watchedDirs.push_back(dir / L"Log");
+            if (!archiveDir.empty() && opt.command == L"train" && fs::is_directory(dir / L"Data", ec))
+                watchedDirs.push_back(dir / L"Data");
         }
         for (const auto& d : watchedDirs) snapshotsBefore.push_back(zorro::SnapshotScriptFiles(d, rc.script));
         // Dossiers surveillés : une ligne au premier calcul (diagnostic), puis seulement s'ils changent.
@@ -1247,6 +1255,451 @@ ActionResult RunAction(Context& ctx, const Args& a)
     });
 }
 
+
+// ---------------------------------------------------------------------------
+// -trade et -stop (docs/Trade.md). Au moindre doute, refus ; aucune réponse à un dialogue
+// imprévu ; rien n'est jamais arrêté sur un échec du suivi.
+
+constexpr double kTradeStartTimeoutSeconds = 15.0;
+
+bool EndsWithPeriod(const std::wstring& s)
+{
+    return !s.empty() && s.back() == L'.';
+}
+
+std::optional<std::wstring> ButtonLabel(const LiveWindow& lw, int id)
+{
+    auto it = lw.byId.find(id);
+    if (it == lw.byId.end()) return std::nullopt;
+    return win::ReadControlText(it->second.handle);
+}
+
+zorro::ZorroActivity Activity(const LiveWindow& lw)
+{
+    namespace zid = zorro::id;
+    return zorro::ClassifyActivity(ButtonLabel(lw, zid::Test), ButtonLabel(lw, zid::Train), ButtonLabel(lw, zid::Trade));
+}
+
+std::wstring ComboText(const LiveWindow& lw, int id)
+{
+    auto it = lw.byId.find(id);
+    return it == lw.byId.end() ? std::wstring() : win::ReadCombo(it->second.handle, kMaxComboItems).selectedText;
+}
+
+// Valeurs relues juste avant un clic de -trade ou -stop.
+struct TradeView {
+    std::wstring script, broker, account, asset;
+    bool operator==(const TradeView& o) const
+    {
+        return script == o.script && broker == o.broker && account == o.account && asset == o.asset;
+    }
+};
+
+TradeView ReadTradeView(const LiveWindow& lw)
+{
+    namespace zid = zorro::id;
+    return { ComboText(lw, zid::Script), ComboText(lw, zid::Broker), ComboText(lw, zid::Account), ComboText(lw, zid::Asset) };
+}
+
+// Contenu d'un dialogue : textes des Static et identifiants des boutons (handles conservés pour le clic).
+zorro::DialogContent ReadDialog(const win::WindowInfo& dialog, std::map<int, std::uintptr_t>& buttons)
+{
+    zorro::DialogContent d;
+    d.title = dialog.title;
+    for (const auto& w : win::ChildWindows(dialog.handle)) {
+        if (w.parent != dialog.handle) continue;
+        if (IEquals(w.className, L"Static")) {
+            if (auto t = win::ReadControlText(w.handle); t && !Trim(*t).empty()) d.texts.push_back(Trim(*t));
+        } else if (IEquals(w.className, L"Button")) {
+            d.buttonIds.push_back(w.controlId);
+            buttons[w.controlId] = w.handle;
+        }
+    }
+    return d;
+}
+
+// Lignes de la fenêtre de messages ajoutées depuis un repère (nombre et dernière ligne). La liste
+// est recherchée dans la fenêtre relue à chaque fois. Constat VM du 17/12/2026 : messages et compte
+// illisibles juste après le clic sur Trade, alors que les handles de la fenêtre, de 1028 et de 1062
+// restent les mêmes (comparés en Debug) : Zorro ne répond pas pendant la connexion du plugin.
+// Une liste recréée serait entièrement nouvelle.
+struct MessagesMark {
+    int count = 0;
+    std::optional<std::wstring> last;
+};
+
+const win::WindowInfo* MessagesList(const LiveWindow& lw)
+{
+    auto it = lw.byId.find(zorro::id::Messages);
+    return it == lw.byId.end() ? nullptr : &it->second;
+}
+
+MessagesMark MarkMessages(const LiveWindow& lw)
+{
+    MessagesMark m;
+    if (const auto* list = MessagesList(lw)) {
+        win::ListBoxState st = win::ReadListBoxCount(list->handle);
+        if (st.ok) {
+            m.count = st.count;
+            if (m.count > 0) m.last = win::ReadListBoxLine(list->handle, m.count - 1);
+        }
+    }
+    return m;
+}
+
+std::optional<std::vector<std::wstring>> LinesSince(const std::optional<LiveWindow>& lw, const MessagesMark& m)
+{
+    const auto* list = lw ? MessagesList(*lw) : nullptr;
+    if (!list) return std::nullopt;
+    win::ListBoxState st = win::ReadListBoxCount(list->handle);
+    if (!st.ok) return std::nullopt;
+    std::optional<std::wstring> lineNow;
+    if (m.count > 0 && st.count >= m.count) lineNow = win::ReadListBoxLine(list->handle, m.count - 1);
+    const int start = zorro::NewLinesStart(m.count, m.last, st.count, lineNow);
+    win::ListBoxLines lines = win::ReadListBoxLines(list->handle, list->style, start, kMaxMessageLines);
+    if (!lines.ok || !lines.error.empty()) return std::nullopt;
+    return lines.lines;
+}
+
+// Fenêtre de Zorro relue (contrôles par identifiant, handles à jour), du même processus. Lecture
+// seule, processus déjà validé avant le clic : la barrière de version n'est pas réappliquée (un
+// titre modifié pendant la session ne doit pas rendre l'état illisible).
+std::optional<LiveWindow> Relocate(Context& ctx, unsigned long pid)
+{
+    ActionResult ignored;
+    auto t = RequireTarget(ctx, ignored);
+    if (!t || t->pid != pid) return std::nullopt;
+    LiveWindow lw{ *t, {} };
+    const auto root = t->mainWindow.handle;
+    for (const auto& w : win::ChildWindows(root))
+        if (w.parent == root && w.controlId > 0 && !lw.byId.count(w.controlId)) lw.byId.emplace(w.controlId, w);
+    return lw;
+}
+
+std::wstring HandleOf(const std::optional<LiveWindow>& lw, int id)
+{
+    if (!lw) return L"?";
+    auto it = lw->byId.find(id);
+    return it == lw->byId.end() ? std::wstring(L"absent") : win::HandleText(it->second.handle);
+}
+
+// Décision B : nombre de lignes, plus les erreurs et la ligne « Trade: ».
+void LogTradeMessages(Context& ctx, const std::optional<std::vector<std::wstring>>& lines)
+{
+    if (!lines) {
+        ctx.log.Warning(L"    Messages de Zorro illisibles.");
+        return;
+    }
+    const auto shown = zorro::TradeLinesToShow(*lines, ctx.toleratedErrors);
+    ctx.log.Info(L"    Messages de Zorro : " + std::to_wstring(lines->size()) + L" ligne(s), contenu non recopié" +
+                 (shown.empty() ? std::wstring() : L" sauf :"));
+    for (const auto& line : shown) {
+        if (zorro::ClassifyMessage(line, ctx.toleratedErrors) == zorro::MessageKind::Error) ctx.log.Error(L"    | " + line);
+        else ctx.log.Info(L"    | " + line);
+    }
+}
+
+std::vector<std::wstring> NewDialogs(unsigned long pid, std::uintptr_t root, const std::set<std::uintptr_t>& before,
+                                     std::set<std::uintptr_t>& handled, std::vector<win::WindowInfo>& out)
+{
+    std::vector<std::wstring> titles;
+    for (const auto& w : win::TopLevelWindows({ pid })) {
+        if (!w.visible || w.handle == root || before.count(w.handle) || handled.count(w.handle)) continue;
+        if (w.className != L"#32770") continue;
+        out.push_back(w);
+        titles.push_back(w.title);
+    }
+    return titles;
+}
+
+// Fichiers du script dans les dossiers Log de Zorro (pour -archive).
+struct ScriptFilesWatch {
+    std::optional<fs::path> zorroDir;
+    std::vector<fs::path> dirs;
+    std::vector<zorro::FileSnapshot> before;
+};
+
+ScriptFilesWatch WatchScriptFiles(unsigned long pid, const std::wstring& script)
+{
+    ScriptFilesWatch w;
+    if (auto image = win::ProcessImagePath(pid); image && image->has_parent_path()) {
+        w.zorroDir = image->parent_path();
+        for (const auto& root : zorro::ZorroRootCandidates(*w.zorroDir)) {
+            std::error_code ec;
+            if (fs::is_directory(root / L"Log", ec)) w.dirs.push_back(root / L"Log");
+        }
+        for (const auto& d : w.dirs) w.before.push_back(zorro::SnapshotScriptFiles(d, script));
+    }
+    return w;
+}
+
+void ArchiveTrade(Context& ctx, const ScriptFilesWatch& w, const std::wstring& startStamp, const TradeView& v,
+                  const ActionResult& result)
+{
+    const std::wstring archiveDir = ctx.Setting(L"archive");
+    if (archiveDir.empty()) return;
+    std::wstring error;
+    if (!w.zorroDir) {
+        error = L"dossier de Zorro introuvable (chemin du processus illisible).";
+    } else {
+        std::vector<fs::path> changed;
+        for (size_t i = 0; i < w.dirs.size(); ++i) {
+            auto c = zorro::ChangedFiles(w.before[i], zorro::SnapshotScriptFiles(w.dirs[i], v.script));
+            changed.insert(changed.end(), c.begin(), c.end());
+        }
+        std::wstring context;
+        context += L"Date      : " + win::TimestampIso() + L"\r\n";
+        context += L"Commande  : trade (état à la fin du suivi du démarrage ; la session peut continuer)\r\n";
+        context += L"Issue     : " + std::wstring(result.ok ? L"OK" : L"ÉCHEC") + L" : " + result.message + L"\r\n";
+        context += L"Script    : " + v.script + L"\r\nBroker    : " + v.broker + L"\r\nActif     : " + v.asset + L"\r\n";
+        context += L"Compte    : " + v.account + L"\r\n";
+        context += L"Zorro     : " + w.zorroDir->wstring() + L"\r\n";
+        context += L"Outil     : " + AutomateZorroIdentity() + L"\r\n";
+        const zorro::ArchiveOutcome a = zorro::ArchiveFiles(
+            fs::path(archiveDir), zorro::ArchiveFolderName(startStamp, L"trade", v.script, v.asset, L""), changed, context);
+        if (!a.folder.empty())
+            ctx.log.Info(L"    Archivé dans " + a.folder.wstring() + L" : " +
+                         (a.copied.empty() ? std::wstring(L"aucun fichier de Zorro mis à jour, contexte seul")
+                                           : std::to_wstring(a.copied.size()) + L" fichier(s) (" + Join(a.copied, L", ") + L")") +
+                         L". Journaux du mode Trade : ne jamais les commiter.");
+        error = a.error;
+    }
+    if (!error.empty()) ctx.log.Warning(L"    Archivage incomplet : " + error);
+}
+
+ActionResult Trade(Context& ctx, const Args& a)
+{
+    namespace zid = zorro::id;
+    ResetLastResult(ctx, L"Trade");
+    const std::wstring expectedScript = Trim(a[0]);
+    const std::wstring expectedBroker = Trim(a[1]);
+    const double follow = zorro::OptionalSeconds(a, 2, zorro::kDefaultTradeFollowSeconds);
+
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    const win::WindowInfo* button = Usable(*lw, zid::Trade, L"Le bouton Trade", L"Button", failure);
+    if (!button) return failure;
+    if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Trade refusé.");
+
+    // Archives d'une session Trade : jamais dans un dépôt git (journaux du mode Trade).
+    if (const std::wstring archiveDir = ctx.Setting(L"archive"); !archiveDir.empty())
+        if (auto repo = zorro::GitRepositoryContaining(fs::path(archiveDir)))
+            return ActionResult::Failure(L"dossier -archive « " + archiveDir + L" » situé dans le dépôt git " + repo->wstring() +
+                                         L" : refusé avec -trade (les journaux du mode Trade ne doivent jamais être commités).");
+
+    const TradeRight limit = zorro::TradeLimitFromSetting(ctx.Setting(L"trade-limit"));
+    const TradeView view = ReadTradeView(*lw);
+    const zorro::TradeCheck check = zorro::EvaluateTradeStart(ctx.config, expectedScript, expectedBroker, view.script,
+                                                              view.broker, view.account, limit);
+    ctx.log.Info(L"    Trade : script « " + view.script + L" », broker « " + view.broker + L" », actif « " + view.asset +
+                 L" », compte " + view.account + L" (" + ToString(AccountKindFromText(view.account)) + L"), suivi " +
+                 std::to_wstring(static_cast<long long>(follow)) + L" s");
+    ctx.log.Info(L"    Autorisation Trade : " + check.reason);
+    if (!check.allowed) return ActionResult::Failure(L"Trade refusé : " + check.reason + (EndsWithPeriod(check.reason) ? L"" : L"."));
+
+    const std::uintptr_t root = lw->target.mainWindow.handle;
+    const unsigned long pid = lw->target.pid;
+    const MessagesMark mark = MarkMessages(*lw);
+    const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
+    const std::wstring startStamp = win::TimestampForFile();
+    const ScriptFilesWatch watch = WatchScriptFiles(pid, view.script);
+
+    // Relecture au plus près du clic : rien ne doit avoir changé depuis la décision.
+    if (!(ReadTradeView(*lw) == view)) return ActionResult::Failure(L"script, broker, actif ou compte modifié dans Zorro pendant les contrôles : Trade refusé.");
+    if (auto busy = NotIdle(*lw)) return ActionResult::Failure(*busy + L" Trade refusé.");
+    const std::wstring handlesBefore = L"fenêtre " + win::HandleText(root) + L", messages " + HandleOf(lw, zid::Messages) +
+                                       L", Trade " + HandleOf(lw, zid::Trade);
+    win::MessageResult click = win::PostButtonClick(root, zid::Trade, button->handle);
+    if (!click.ok) return ActionResult::Failure(L"clic sur Trade impossible : " + win::DescribeFailure(click));
+    ctx.log.Warning(L"    Clic sur Trade envoyé (compte " + view.account + L") ; suivi du démarrage, aucun dialogue ne sera répondu.");
+
+    zorro::TradeStartMonitor monitor(kTradeStartTimeoutSeconds, follow);
+    const auto t0 = std::chrono::steady_clock::now();
+    std::set<std::uintptr_t> handled;
+    std::wstring dialogTitle;
+    bool startLine = false, errorLine = false, barLine = false;
+    std::wstring firstError;
+    zorro::TradeStartState state = zorro::TradeStartState::WaitingStart;
+    while (!zorro::IsFinal(state)) {
+        win::SleepSeconds(kPollSeconds);
+        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const auto cur = Relocate(ctx, pid);
+        if (!cur && !win::IsWindowAlive(root)) return ActionResult::Failure(L"la fenêtre de Zorro a disparu pendant le démarrage du Trade.");
+        zorro::TradeObservation o;
+        o.elapsed = elapsed;
+        const auto label = cur ? ButtonLabel(*cur, zid::Trade) : std::nullopt;
+        o.buttonUnreadable = !label;
+        o.tradeButtonBusy = label && !zorro::IsIdleLabel(*label, L"Trade");
+        std::vector<win::WindowInfo> dialogs;
+        const std::uintptr_t mainNow = cur ? cur->target.mainWindow.handle : root;
+        if (!NewDialogs(pid, mainNow, windowsBefore, handled, dialogs).empty()) {
+            o.newDialog = true;
+            dialogTitle = dialogs.front().title;
+        }
+        if (auto lines = LinesSince(cur, mark)) {
+            for (const auto& line : *lines) {
+                startLine = startLine || zorro::IsTradeStartLine(line);
+                barLine = barLine || zorro::IsBarLine(line);
+                if (zorro::ClassifyMessage(line, ctx.toleratedErrors) == zorro::MessageKind::Error) {
+                    if (!errorLine) firstError = line;
+                    errorLine = true;
+                }
+            }
+        }
+        o.startLineSeen = startLine;
+        o.errorSeen = errorLine;
+        state = monitor.Feed(o);
+    }
+    const double followed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    ctx.log.Info(L"    Suivi : " + std::wstring(zorro::ToString(state)) + L" en " +
+                 std::to_wstring(static_cast<long long>(followed + 0.5)) + L" s" + (startLine ? L" (ligne « Trade: » vue)" : L""));
+    // Compte relu après le démarrage (Zorro peut ne pas répondre quelques secondes : jusqu'à 10 s
+    // d'essais). Changé ou illisible : échec, sans rien arrêter.
+    std::optional<std::wstring> accountAfter;
+    std::optional<LiveWindow> after;
+    for (int attempt = 0; attempt < 20 && !accountAfter; ++attempt) {
+        if (attempt) win::SleepSeconds(kPollSeconds);
+        after = Relocate(ctx, pid);
+        if (!after) continue;
+        auto it = after->byId.find(zid::Account);
+        if (it == after->byId.end()) continue;
+        win::ComboState account = win::ReadCombo(it->second.handle, kMaxComboItems);
+        if (account.error.empty() && account.selected >= 0) accountAfter = account.selectedText;
+    }
+    ctx.log.Debug(L"    Handles avant le clic : " + handlesBefore + L" ; après le suivi : fenêtre " +
+                  (after ? win::HandleText(after->target.mainWindow.handle) : std::wstring(L"?")) + L", messages " +
+                  HandleOf(after, zid::Messages) + L", Trade " + HandleOf(after, zid::Trade));
+    LogTradeMessages(ctx, LinesSince(after, mark));
+    ActionResult result;
+    using S = zorro::TradeStartState;
+    if (!accountAfter) {
+        result = ActionResult::Failure(L"compte illisible après le démarrage du Trade (Zorro ne répond pas ?) : vérifier Zorro (rien n'a été arrêté).");
+    } else if (*accountAfter != view.account) {
+        ctx.log.Error(L"    Compte modifié pendant le démarrage : « " + view.account + L" » -> « " + *accountAfter + L" ».");
+        result = ActionResult::Failure(L"le compte affiché a changé pendant le démarrage du Trade : vérifier Zorro (rien n'a été arrêté).");
+    } else {
+        switch (state) {
+        case S::Started:
+            result = ActionResult::Success(L"session Trade démarrée (" + view.script + L", " + view.broker + L", compte " + view.account +
+                                           (barLine ? L"), première barre traitée" : L"), en attente de la première barre (délai variable : BarPeriod, marché fermé)") +
+                                           L" ; Zorro continue seul. Arrêt : -stop garder|fermer.");
+            break;
+        case S::EndedByItself:
+            result = ActionResult::Success(L"session Trade terminée d'elle-même pendant le suivi, sans erreur.");
+            break;
+        case S::EndedWithoutStart:
+            result = ActionResult::Failure(L"session Trade terminée sans avoir démarré (aucune ligne « Trade: ») : le script s'est arrêté ?");
+            break;
+        case S::NotConfirmed:
+            result = ActionResult::Failure(L"démarrage du Trade non confirmé en " + std::to_wstring(static_cast<long long>(follow)) +
+                                           L" s (aucune ligne « Trade: ») : vérifier Zorro, rien n'a été arrêté.");
+            break;
+        case S::Error:
+            result = ActionResult::Failure(L"erreur signalée par Zorro au démarrage du Trade : " + firstError + L" (rien n'a été arrêté).");
+            break;
+        case S::Dialog:
+            result = ActionResult::Failure(L"Zorro a ouvert un dialogue au démarrage du Trade (« " + dialogTitle +
+                                           L" ») : aucune réponse envoyée, intervention requise dans Zorro.");
+            break;
+        case S::NoReaction:
+            result = ActionResult::Failure(L"Zorro n'a pas réagi au clic sur Trade.");
+            break;
+        case S::Unknown:
+            result = ActionResult::Failure(L"état du bouton Trade illisible : vérifier Zorro (rien n'a été arrêté).");
+            break;
+        default:
+            result = ActionResult::Failure(L"état inattendu du suivi du Trade.");
+            break;
+        }
+    }
+    ArchiveTrade(ctx, watch, startStamp, view, result);
+    return result;
+}
+
+ActionResult Stop(Context& ctx, const Args& a)
+{
+    namespace zid = zorro::id;
+    const zorro::StopMode mode = *zorro::ParseStopMode(a[0]);
+    const double limitSeconds = zorro::OptionalSeconds(a, 1, zorro::kDefaultStopSeconds);
+
+    ActionResult failure;
+    auto lw = Locate(ctx, failure);
+    if (!lw) return failure;
+    switch (Activity(*lw)) {
+    case zorro::ZorroActivity::Idle: return ActionResult::Success(L"aucune session Trade en cours : rien à faire");
+    case zorro::ZorroActivity::Calculation:
+        return ActionResult::Failure(L"un Test ou un Train est en cours, pas une session Trade : -stop refusé (il n'arrête que le Trade).");
+    case zorro::ZorroActivity::Unknown: return ActionResult::Failure(L"boutons de Zorro illisibles : état inconnu, -stop refusé.");
+    case zorro::ZorroActivity::TradeSession: break;
+    }
+    const win::WindowInfo* button = Usable(*lw, zid::Trade, L"Le bouton Trade (Stop)", L"Button", failure);
+    if (!button) return failure;
+
+    const TradeView view = ReadTradeView(*lw);
+    const zorro::TradeCheck check = zorro::EvaluateStop(mode, ctx.config, view.script, view.broker, view.account,
+                                                        zorro::TradeLimitFromSetting(ctx.Setting(L"trade-limit")));
+    ctx.log.Info(L"    Stop (" + std::wstring(zorro::ToString(mode)) + L") : script « " + view.script + L" », broker « " + view.broker +
+                 L" », compte " + view.account + L" ; " + check.reason);
+    if (!check.allowed) return ActionResult::Failure(L"-stop refusé : " + check.reason + (EndsWithPeriod(check.reason) ? L"" : L"."));
+
+    const std::uintptr_t root = lw->target.mainWindow.handle;
+    const unsigned long pid = lw->target.pid;
+    const MessagesMark mark = MarkMessages(*lw);
+    const std::set<std::uintptr_t> windowsBefore = VisibleTopLevel(pid);
+    if (Activity(*lw) != zorro::ZorroActivity::TradeSession) return ActionResult::Success(L"session Trade terminée entre-temps : rien à faire");
+    win::MessageResult click = win::PostButtonClick(root, zid::Trade, button->handle);
+    if (!click.ok) return ActionResult::Failure(L"clic sur Stop impossible : " + win::DescribeFailure(click));
+    ctx.log.Info(L"    Clic sur Stop (bouton Trade) envoyé.");
+
+    const auto t0 = std::chrono::steady_clock::now();
+    std::set<std::uintptr_t> handled;
+    bool answered = false;
+    int idlePolls = 0;
+    while (true) {
+        win::SleepSeconds(kPollSeconds);
+        const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        const auto cur = Relocate(ctx, pid);
+        if (!cur && !win::IsWindowAlive(root)) return ActionResult::Failure(L"la fenêtre de Zorro a disparu pendant l'arrêt du Trade.");
+        std::vector<win::WindowInfo> dialogs;
+        NewDialogs(pid, cur ? cur->target.mainWindow.handle : root, windowsBefore, handled, dialogs);
+        for (const auto& d : dialogs) {
+            handled.insert(d.handle);
+            std::map<int, std::uintptr_t> buttons;
+            const zorro::DialogContent content = ReadDialog(d, buttons);
+            if (answered || !zorro::IsStopTradingDialog(content)) {
+                LogTradeMessages(ctx, LinesSince(cur, mark));
+                return ActionResult::Failure(L"dialogue inattendu de Zorro (« " + content.title + L" » : « " + Join(content.texts, L" / ") +
+                                             L" ») : aucune réponse envoyée, intervention requise dans Zorro.");
+            }
+            win::MessageResult yes = win::PostButtonClick(d.handle, zorro::kIdYes, buttons[zorro::kIdYes]);
+            if (!yes.ok) return ActionResult::Failure(L"réponse au dialogue « Stop trading? » impossible : " + win::DescribeFailure(yes));
+            answered = true;
+            ctx.log.Info(L"    Dialogue « Stop trading? » : réponse Oui (IDYES).");
+        }
+        const auto label = cur ? ButtonLabel(*cur, zid::Trade) : std::nullopt;
+        if (label && zorro::IsIdleLabel(*label, L"Trade")) {
+            if (++idlePolls >= 2) break;
+        } else {
+            idlePolls = 0;
+        }
+        if (elapsed >= limitSeconds) {
+            LogTradeMessages(ctx, LinesSince(cur, mark));
+            return ActionResult::Failure(L"session Trade toujours en cours après " + std::to_wstring(static_cast<long long>(limitSeconds)) +
+                                         L" s : vérifier Zorro.");
+        }
+    }
+    const auto lines = LinesSince(Relocate(ctx, pid), mark);
+    LogTradeMessages(ctx, lines);
+    bool logout = false;
+    if (lines)
+        for (const auto& line : *lines) logout = logout || zorro::IsLogoutLine(line);
+    std::wstring text = std::wstring(L"session Trade arrêtée") + (answered ? L" (confirmation Oui)" : L"") +
+                        (logout ? L", déconnexion du broker confirmée" : L", déconnexion du broker non vue dans les messages");
+    if (mode == zorro::StopMode::Close)
+        text += L" ; aucun dialogue de positions apparu : aucune position à fermer, ou fermeture non demandée par Zorro";
+    return ActionResult::Success(text);
+}
 } // namespace
 
 void RegisterZorroActions(Registry& r)
@@ -1403,6 +1856,46 @@ void RegisterZorroActions(Registry& r)
         r.Add(s);
     }
     const std::wstring runs = L"4. Calculs Zorro";
+    {
+        CommandSpec s;
+        s.name = L"trade"; s.category = runs; s.syntax = L"-trade <script>, <broker> [, secondes]";
+        s.summary = L"Démarre une session Trade (ORDRES potentiellement RÉELS) : droit [Trade] du .ini obligatoire.";
+        s.details =
+            L"    Double clé : Zorro doit afficher exactement ce script et ce broker. Droit : sections\n"
+            L"    [Trade] du .ini (restreint par -trade-limit), confronté au type de compte (liste\n"
+            L"    Account ; type incertain = réel). Relecture juste avant le clic.\n"
+            L"    Suivi du démarrage (60 s par défaut) puis Zorro continue seul. Aucun dialogue n'est\n"
+            L"    répondu ; une erreur fait échouer -trade sans rien arrêter. Messages : nombre seul,\n"
+            L"    plus les erreurs et la ligne « Trade: ». Un seul -trade par exécution, jamais dans\n"
+            L"    un balayage, rien qui modifie Zorro après (sauf -stop). Voir docs/Trade.md.";
+        s.minArgs = 2; s.maxArgs = 3; s.modifiesZorro = true; s.startsTrade = true;
+        s.validate = [](const Args& a) { return zorro::ValidateTradeArgs(a); };
+        // Droit connu d'avance sur les valeurs de la ligne de commande : sans droit, toute la
+        // ligne est refusée avant la première action (y compris en -dry-run).
+        s.preflight = [](const Context& c, const Args& a) -> std::optional<std::wstring> {
+            const TradeRight limit = zorro::TradeLimitFromSetting(c.Setting(L"trade-limit"));
+            TradeDecision d = c.config.EvaluateTrade(Trim(a[0]), Trim(a[1]), limit);
+            if (c.dryRun) c.log.Info(L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason);
+            if (d.right == TradeRight::None) return L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason + L".";
+            return std::nullopt;
+        };
+        s.run = [](Context& c, const Args& a) { return Trade(c, a); };
+        r.Add(s);
+    }
+    {
+        CommandSpec s;
+        s.name = L"stop"; s.category = runs; s.syntax = L"-stop garder|fermer [, secondes]";
+        s.summary = L"Arrête la session Trade en cours ; garder ou fermer les positions (obligatoire).";
+        s.details =
+            L"    N'agit que sur une session Trade (bouton Trade sur « Stop ») ; un Test ou un Train est\n"
+            L"    refusé ; sans session : rien à faire. Répond Oui au seul dialogue « Stop trading? »\n"
+            L"    (reconnu par son texte et ses boutons) ; tout autre dialogue : aucune réponse, échec.\n"
+            L"    garder : aucun droit requis ; fermer : droit [Trade] de -trade. Délai : 60 s par défaut.";
+        s.minArgs = 1; s.maxArgs = 2; s.modifiesZorro = true; s.allowedAfterTrade = true;
+        s.validate = [](const Args& a) { return zorro::ValidateStopArgs(a); };
+        s.run = [](Context& c, const Args& a) { return Stop(c, a); };
+        r.Add(s);
+    }
     {
         CommandSpec s;
         s.name = L"test"; s.category = runs; s.syntax = L"-test [secondes]";

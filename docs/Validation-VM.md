@@ -442,3 +442,88 @@ Les 5 étapes sont conformes :
 5. Zorro ouvert : « déjà lancé (PID …) : rien à faire » ; `cmd.exe` refusé dès l'analyse
    (code 3) ; Zorro fermé : « Zorro lancé (PID …) en 1 s, au repos », dossier de travail
    `<Zorro>` ; rien d'autre lancé.
+
+## Essai de -trade et -stop, étape 1 : Demo, script sans ordre (version 2.0.0-alpha.11)
+
+Précautions : **Account sur Demo**, broker CA-Bourse, Zorro au repos. Script :
+`CA_AssetsCA_Verification` (ne passe aucun ordre). Dans le dossier d'essai, `AutomateZorro.ini`
+doit contenir une section qui accorde **Demo seulement** à ce script :
+
+```ini
+[Trade]
+Trade=Demo
+Script=CA_AssetsCA_Verification
+Broker=CA-Bourse
+```
+
+1. Refus avant toute action (aucun clic) :
+
+   ```powershell
+   .\AutomateZorro.exe --% -dry-run -trade CA_AssetsCA_Verification, CA-Bourse
+   .\AutomateZorro.exe --% -dry-run -trade CA_Swing_SRD, CA-Bourse
+   .\AutomateZorro.exe --% -trade CA_AssetsCA_Verification, CA-Bourse -select CA_Swing_SRD
+   ```
+
+   Attendu : le premier affiche le droit (`Trade=Demo`) et réussit ; le deuxième est refusé
+   (« aucune section [Trade] ne correspond », code 3) ; le troisième est refusé (« interdit
+   après -trade », code 3).
+2. Double clé : Zorro sur un **autre** script (ex. `AZ_Period`), puis :
+
+   ```powershell
+   .\AutomateZorro.exe --% -trade CA_AssetsCA_Verification, CA-Bourse
+   ```
+
+   Attendu : « double clé : Zorro affiche le script « AZ_Period »… », Trade **non cliqué**.
+3. Session complète, fin naturelle :
+
+   ```powershell
+   .\AutomateZorro.exe --% -select CA_AssetsCA_Verification -trade CA_AssetsCA_Verification, CA-Bourse, 180
+   ```
+
+   Attendu : « Autorisation Trade : section [Trade] ligne … : Trade=Demo … ordre autorisé » ;
+   « Clic sur Trade envoyé » ; messages : nombre seul plus la ligne `Trade: …` ; selon la durée
+   du script, « session Trade démarrée » ou « session Trade terminée d'elle-même ».
+4. Session arrêtée par -stop : relancer l'étape 3 avec le délai par défaut (60 s), puis, pendant
+   la session :
+
+   ```powershell
+   .\AutomateZorro.exe -status etat-trade.json
+   .\AutomateZorro.exe -select AZ_Period
+   .\AutomateZorro.exe -stop garder
+   ```
+
+   Attendu : `etat-trade.json` avec `"activite": "trade"`, `"auRepos": false` et
+   `"versionValidee": true` (noter le titre `fenetre` pendant la session) ; `-select`
+   refusé (« le bouton Trade affiche « Stop » ») ; `-stop garder` :
+   « Dialogue « Stop trading? » : réponse Oui (IDYES) », puis « session Trade arrêtée
+   (confirmation Oui), déconnexion du broker confirmée ». Un second `-stop garder` : « rien à
+   faire ».
+5. Garde-fou du script : `-select CA_Swing_SRD`, ajouter une section `[Trade]` `Trade=Demo`
+   pour CA_Swing_SRD, puis `-trade CA_Swing_SRD, CA-Bourse`. Attendu : échec (« session
+   terminée sans avoir démarré » ou dialogue laissé à l'humain), aucun ordre. Retirer ensuite
+   la section.
+
+Pour le diagnostic, ajouter `-verbose` à l'étape 3 : le journal compare les handles de la
+fenêtre, des messages et du bouton Trade avant le clic et après le suivi.
+
+Ne jamais commiter `Log\<script>_demo.log` ni les archives d'une session Trade.
+
+### Résultat de l'étape 1 (17/12/2026, version 2.0.0-alpha.11, Zorro 3.112, compte Demo)
+
+Les 5 essais sont conformes :
+
+1. `-dry-run -trade CA_AssetsCA_Verification, CA-Bourse` : droit `Trade=Demo` affiché ;
+   `CA_Swing_SRD` sans section : refus avant toute action (code 3) ; `-select` après `-trade` :
+   refus (code 3). Sous PowerShell, `--%` est indispensable (sinon un seul paramètre reçu).
+2. Zorro sur `AZ_Period` : refus par la double clé, Trade non cliqué.
+3. Premier essai avec un exe intermédiaire : Zorro ne répond pas pendant la connexion du plugin,
+   le suivi concluait trop tôt (corrigé : tolérance de 20 s, fenêtre relue, handles inchangés
+   constatés). Ensuite : suivi de 60 s, « session démarrée, en attente de la première barre » ;
+   suivi de 180 s, « session terminée d'elle-même en 97 s », sans erreur. Zorro attend la première
+   barre 1 à 2 minutes la nuit (marché fermé, BarPeriod = 1).
+4. Pendant la session : `-status` donne `activite` trade, `auRepos` faux, `versionValidee` vrai
+   (titre « Zorro64 3.11 - CA_AssetsCA_Verification Demo ») ; `-select` refusé (liste Script
+   désactivée par Zorro pendant le Trade) ; `-stop garder` : « Stop trading? » répondu Oui
+   (IDYES), « session Trade arrêtée (confirmation Oui), déconnexion du broker confirmée ».
+5. `CA_Swing_SRD` autorisé temporairement : son garde-fou arrête le script, `-trade` échoue
+   (« session Trade terminée sans avoir démarré », 13 s), aucun ordre.

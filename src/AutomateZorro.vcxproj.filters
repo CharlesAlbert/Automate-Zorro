@@ -78,6 +78,9 @@
     <ClCompile Include="Zorro\RunRules.cpp">
       <Filter>Zorro</Filter>
     </ClCompile>
+    <ClCompile Include="Zorro\TradeRules.cpp">
+      <Filter>Zorro</Filter>
+    </ClCompile>
     <ClCompile Include="Zorro\WriteRules.cpp">
       <Filter>Zorro</Filter>
     </ClCompile>
@@ -155,6 +158,9 @@
       <Filter>Zorro</Filter>
     </ClInclude>
     <ClInclude Include="Zorro\RunRules.h">
+      <Filter>Zorro</Filter>
+    </ClInclude>
+    <ClInclude Include="Zorro\TradeRules.h">
       <Filter>Zorro</Filter>
     </ClInclude>
     <ClInclude Include="Zorro\WriteRules.h">

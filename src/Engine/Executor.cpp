@@ -127,6 +127,12 @@ bool ExpandSweeps(const Registry& reg, const std::vector<Item>& items, size_t be
                     ++errors;
                     return false;
                 }
+                if (const CommandSpec* spec = reg.Find(it.cmd.name); spec && spec->startsTrade) {
+                    log.Error(it.cmd.spelledName + L" interdit dans un balayage (" + Position(it.cmd, it.origin) +
+                              L") : chaque valeur ouvrirait une session Trade.");
+                    ++errors;
+                    return false;
+                }
             }
             Item copy = it;
             copy.origin = withContext(it.origin, context);
@@ -307,6 +313,26 @@ int Executor::Run(const std::wstring& text)
         }
         steps.push_back({ spec, cmd, item.origin });
     }
+    // 2 bis. Session Trade (docs/Trade.md) : un seul -trade par exécution, et après lui rien qui
+    // modifie Zorro (sauf -stop).
+    if (!errors) {
+        const Step* trade = nullptr;
+        for (const auto& s : steps) {
+            if (s.spec->startsTrade) {
+                if (trade) {
+                    log.Error(L"Un seul " + s.cmd.spelledName + L" par exécution : " + Position(s.cmd, s.origin) +
+                              L" refusé (déjà " + Position(trade->cmd, trade->origin) + L").");
+                    ++errors;
+                } else {
+                    trade = &s;
+                }
+            } else if (trade && s.spec->modifiesZorro && !s.spec->allowedAfterTrade) {
+                log.Error(s.cmd.spelledName + L" interdit après " + trade->cmd.spelledName + L" (" + Position(s.cmd, s.origin) +
+                          L") : pendant une session Trade, seules des commandes qui ne modifient pas Zorro sont permises (et -stop).");
+                ++errors;
+            }
+        }
+    }
     if (errors) {
         log.Error(std::to_wstring(errors) + L" erreur(s) dans la ligne de commande. Aucune action n'a été exécutée.");
         return ExitSyntaxError;
@@ -381,6 +407,7 @@ int Executor::Run(const std::wstring& text)
                                    DescribeInvocation(*s.spec, s.cmd.args);
         while (true) {
             log.Info(label);
+            if (s.spec->startsTrade && !s.origin.empty()) log.Info(L"    Origine : " + s.origin);
             ActionResult r = SafeRun(*s.spec, ctx_, s.cmd.args);
             if (r.ok) {
                 if (!r.message.empty()) log.Info(L"    OK : " + r.message);
