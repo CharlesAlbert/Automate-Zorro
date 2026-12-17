@@ -445,6 +445,11 @@ Les 5 étapes sont conformes :
 
 ## Essai de -trade et -stop, étape 1 : Demo, script sans ordre (version 2.0.0-alpha.11)
 
+**Avant chaque essai -trade** (étapes 1, 2a, 2b, 3) : ouvrir `CA-Zorro.ini` du pilote, lire la
+ligne `AllowOrderPlacement` et la **recopier dans le compte rendu**. Pour les étapes 1 et 2a, elle
+doit valoir `AllowOrderPlacement=0` : sinon, ne pas lancer l'essai. Le compte Demo de Zorro ne
+protège de rien avec CA-Bourse (le pilote se connecte au compte réel).
+
 Précautions : **Account sur Demo**, broker CA-Bourse, Zorro au repos. Script :
 `CA_AssetsCA_Verification` (ne passe aucun ordre). Dans le dossier d'essai, `AutomateZorro.ini`
 doit contenir une section qui accorde **Demo seulement** à ce script :
@@ -527,3 +532,71 @@ Les 5 essais sont conformes :
    (IDYES), « session Trade arrêtée (confirmation Oui), déconnexion du broker confirmée ».
 5. `CA_Swing_SRD` autorisé temporairement : son garde-fou arrête le script, `-trade` échoue
    (« session Trade terminée sans avoir démarré », 13 s), aucun ordre.
+
+## Essai de -trade et -stop, étape 2a : trade fantôme, aucun ordre
+
+**Avant chaque essai -trade** (étapes 1, 2a, 2b, 3) : ouvrir `CA-Zorro.ini` du pilote, lire la
+ligne `AllowOrderPlacement` et la **recopier dans le compte rendu**. Pour les étapes 1 et 2a, elle
+doit valoir `AllowOrderPlacement=0` : sinon, ne pas lancer l'essai. Le compte Demo de Zorro ne
+protège de rien avec CA-Bourse (le pilote se connecte au compte réel).
+
+But : observer le ou les dialogues de Zorro au Stop **quand un trade est ouvert** (texte exact,
+titre, boutons), avant de coder la réponse de `-stop garder|fermer`.
+
+Précautions :
+- **Le compte Demo ne protège de rien** avec CA-Bourse (le pilote se connecte au compte réel) :
+  vérifier que `CA-Zorro.ini` contient `AllowOrderPlacement=0` (le plugin refuse alors tout ordre
+  avant la banque).
+- Script : `tools/Zorro/AZ_Phantom.cpp`, compilé en DLL dans `Strategy`. Il n'ouvre qu'un trade
+  **fantôme** (`TR_PHANTOM`), jamais envoyé au broker. Possible marché fermé.
+- `AutomateZorro.ini` du dossier d'essai :
+
+  ```ini
+  [Trade]
+  Trade=Demo
+  Script=AZ_Phantom
+  Broker=CA-Bourse
+  ```
+
+1. **À la souris d'abord.** Sélectionner `AZ_Phantom`, Account sur Demo, cliquer Trade. Attendre
+   « [AZ_Phantom] trade fantome ouvert … » (prix sans signification marché fermé) (après la première barre, 1 à 2 minutes la
+   nuit). Si « ouverture refusee par Zorro … » se répète, noter le message et arrêter : Zorro
+   refuse peut-être d'ouvrir un trade quand l'actif est « Closed », et l'essai devra se faire en
+   séance. Cliquer Stop, puis **pour chaque dialogue** : capture d'écran (titre, texte, boutons).
+   À la question sur la fermeture des trades, répondre **Oui** ; à « Stop trading? », Oui.
+2. **Réponse Non.** Recommencer, mais répondre **Non** à la question de fermeture, puis Oui à
+   « Stop trading? ». Noter ce que deviennent le trade et les messages. Relancer Trade : le script
+   doit écrire « trade(s) fantome(s) repris de la session precedente » (Zorro recharge les trades ouverts), sans
+   en ouvrir un autre. Cliquer Stop et répondre Oui partout pour le fermer.
+3. **Par AutomateZorro, comportement actuel.** Avec un trade fantôme ouvert :
+
+   ```powershell
+   .\AutomateZorro.exe --% -select AZ_Phantom -trade AZ_Phantom, CA-Bourse, 180
+   .\AutomateZorro.exe -stop garder
+   ```
+
+   Attendu aujourd'hui : `-stop` ne connaît pas encore le dialogue sur les trades : « dialogue
+   inattendu … aucune réponse envoyée », échec. Répondre à la main (Oui, puis Oui).
+   Après observation, `-stop` saura y répondre (garder → Non, fermer → Oui) et cette étape sera
+   refaite.
+
+Si le script écrit « !!! TRADE REEL OUVERT » ou « !!! LE TRADE OUVERT N'EST PAS FANTOME » :
+il s'arrête sans toucher au trade ; **arrêter l'essai**. Si Zorro demande alors s'il faut fermer
+les trades, répondre **Non** (fermer enverrait un vrai ordre). Vérifier le compte sur le site de
+la banque et prévenir.
+
+Si le dialogue sur les trades n'apparaît pas pour un trade fantôme, l'étape 2b (vrai ordre en
+attente, en séance) ne se fera que sur décision explicite du demandeur.
+
+### Résultat de l'étape 2a (17/12/2026, Zorro 3.11.2, compte Demo, `AZ_Phantom`)
+
+1. Trade fantôme ouvert : `{FR0013227113::I00101} Long 1@103.60`. Au Stop, **seul « Stop
+   trading? »** (Oui / Non) ; après Oui, `[Stop]` puis `Logout.. ok`, sans fermeture du trade.
+2. Relancé : `{…} resumed - lots 1`, et « 1 trade(s) fantome(s) repris de la session precedente :
+   aucun nouveau trade ». Zorro conserve le trade fantôme d'une session à l'autre.
+3. `-select AZ_Phantom` pendant la session : refusé (liste Script désactivée par Zorro), comme
+   attendu ; `-stop garder` : « Stop trading? » répondu Oui, session arrêtée, déconnexion
+   confirmée.
+
+Le trade fantôme reste enregistré par Zorro : sans effet chez le broker. Le dialogue de fermeture
+des trades n'est pas apparu ; voir `docs/Trade.md`.

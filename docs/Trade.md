@@ -1,7 +1,8 @@
 # Spécification de -trade et -stop
 
 > Statut : décisions du demandeur des 16 et 17/12/2026, observations sur la VM du 17/12/2026.
-> **Implémenté en 2.0.0-alpha.11**, à valider sur la VM (étape 1 : Demo, script sans ordre).
+> **Implémenté en 2.0.0-alpha.11** ; étapes 1 et 2a validées sur la VM. **2.0.0-alpha.12 : `-stop
+> fermer` refusé** (voir « Dialogue au Stop avec des trades ouverts »).
 > Limite connue : le dialogue sur les positions ouvertes n'est pas encore observé ; `-stop`
 > n'y répond pas (échec, dialogue laissé à l'humain).
 
@@ -65,7 +66,8 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 
 - Arrête la session Trade en cours (décision 3, option b). Le paramètre est **obligatoire** et
   n'a pas de valeur par défaut : `garder` laisse les positions ouvertes chez le broker,
-  `fermer` les ferme.
+  `fermer` les ferme. **Depuis la 2.0.0-alpha.12, `fermer` est refusé à l'analyse (code 3)** :
+  Zorro 3.11 ne propose pas de fermer les trades au Stop (voir plus bas).
 - L'outil répond au dialogue de Zorro sur les positions ouvertes selon ce paramètre. Un dialogue
   dont le texte n'est pas celui attendu : **aucune réponse**, échec, le dialogue est laissé à
   l'humain.
@@ -106,11 +108,61 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 ## Validation progressive (décision 6)
 
 1. Compte **Demo**, script qui ne passe aucun ordre : démarrage, suivi, `-stop garder`.
-2. Compte **Demo**, script qui passe des ordres : `-stop garder`, puis `-stop fermer`.
+2. Script qui ouvre des trades : `-stop garder`, puis `-stop fermer`.
+   - **2a** : trade **fantôme** (`tools/Zorro/AZ_Phantom.cpp`, `TR_PHANTOM`), jamais envoyé au
+     broker, plugin en plus incapable de passer un ordre. Possible marché fermé. Sert à observer
+     le dialogue de Zorro sur les trades ouverts.
+   - **2b** : seulement si 2a ne fait pas apparaître ce dialogue : un vrai ordre en attente (GTC,
+     limite très loin du cours, en séance), donc un **ordre réel** : sur décision explicite du
+     demandeur, comme l'étape 3.
 3. Compte **réel** : uniquement sur décision explicite du demandeur, après les deux étapes
    précédentes.
    Vérifier alors avec `-status` que la version reste reconnue pendant la session
    (`versionValidee` vrai), le titre de la fenêtre contenant probablement « Real ».
+
+## Le compte Demo n'est pas une protection (17/12/2026)
+
+Le choix Demo/Real de Zorro est seulement transmis au plugin (paramètre `Type` de
+`BrokerLogin`, manuel de Zorro, brokerplugin.htm) ; Zorro ne simule pas les ordres en Demo.
+Le plugin en fait ce qu'il veut. D'après son développeur, le pilote **CA-Bourse ignore `Type`** :
+en Demo, il se connecte au **compte réel**, comme en Real. Ce qui empêche un ordre réel, c'est le
+réglage du plugin (`AllowOrderPlacement=0` dans `CA-Zorro.ini`, valeur par défaut).
+
+Conséquences :
+- `Trade=Demo` dans la section `[Trade]` exprime l'intention du demandeur et reste vérifié avant le
+  clic, mais ce n'est **pas une barrière technique** : avec CA-Bourse, un script lancé en Demo peut
+  passer de vrais ordres si le plugin y est autorisé.
+- AutomateZorro reste indépendant du broker et ne lit pas la configuration du plugin.
+- Pour un essai sans risque, le script ne doit passer aucun ordre, ou seulement des trades
+  fantômes, et le plugin doit refuser les ordres.
+
+## Dialogue au Stop avec des trades ouverts
+
+Manuel (trading.htm, « Manually closing trades ») : au Stop, Zorro demande **d'abord** s'il faut
+fermer tous les trades, **puis** s'il faut arrêter le trading ; [Yes] ferme les trades du script.
+Si un trade ne peut pas être fermé (marché fermé, pas de connexion), il reste ouvert. Le texte
+exact et les boutons ne sont pas donnés : ils seront observés à l'étape 2a. D'ici là, `-stop`
+ne répond à aucun dialogue autre que « Stop trading? » (échec, dialogue laissé à l'humain).
+Correspondance prévue, si ce dialogue apparaît : `fermer` → Oui à la première question, `garder`
+→ Non, puis Oui à « Stop trading? ».
+
+**Observé à l'étape 2a (17/12/2026, Zorro 3.11.2, `AZ_Phantom`, trade fantôme ouvert)** :
+- Zorro écrit `{<actif>::I00101} Long 1@103.60 at 03:07:00` (accolades : trade fantôme).
+- Au Stop, **seul « Stop trading? » est posé** ; après Oui : `[Stop] at hh:mm`, puis
+  `Logout.. ok`, **sans fermeture** du trade (aucune ligne `[Exit …]`).
+- Relancé, Zorro **reprend** le trade fantôme : `{<actif>::I00101} resumed - lots 1`. Un trade
+  fantôme ouvert reste donc d'une session à l'autre, jusqu'à ce que le script le ferme.
+- `-stop garder` par AutomateZorro, trade fantôme ouvert : « Stop trading? » répondu Oui, session
+  arrêtée, déconnexion confirmée.
+
+Deux explications restent possibles : Zorro ne pose pas la question pour un trade fantôme, ou
+Zorro 3.11 ne la pose plus du tout. Seul un vrai trade (étape 2b, ordre réel, sur décision
+explicite du demandeur) permettrait de trancher.
+
+**Décision du demandeur (17/12/2026)** : tant qu'un moyen fiable de fermer n'est pas établi,
+`-stop fermer` est **refusé à l'analyse** (code 3) : « fermeture des positions non disponible avec
+Zorro 3.11 : utiliser -stop garder, puis fermer les positions dans Zorro ou chez le broker ». Un
+succès de `fermer` laisserait croire les positions fermées alors qu'elles restent ouvertes.
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 
@@ -158,5 +210,6 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 | -archive avec -trade | Permis |
 | Validation | Demo sans ordre, Demo avec ordres, réel sur décision explicite |
 | Droit pour -stop fermer (17/12) | Même droit [Trade] que -trade ; -stop garder toujours permis |
+| -stop fermer (17/12, après l'étape 2a) | Refusé à l'analyse tant qu'une fermeture fiable n'est pas établie |
 | Messages pendant -trade (17/12) | Nombre seulement, plus les erreurs et la ligne `Trade:` |
 | -trade dans un scénario (17/12) | Autorisé |

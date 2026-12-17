@@ -482,8 +482,8 @@ const win::WindowInfo* Usable(const LiveWindow& lw, int controlId, const std::ws
         failure = ActionResult::Failure(name + L" (ID " + std::to_wstring(controlId) + L") introuvable dans la fenêtre Zorro.");
         return nullptr;
     }
-    if (!it->second.visible) { failure = ActionResult::Failure(name + L" est invisible : modification refusée."); return nullptr; }
-    if (!it->second.enabled) { failure = ActionResult::Failure(name + L" est inactif : modification refusée."); return nullptr; }
+    if (!it->second.visible) { failure = ActionResult::Failure(name + L" : contrôle invisible, modification refusée."); return nullptr; }
+    if (!it->second.enabled) { failure = ActionResult::Failure(name + L" : contrôle inactif, modification refusée."); return nullptr; }
     return &it->second;
 }
 
@@ -1583,7 +1583,7 @@ ActionResult Trade(Context& ctx, const Args& a)
         case S::Started:
             result = ActionResult::Success(L"session Trade démarrée (" + view.script + L", " + view.broker + L", compte " + view.account +
                                            (barLine ? L"), première barre traitée" : L"), en attente de la première barre (délai variable : BarPeriod, marché fermé)") +
-                                           L" ; Zorro continue seul. Arrêt : -stop garder|fermer.");
+                                           L" ; Zorro continue seul. Arrêt : -stop garder.");
             break;
         case S::EndedByItself:
             result = ActionResult::Success(L"session Trade terminée d'elle-même pendant le suivi, sans erreur.");
@@ -1885,12 +1885,13 @@ void RegisterZorroActions(Registry& r)
     {
         CommandSpec s;
         s.name = L"stop"; s.category = runs; s.syntax = L"-stop garder|fermer [, secondes]";
-        s.summary = L"Arrête la session Trade en cours ; garder ou fermer les positions (obligatoire).";
+        s.summary = L"Arrête la session Trade en cours ; garder (obligatoire), fermer refusé pour l'instant.";
         s.details =
             L"    N'agit que sur une session Trade (bouton Trade sur « Stop ») ; un Test ou un Train est\n"
             L"    refusé ; sans session : rien à faire. Répond Oui au seul dialogue « Stop trading? »\n"
             L"    (reconnu par son texte et ses boutons) ; tout autre dialogue : aucune réponse, échec.\n"
-            L"    garder : aucun droit requis ; fermer : droit [Trade] de -trade. Délai : 60 s par défaut.";
+            L"    garder : aucun droit requis, positions laissées ouvertes. Délai : 60 s par défaut.\n"
+            L"    fermer : refusé (code 3) : avec Zorro 3.11, Stop ne propose pas de fermer les trades.";
         s.minArgs = 1; s.maxArgs = 2; s.modifiesZorro = true; s.allowedAfterTrade = true;
         s.validate = [](const Args& a) { return zorro::ValidateStopArgs(a); };
         s.run = [](Context& c, const Args& a) { return Stop(c, a); };

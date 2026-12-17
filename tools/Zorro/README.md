@@ -21,3 +21,12 @@
   ```
 
   Attendu : « AZ_Period : BarPeriod 240 » puis « AZ_Period : BarPeriod 60 ».
+
+- `AZ_Phantom.cpp` : script d'essai de `-trade`/`-stop`, étape 2a de la validation
+  (`docs/Validation-VM.md`). En mode Trade seulement, il ouvre **un trade fantôme**
+  (`TR_PHANTOM`, jamais envoyé au broker) sur l'actif `FR0013227113` et le garde ouvert jusqu'au
+  Stop. Il sert à observer le dialogue de Zorro sur les trades ouverts. Le compiler en DLL dans
+  `Strategy` comme les autres. Garder en plus le plugin incapable de passer un ordre (pour
+  CA-Bourse : `AllowOrderPlacement=0`) : **le compte Demo de Zorro n'est pas une protection**.
+  Si Zorro recharge un trade **non fantôme**, ou si le trade ouvert n'est pas fantôme, le script
+  s'arrête sans y toucher (« !!! … ») : arrêter l'essai et prévenir.

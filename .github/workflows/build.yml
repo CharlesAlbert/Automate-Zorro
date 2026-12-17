@@ -86,6 +86,7 @@ jobs:
           Expect 3 '-dry-run -trade Essai, CA-Bourse'
           Expect 3 '-trade Essai, CA-Bourse, 0'
           Expect 3 '-stop oui'
+          Expect 3 '-dry-run -stop fermer'
           Expect 3 '-stop'
           Expect 0 '-dry-run -stop garder'
           Expect 2 '-process AucunProcessus -stop garder'
@@ -116,7 +117,7 @@ jobs:
           Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[AutomateZorro]`r`nProcess=Zorro64`r`n[Trade]`r`nTrade=Demo`r`nScript=Essai"
           Run 0 '-dry-run -version' 'Trade=Demo'
           # -trade : droit connu d'avance sur les valeurs de la ligne de commande.
-          Run 0 '-dry-run -trade Essai, CA-Bourse -wait 0 -stop fermer' 'Trade=Demo'
+          Run 0 '-dry-run -trade Essai, CA-Bourse -wait 0 -stop garder' 'Trade=Demo'
           Run 3 '-dry-run -trade Autre, CA-Bourse' 'aucune section [Trade]'
           Run 3 '-dry-run -trade-limit non -trade Essai, CA-Bourse' 'restreint'
           # Fichier invalide : rien n'est exécuté.
