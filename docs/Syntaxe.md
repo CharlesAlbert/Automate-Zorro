@@ -338,7 +338,9 @@ AutomateZorro.exe -stop garder
   première action** (code 3, y compris en `-dry-run`, qui affiche le droit calculé).
 - Juste avant le clic, script, broker, actif et compte sont relus ; s'ils ont changé, refus.
 - **Suivi du démarrage** (60 s par défaut) : succès quand la ligne `Trade: <script> …` est
-  apparue et que la session tourne encore à la fin du suivi ; Zorro continue alors seul. Une
+  apparue et que la session tourne encore à la fin du suivi ; Zorro continue alors seul. Le
+  message précise « première barre traitée » ou « en attente de la première barre » : Zorro
+  attend la première barre (jusqu'à BarPeriod) avant d'exécuter le script. Une
   session terminée d'elle-même après cette ligne est aussi un succès ; terminée sans elle (script
   qui refuse le mode Trade), un échec.
 - **Aucun dialogue n'est répondu** pendant le suivi : un dialogue, une ligne `Error`, ou un

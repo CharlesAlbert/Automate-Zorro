@@ -1315,9 +1315,9 @@ zorro::DialogContent ReadDialog(const win::WindowInfo& dialog, std::map<int, std
 
 // Lignes de la fenêtre de messages ajoutées depuis un repère (nombre et dernière ligne). La liste
 // est recherchée dans la fenêtre relue à chaque fois. Constat VM du 17/12/2026 : messages et compte
-// illisibles juste après le clic sur Trade. Hypothèses : Zorro bloqué par la connexion du plugin,
-// ou contrôles recréés (handles de 1028 et 1062 comparés en Debug pour le vérifier). Une liste
-// recréée est entièrement nouvelle.
+// illisibles juste après le clic sur Trade, alors que les handles de la fenêtre, de 1028 et de 1062
+// restent les mêmes (comparés en Debug) : Zorro ne répond pas pendant la connexion du plugin.
+// Une liste recréée serait entièrement nouvelle.
 struct MessagesMark {
     int count = 0;
     std::optional<std::wstring> last;
@@ -1513,7 +1513,7 @@ ActionResult Trade(Context& ctx, const Args& a)
     const auto t0 = std::chrono::steady_clock::now();
     std::set<std::uintptr_t> handled;
     std::wstring dialogTitle;
-    bool startLine = false, errorLine = false;
+    bool startLine = false, errorLine = false, barLine = false;
     std::wstring firstError;
     zorro::TradeStartState state = zorro::TradeStartState::WaitingStart;
     while (!zorro::IsFinal(state)) {
@@ -1535,6 +1535,7 @@ ActionResult Trade(Context& ctx, const Args& a)
         if (auto lines = LinesSince(cur, mark)) {
             for (const auto& line : *lines) {
                 startLine = startLine || zorro::IsTradeStartLine(line);
+                barLine = barLine || zorro::IsBarLine(line);
                 if (zorro::ClassifyMessage(line, ctx.toleratedErrors) == zorro::MessageKind::Error) {
                     if (!errorLine) firstError = line;
                     errorLine = true;
@@ -1576,7 +1577,8 @@ ActionResult Trade(Context& ctx, const Args& a)
         switch (state) {
         case S::Started:
             result = ActionResult::Success(L"session Trade démarrée (" + view.script + L", " + view.broker + L", compte " + view.account +
-                                           L") ; Zorro continue seul. Arrêt : -stop garder|fermer.");
+                                           (barLine ? L"), première barre traitée" : L"), en attente de la première barre (Zorro attend jusqu'à BarPeriod)") +
+                                           L" ; Zorro continue seul. Arrêt : -stop garder|fermer.");
             break;
         case S::EndedByItself:
             result = ActionResult::Success(L"session Trade terminée d'elle-même pendant le suivi, sans erreur.");

@@ -66,6 +66,9 @@ bool IsIdleLabel(const std::wstring& displayed, const std::wstring& idleLabel);
 // les lignes d'erreur et la ligne « Trade: » de démarrage.
 bool IsTradeStartLine(const std::wstring& line);   // « Trade: <script> <actif> <date> »
 bool IsLogoutLine(const std::wstring& line);       // « Logout.. ok »
+// Ligne de barre traitée : « [1: Thu 26-12-17 01:29] (49.70) ». Zorro attend la première barre
+// (jusqu'à BarPeriod) avant d'exécuter le script : constat VM du 17/12/2026, 1 à 2 minutes.
+bool IsBarLine(const std::wstring& line);
 std::vector<std::wstring> TradeLinesToShow(const std::vector<std::wstring>& lines,
                                            const std::vector<std::wstring>& tolerated);
 

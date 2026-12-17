@@ -124,6 +124,11 @@ TEST(Trade_FiltrageDesMessages)
     CHECK(IsTradeStartLine(L"  Trade: X AC 2026-12-16"));
     CHECK(!IsTradeStartLine(L"Trades 254  Win 33.1%"));
     CHECK(IsLogoutLine(L"Logout.. ok"));
+    CHECK(IsBarLine(L"[1: Thu 26-12-17 01:29] (49.70)"));
+    CHECK(IsBarLine(L"  [123: Fri 26-12-18 09:00]"));
+    CHECK(!IsBarLine(L"[ASSETS-CA] AC prix=49.70"));
+    CHECK(!IsBarLine(L"[Stop] at 23:51"));
+    CHECK(!IsBarLine(L"[: x]"));
     CHECK(!IsLogoutLine(L"Login 0 CA-Bourse.."));
 }
 

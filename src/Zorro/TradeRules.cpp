@@ -145,6 +145,15 @@ bool IsLogoutLine(const std::wstring& line)
     return StartsWith(ToLower(Trim(line)), L"logout");
 }
 
+bool IsBarLine(const std::wstring& line)
+{
+    const std::wstring t = Trim(line);
+    if (t.size() < 3 || t[0] != L'[') return false;
+    size_t i = 1;
+    while (i < t.size() && t[i] >= L'0' && t[i] <= L'9') ++i;
+    return i > 1 && i < t.size() && t[i] == L':';
+}
+
 std::vector<std::wstring> TradeLinesToShow(const std::vector<std::wstring>& lines, const std::vector<std::wstring>& tolerated)
 {
     std::vector<std::wstring> shown;

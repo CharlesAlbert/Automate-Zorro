@@ -132,10 +132,15 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
    (« Stop trading? ») et la présence des deux boutons IDYES et IDNO ; la réponse vise
    l'identifiant IDYES, jamais le libellé (« Oui »/« Yes » dépend de la langue de Windows).
    Tout écart : aucune réponse, échec.
-4. **Fin naturelle** : sans `[Stop]` ni dialogue ; dernières lignes du script, puis
+4. **Première barre** : après la ligne `Trade:`, Zorro attend la première barre avant d'exécuter
+   le script (1 à 2 minutes observées ; jusqu'à BarPeriod), puis écrit `[1: <date>] (<prix>)`.
+   `-trade` ne l'attend pas : son succès précise « première barre traitée » ou « en attente de la
+   première barre ». Avec un suivi de 180 s, la session de vérification s'est terminée d'elle-même
+   pendant le suivi (97 s).
+5. **Fin naturelle** : sans `[Stop]` ni dialogue ; dernières lignes du script, puis
    `Logout.. ok`. `-trade` doit accepter une session qui se termine d'elle-même pendant le
    suivi (« session terminée d'elle-même »), sauf erreur ; `-stop` répond alors « rien à faire ».
-5. **Journal** : en Trade, Zorro écrit `Log\<script>_demo.log` (type de compte dans le nom) ;
+6. **Journal** : en Trade, Zorro écrit `Log\<script>_demo.log` (type de compte dans le nom) ;
    il contient la liste des actifs : jamais commité. Ce journal (`_demo.log`, et
    vraisemblablement `_real.log`) appartient au script au sens de `-archive` : **une archive
    de session Trade le contient**, avec ce qu'il renferme (actifs, prix, et éventuellement des
