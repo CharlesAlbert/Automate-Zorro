@@ -1863,7 +1863,8 @@ void RegisterZorroActions(Registry& r)
         s.details =
             L"    Double clé : Zorro doit afficher exactement ce script et ce broker. Droit : sections\n"
             L"    [Trade] du .ini (restreint par -trade-limit), confronté au type de compte (liste\n"
-            L"    Account ; type incertain = réel). Relecture juste avant le clic.\n"
+            L"    Account ; type incertain = réel ; Demo = réel pour un broker de DemoNonFiable).\n"
+            L"    Relecture juste avant le clic.\n"
             L"    Suivi du démarrage (60 s par défaut) puis Zorro continue seul. Aucun dialogue n'est\n"
             L"    répondu ; une erreur fait échouer -trade sans rien arrêter. Messages : nombre seul,\n"
             L"    plus les erreurs et la ligne « Trade: ». Un seul -trade par exécution, jamais dans\n"
@@ -1877,6 +1878,11 @@ void RegisterZorroActions(Registry& r)
             TradeDecision d = c.config.EvaluateTrade(Trim(a[0]), Trim(a[1]), limit);
             if (c.dryRun) c.log.Info(L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason);
             if (d.right == TradeRight::None) return L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason + L".";
+            // Trade=Demo ne peut jamais suffire pour un broker de DemoNonFiable : refus d'avance.
+            if (d.right == TradeRight::Demo && c.config.IsDemoUnreliable(a[1]))
+                return L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason + L", mais le broker " + Trim(a[1]) +
+                       L" figure dans DemoNonFiable (ligne " + std::to_wstring(c.config.demoUnreliableLine) +
+                       L") : son compte Demo est traité comme réel, Trade=Real nécessaire.";
             return std::nullopt;
         };
         s.run = [](Context& c, const Args& a) { return Trade(c, a); };

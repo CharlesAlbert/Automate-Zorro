@@ -9,7 +9,7 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.12. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
+> **État : 2.0.0-alpha.13. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
 > (rapport complet), `-archive`, `-action`, `-sweep`, `-expect`, `-wait-idle`, `-account`,
 > `-launch` et `-status fichier.json` validés sur la VM ; `-trade` et `-stop` à valider.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
@@ -107,6 +107,8 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.13** : clé `DemoNonFiable` (compte Demo traité comme réel pour les brokers
+  listés, comme CA-Bourse).
 - **2.0.0-alpha.12** : `-stop fermer` refusé (Zorro 3.11 ne propose pas de fermer les trades au
   Stop) ; script d'essai `AZ_Phantom` (trade fantôme) ; le compte Demo n'est pas une protection.
 - **2.0.0-alpha.11** : `-trade` (double clé, droit `[Trade]`, suivi du démarrage, aucun

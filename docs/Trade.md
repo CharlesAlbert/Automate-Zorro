@@ -135,6 +135,9 @@ Conséquences :
 - AutomateZorro reste indépendant du broker et ne lit pas la configuration du plugin.
 - Pour un essai sans risque, le script ne doit passer aucun ordre, ou seulement des trades
   fantômes, et le plugin doit refuser les ordres.
+- **Clé `DemoNonFiable`** (2.0.0-alpha.13, décision du demandeur) : dans `[AutomateZorro]`,
+  `DemoNonFiable=CA-Bourse` fait traiter le compte Demo de ces brokers comme réel ; seul
+  `Trade=Real` autorise alors `-trade` (voir `docs/Configuration.md`).
 
 ## Dialogue au Stop avec des trades ouverts
 
