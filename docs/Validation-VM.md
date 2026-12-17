@@ -626,3 +626,45 @@ Précautions : Zorro au repos, Account sur Demo. Noter d'abord les brokers de la
 
 À la souris : changer de broker modifie le contenu de la liste Broker et **absolument rien
 d'autre** (aucun message, Account et Script inchangés, aucun dialogue).
+
+### Résultat de l'essai de -broker par l'outil (17/12/2026, version 2.0.0-alpha.14)
+
+`-broker Offline` : changement, puis observation de 3 s : Account « Demo » et Script inchangés,
+aucun dialogue, aucun message. Retour sur `CA-Bourse`, puis « déjà sur CA-Bourse : rien à
+faire ». `-broker CA-Bours` : échec avec la suggestion « CA-Bourse », rien modifié.
+
+## Essai de -trade et -stop, étape 2b : VRAI ordre en attente (décision du demandeur, 17/12/2026)
+
+**Cet essai passe un vrai ordre à la banque.** But : voir si Zorro demande de fermer les trades
+au Stop quand un vrai trade est en attente (il ne l'a pas demandé pour un trade fantôme).
+
+Préparation :
+1. **En séance** (9 h 05 – 17 h 25, heure de Paris, lundi-vendredi).
+2. `tools/Zorro/AZ_Ordre.cpp` : passer `ESSAI_AUTORISE` à 1 **localement**, compiler en DLL dans
+   `Strategy`. Ne jamais commiter cette modification.
+3. `CA-Zorro.ini` : passer `AllowOrderPlacement` à 1 **pour cet essai seulement**. Recopier la ligne
+   dans le compte rendu.
+4. `AutomateZorro.ini` : ajouter une section pour ce script seul (`DemoNonFiable=CA-Bourse` exige
+   `Real`) :
+
+   ```ini
+   [Trade]
+   Trade=Real
+   Script=AZ_Ordre
+   Broker=CA-Bourse
+   ```
+
+Déroulement, **à la souris** :
+1. Sélectionner `AZ_Ordre`, cliquer Trade. Attendu : « [AZ_Ordre] ACHAT LIMITE 10 x FR0013227113
+   a … », puis « ordre en attente (non execute) ». Si « !!! ORDRE EXECUTE » : ne plus rien lancer,
+   décider de la suite (position réelle de 10 SOI).
+2. **Sur le site de la banque** : l'ordre d'achat limité apparaît, en attente.
+3. Cliquer Stop. **Capture de chaque dialogue** (titre, texte, boutons). À une question sur la
+   fermeture des trades, répondre **Oui** (le pilote annule l'ordre à la banque) ; à « Stop
+   trading? », Oui. Noter les messages de Zorro jusqu'à `Logout`.
+4. **Sur le site** : vérifier que l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
+
+Fin d'essai, dans tous les cas :
+- `AllowOrderPlacement=0` dans `CA-Zorro.ini` ;
+- retirer la section `[Trade]` d'`AZ_Ordre` ;
+- remettre `ESSAI_AUTORISE` à 0 (ou supprimer la DLL d'`AZ_Ordre` de `Strategy`).
