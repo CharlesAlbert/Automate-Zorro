@@ -650,7 +650,12 @@ Préparation :
    dans le compte rendu.
 
 Ce qu'en dit le développeur du pilote CA-Bourse (17/12/2026) :
-- l'ordre part sur le **compte principal** (celui du login), **au comptant** (CPT) pour un CTO ;
+- sans choix, l'ordre partirait sur le compte principal (celui du login). `AZ_Ordre` choisit le
+  compte **CTO_CA** (choix du demandeur) et le règlement **au comptant** (CPT) par deux commandes du
+  pilote, à l'ouverture du script ; refusées, le script quitte sans ordre. L'annulation au Stop se
+  fait sur le compte où l'ordre a été passé ;
+- si un fichier `History\AssetsCTO_CA.csv` ou un `ListeActifs=` dans `[CA_COMPTE_CTO_CA]` existe,
+  SOI doit y figurer (sinon refus local, rien envoyé) ;
 - la banque le reçoit avec une validité **« jour » (GFD)**, même en GTC dans Zorro : non annulé,
   il **tombe le soir** ; risque résiduel : exécution si SOI perd environ 20 % dans la journée ;
 - le pilote envoie **toujours** une validité jour (GFD) : TR_GTC ne change que son comportement
@@ -667,6 +672,8 @@ Ce qu'en dit le développeur du pilote CA-Bourse (17/12/2026) :
 Déroulement, **à la souris** :
 1. Sélectionner `AZ_Ordre`, cliquer Trade. Attendu : « [AZ_Ordre] ACHAT LIMITE 10 x FR0013227113
    a … », puis une ligne sur l'état de l'ordre.
+   Attendu aussi, au démarrage : « compte des ordres CTO_CA, reglement CPT : acceptes par le
+   pilote ». Sinon le script quitte sans ordre.
    Noter dans le compte rendu la ligne « etat Zorro du trade : TradeIsPending=… TradeIsOpen=… » et
    le **chemin réel du témoin** `AZ_Ordre.envoye` (attendu dans `<Zorro>\Data`, non vérifié).
 2. **Sur le site de la banque**, avant tout autre geste : l'ordre d'achat limité apparaît.
@@ -678,8 +685,10 @@ Déroulement, **à la souris** :
    question sur la fermeture des trades, répondre **Oui** (le pilote annule l'ordre à la banque) ;
    à « Stop trading? », Oui. Noter les messages de Zorro jusqu'à `Logout`.
 4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
-5. Relever `Plugin64\CA-Zorro-Ordres.log` (lignes `CA_ORDER_PLACED … type=GTC`, puis
-   `CA_EXIT_PENDING_CANCELLED` s'il y a eu fermeture). Ne pas le commiter.
+5. Relever `Plugin64\CA-Zorro-Ordres.log` : `CA_ORDER_ACCOUNT name=CTO_CA`,
+   `CA_SETTLEMENT_OVERRIDE CPT`, `CA_ASSET_COMPTANT … compte=CTO_CA reglement=CPT comptant=1`,
+   `CA_ORDER_PLACED … reglement=CPT … type=GTC`, puis `CA_EXIT_PENDING_CANCELLED` s'il y a eu
+   fermeture. Ne pas le commiter.
 
 Fin d'essai, dans tous les cas :
 - **supprimer la DLL d'`AZ_Ordre` de `Strategy` (obligatoire)** : la DLL compilée avec la valeur 1
