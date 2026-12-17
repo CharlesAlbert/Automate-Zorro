@@ -773,21 +773,27 @@ Avec `AZ_Phantom` en Trade (étape 2a, aucun ordre) :
    Broker=CA-Bourse
    ```
 
-   Contrôle sans effet : `AutomateZorro.exe -dry-run -stop fermer` → code 0.
+   Contrôle sans effet : `AutomateZorro.exe -dry-run -stop fermer, 120` → code 0.
 
 ### Déroulement
 
-1. Lancer `AZ_Ordre` en Trade, à la souris comme en 2b (ou `-trade AZ_Ordre, CA-Bourse`). Attendu :
+**Règle d'arrêt** : au premier écart (message, dialogue ou trace inattendu), on n'improvise pas et on
+ne relance rien : annuler l'ordre sur le site si besoin, puis fin d'essai complète.
+
+1. Lancer `AZ_Ordre` en Trade **à la souris**, comme en 2b (pas `-trade` : seul `-stop fermer` est à
+   valider). Attendu :
    « compte des ordres CTO_CA, reglement CPT : acceptes par le pilote », puis « ACHAT LIMITE 10 x
    FR0013227113 a … » et la ligne « etat Zorro du trade … ».
 2. **Sur le site** : l'ordre d'achat limité est **en attente** sur CTO_CA.
    **Exécuté** : ne rien lancer ; le demandeur décide (un Oui vendrait les 10 SOI).
-3. `AutomateZorro.exe -stop fermer`. Attendu dans la console et le journal :
+3. `AutomateZorro.exe -stop fermer, 120` (délai porté à 120 s : le Stop inclut l'annulation chez le
+   broker). Attendu dans la console et le journal :
    « Dialogue « Close open trades? » : réponse Oui (IDYES), fermeture demandée à Zorro. »,
    « Dialogue « Stop trading? » : réponse Oui (IDYES). », puis un succès « session Trade arrêtée …
    fermeture des trades demandée à Zorro (Oui à « Close open trades? ») : vérifier chez le broker ».
-   Tout autre dialogue : l'outil ne répond pas (échec) : capture, puis réponse à la souris (Oui à
-   la fermeture d'un ordre **en attente**).
+   Si l'outil échoue alors que le dialogue est **exactement** « Close open trades? » : le noter
+   (défaut de l'outil), puis répondre Oui à la souris si l'ordre est **en attente**. **Tout autre
+   dialogue** : capture, **aucune réponse**, le demandeur décide.
 4. **Sur le site** : l'ordre est **« Annulé »**. Sinon, l'annuler à la main.
 5. Relever dans `Plugin64\CA-Zorro-Ordres.log` (écrit même avec `Trace=0`), pour le développeur du
    pilote :
