@@ -107,6 +107,7 @@ DLLFUNC void run()
 	}
 	// TradeIsPending vise d'abord les entrées gérées par Zorro : pour un ordre limité transmis au
 	// broker, son sens reste à confirmer. Sans lui, on n'affirme rien : vérification sur le site.
+	printf("\n[AZ_Ordre] etat Zorro du trade : TradeIsPending=%d TradeIsOpen=%d", TradeIsPending ? 1 : 0, TradeIsOpen ? 1 : 0);
 	if (TradeIsPending)
 		printf("\n[AZ_Ordre] ordre en attente selon Zorro : VERIFIER SUR LE SITE qu'il n'est pas execute.");
 	else

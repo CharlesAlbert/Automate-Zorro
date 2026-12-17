@@ -653,6 +653,9 @@ Ce qu'en dit le développeur du pilote CA-Bourse (17/12/2026) :
 - l'ordre part sur le **compte principal** (celui du login), **au comptant** (CPT) pour un CTO ;
 - la banque le reçoit avec une validité **« jour » (GFD)**, même en GTC dans Zorro : non annulé,
   il **tombe le soir** ; risque résiduel : exécution si SOI perd environ 20 % dans la journée ;
+- le pilote envoie **toujours** une validité jour (GFD) : TR_GTC ne change que son comportement
+  vis-à-vis de Zorro (identifiant rendu tout de suite, trade en attente) ; −20 % : aucun rejet
+  constaté lors de ses recettes ; si la banque refusait l'écart, rapprocher à −10 % ;
 - un premier refus « cours incohérent » est normal : le pilote apprend le pas de cotation et
   refait **un** envoi calé au pas inférieur ;
 - à la fermeture d'un trade dont l'ordre n'est pas exécuté, le pilote **annule** l'ordre à la
@@ -662,6 +665,8 @@ Ce qu'en dit le développeur du pilote CA-Bourse (17/12/2026) :
 Déroulement, **à la souris** :
 1. Sélectionner `AZ_Ordre`, cliquer Trade. Attendu : « [AZ_Ordre] ACHAT LIMITE 10 x FR0013227113
    a … », puis une ligne sur l'état de l'ordre.
+   Noter dans le compte rendu la ligne « etat Zorro du trade : TradeIsPending=… TradeIsOpen=… » et
+   le **chemin réel du témoin** `AZ_Ordre.envoye` (attendu dans `<Zorro>\Data`, non vérifié).
 2. **Sur le site de la banque**, avant tout autre geste : l'ordre d'achat limité apparaît.
    - **En attente (non exécuté)** : passer à l'étape 3.
    - **Exécuté** (position réelle de 10 SOI) : **ne pas cliquer Stop**. Un Oui à une question de
