@@ -760,8 +760,9 @@ Avec `AZ_Phantom` en Trade (étape 2a, aucun ordre) :
    **trace IT_FINANCE** du pilote (fichier de `TraceFile` dans `CA-Zorro.ini`, `CA-Zorro-ITF.log` par
    défaut, en pratique à côté de Zorro ; **pas** dans `CA-Zorro-Ordres.log`), prouve que c'est la DLL
    de la PR. Elle n'est écrite qu'avec `[IT_FINANCE] Trace=1` (ou plus) : le passer à 1 pour l'essai
-   si besoin, en notant sa valeur d'origine. **Pas de ligne `BUILD`, ou `commit=44a0553+`**
-   (compilée avec des fichiers modifiés) : **arrêt, pas d'ordre**.
+   si besoin, en notant sa valeur d'origine. Seul `commit=44a0553` **sans suffixe** est accepté.
+   **Pas de ligne `BUILD`, ou `commit=44a0553+modifie`** (compilée avec des fichiers modifiés) **ou
+   tout autre suffixe** : **arrêt, pas d'ordre**.
 5. **En séance** (9 h 05 – 17 h 25, heure de Paris, lundi-vendredi), **bourse ouverte ce jour-là**.
 6. `AZ_Ordre` : supprimer le témoin `Data\AZ_Ordre.envoye` (la décision de 2c l'autorise), garder
    une copie ailleurs si voulu ; vérifier que `Data\AZ_Ordre.trd` n'existe pas ; passer
