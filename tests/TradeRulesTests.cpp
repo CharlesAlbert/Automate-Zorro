@@ -195,7 +195,7 @@ TEST(Trade_ArchiveHorsDepotGit)
     // Dossier dans le dépôt, existant ou non : refusé.
     CHECK(GitRepositoryContaining(base / "depot" / "Archives").has_value());
     CHECK(GitRepositoryContaining(base / "depot" / "Archives" / "pas-encore-cree").has_value());
-    CHECK(GitRepositoryContaining(base / "depot") == (base / "depot").lexically_normal());
+    CHECK(GitRepositoryContaining(base / "depot") == std::filesystem::weakly_canonical(base / "depot"));
     // .git sous forme de fichier (sous-module, worktree) : aussi un dépôt.
     fs::create_directories(base / "wt" / "x");
     std::ofstream(base / "wt" / ".git") << "gitdir: ailleurs\n";
