@@ -1,8 +1,7 @@
 # Spécification de -trade et -stop
 
-> Statut : **spécification**, décisions du demandeur du 16/12/2026. Rien n'est encore
-> implémenté. Quelques points dépendent d'observations à faire sur la VM (section
-> « Observations sur la VM »).
+> Statut : **spécification complète**, décisions du demandeur des 16 et 17/12/2026, observations
+> sur la VM du 17/12/2026. Rien n'est encore implémenté.
 
 ## Principe
 
@@ -64,7 +63,8 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 - `-stop` n'agit que sur une **session Trade** (bouton Trade hors repos). Un Test ou un Train
   en cours est refusé : le libellé « Stop » du bouton Test ne signale pas une session Trade.
 - Sans session Trade en cours : « rien à faire ».
-- Droit nécessaire pour `fermer` : **en attente de décision** (point A ci-dessous).
+- Droit nécessaire : aucun pour `garder` ; pour `fermer`, le droit `[Trade]` de `-trade`
+  (décision A).
 
 ## Combinaisons (décision 4 : proposition retenue)
 
@@ -81,16 +81,18 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 - `-results` : aucune ligne pour `-trade` (pas de rapport de performance à ce stade) ; aucune
   ligne de type « Simulated account » ne va dans le CSV.
 
-## En attente de décision du demandeur
+## Décisions complémentaires (17/12/2026)
 
-- **A. Droit pour `-stop fermer`** : fermer envoie de vrais ordres de clôture. Proposition :
-  `-stop garder` toujours permis (il réduit le risque) ; `-stop fermer` exige le même droit
-  `[Trade]` que `-trade`, sur le script, le broker et le compte relus.
-- **B. Messages de Zorro pendant `-trade`** : les messages de connexion peuvent contenir le
-  numéro de compte ou le solde. Faut-il les recopier dans la console et le journal, comme pour
-  `-test`/`-train`, ou seulement leur nombre ?
-- **C. `-trade` dans un scénario** : proposition, `-trade` réservé à la ligne de commande
-  (comme `-config`), pour que la double clé reste visible.
+- **A. Droit pour `-stop`** : `-stop garder` est toujours permis (il réduit le risque) ;
+  `-stop fermer` exige le même droit `[Trade]` que `-trade`, calculé sur le script, le broker
+  et le type de compte relus juste avant le clic.
+- **B. Messages de Zorro pendant `-trade` et `-stop`** : seul leur **nombre** est écrit dans la
+  console et le journal, plus les lignes d'erreur (`Error …`) et la ligne `Trade: …` de
+  démarrage. Les autres lignes (connexion, solde, numéro de compte éventuel) ne sont jamais
+  recopiées.
+- **C. `-trade` dans un scénario** : **autorisé**. Les règles d'analyse s'appliquent après le
+  développement du scénario (un seul `-trade`, pas dans un balayage, rien qui modifie Zorro
+  après). Le journal indique le fichier et la ligne du scénario d'où vient le `-trade`.
 
 ## Validation progressive (décision 6)
 
@@ -138,3 +140,6 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
 | Combinaisons | Pas dans un balayage, un seul -trade, rien qui modifie Zorro après |
 | -archive avec -trade | Permis |
 | Validation | Demo sans ordre, Demo avec ordres, réel sur décision explicite |
+| Droit pour -stop fermer (17/12) | Même droit [Trade] que -trade ; -stop garder toujours permis |
+| Messages pendant -trade (17/12) | Nombre seulement, plus les erreurs et la ligne `Trade:` |
+| -trade dans un scénario (17/12) | Autorisé |
