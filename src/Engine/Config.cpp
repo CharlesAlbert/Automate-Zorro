@@ -110,6 +110,11 @@ void ParseGeneral(const IniSection& s, Configuration& c)
             auto items = SplitList(e.value);
             if (!items) { err(L"ActionsAutorisees : liste vide ou élément vide (ex. History, Download)."); continue; }
             c.options[L"allowed-actions"] = { Join(*items, L","), e.line };
+        } else if (key == L"demononfiable") {
+            auto items = SplitList(e.value);
+            if (!items) { err(L"DemoNonFiable : liste vide ou élément vide (ex. CA-Bourse). Pour aucun, supprimer la clé."); continue; }
+            c.demoUnreliableBrokers = *items;
+            c.demoUnreliableLine = e.line;
         } else if (key == L"logdir") {
             if (e.value.empty()) { err(L"LogDir : valeur vide."); continue; }
             c.options[L"log-dir"] = { e.value, e.line };
@@ -117,7 +122,7 @@ void ParseGeneral(const IniSection& s, Configuration& c)
             if (e.value.empty()) { err(L"Process : valeur vide."); continue; }
             c.options[L"process"] = { e.value, e.line };
         } else {
-            err(L"Clé '" + e.key + L"' inconnue dans [AutomateZorro] (OnError, Timeout, RunTimeout, ErreursTolerees, ActionsAutorisees, LogDir, Process).");
+            err(L"Clé '" + e.key + L"' inconnue dans [AutomateZorro] (OnError, Timeout, RunTimeout, ErreursTolerees, ActionsAutorisees, DemoNonFiable, LogDir, Process).");
         }
     }
 }
@@ -308,9 +313,23 @@ OrderDecision Configuration::EvaluateOrder(const std::wstring& script, const std
     TradeDecision t = EvaluateTrade(script, broker, limit);
     OrderDecision o;
     o.right = t.right;
+    std::wstring account = std::wstring(L" ; compte ") + ToString(kind);
+    if (kind == AccountKind::Demo && IsDemoUnreliable(broker)) {
+        kind = AccountKind::Real;
+        account += L" traité comme réel (broker " + Trim(broker) + L" dans DemoNonFiable, ligne " +
+                   std::to_wstring(demoUnreliableLine) + L")";
+    }
     o.allowed = RightPermits(t.right, kind);
-    o.reason = t.reason + L" ; compte " + ToString(kind) + (o.allowed ? L" : ordre autorisé" : L" : ordre refusé");
+    o.reason = t.reason + account + (o.allowed ? L" : ordre autorisé" : L" : ordre refusé");
     return o;
+}
+
+bool Configuration::IsDemoUnreliable(const std::wstring& broker) const
+{
+    const std::wstring b = Trim(broker);
+    if (b.empty()) return false;
+    return std::any_of(demoUnreliableBrokers.begin(), demoUnreliableBrokers.end(),
+                       [&](const std::wstring& x) { return IEquals(Trim(x), b); });
 }
 
 } // namespace az

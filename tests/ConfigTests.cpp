@@ -344,6 +344,30 @@ TEST(Exigence2_CompteIndetermineTraiteCommeReal)
     CHECK(!r.EvaluateOrder(L"S", L"B", AccountKind::Real, TradeRight::Demo).allowed); // -trade-limit
 }
 
+TEST(DemoNonFiable_DemoTraiteCommeReel)
+{
+    // Décision du 17/12/2026 : le pilote CA-Bourse ignore le type de compte (Demo = compte réel).
+    auto c = Cfg("[AutomateZorro]\nDemoNonFiable = ca-bourse , Autre\n[Trade]\nTrade=Demo\n");
+    CHECK(c.valid());
+    CHECK(c.IsDemoUnreliable(L" CA-Bourse "));
+    CHECK(!c.IsDemoUnreliable(L"CA-Bours"));      // pas de correspondance partielle
+    CHECK(!c.IsDemoUnreliable(L""));
+    auto d = c.EvaluateOrder(L"S", L"CA-Bourse", AccountKind::Demo);
+    CHECK(!d.allowed);
+    CHECK(d.reason.find(L"DemoNonFiable") != std::wstring::npos);
+    CHECK(c.EvaluateOrder(L"S", L"ITF", AccountKind::Demo).allowed);  // autre broker : inchangé
+    auto r = Cfg("[AutomateZorro]\nDemoNonFiable=CA-Bourse\n[Trade]\nTrade=Real\n");
+    CHECK(r.EvaluateOrder(L"S", L"CA-Bourse", AccountKind::Demo).allowed);  // Real couvre
+    CHECK(!r.EvaluateOrder(L"S", L"CA-Bourse", AccountKind::Demo, TradeRight::Demo).allowed); // -trade-limit demo
+    // Sans la clé : comportement d'avant.
+    CHECK(Cfg("[Trade]\nTrade=Demo\n").EvaluateOrder(L"S", L"CA-Bourse", AccountKind::Demo).allowed);
+    // Liste vide ou élément vide : fichier invalide, aucun droit.
+    for (const char* text : { "[AutomateZorro]\nDemoNonFiable=\n", "[AutomateZorro]\nDemoNonFiable=A,,B\n" }) {
+        auto bad = Cfg(text);
+        CHECK(!bad.valid());
+    }
+}
+
 TEST(Exigence3_CasseEspacesSansJoker)
 {
     auto c = Cfg("[Trade]\nTrade=Real\nScript= CA_Screener_SRD_Rejeu ,  CA_Swing_SRD  \n");

@@ -120,6 +120,14 @@ jobs:
           Run 0 '-dry-run -trade Essai, CA-Bourse -wait 0 -stop garder' 'Trade=Demo'
           Run 3 '-dry-run -trade Autre, CA-Bourse' 'aucune section [Trade]'
           Run 3 '-dry-run -trade-limit non -trade Essai, CA-Bourse' 'restreint'
+          # DemoNonFiable : compte Demo traité comme réel, Trade=Demo refusé d'avance ; Trade=Real passe.
+          Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[AutomateZorro]`r`nDemoNonFiable=CA-Bourse`r`n[Trade]`r`nTrade=Demo`r`nScript=Essai"
+          Run 3 '-dry-run -trade Essai, CA-Bourse' 'DemoNonFiable'
+          Run 0 '-dry-run -trade Essai, ITF' 'Trade=Demo'
+          Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[AutomateZorro]`r`nDemoNonFiable=CA-Bourse`r`n[Trade]`r`nTrade=Real`r`nScript=Essai"
+          Run 0 '-dry-run -trade Essai, CA-Bourse' 'Trade=Real'
+          Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[AutomateZorro]`r`nDemoNonFiable="
+          Run 5 '-version' ''
           # Fichier invalide : rien n'est exécuté.
           Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[Trade]`r`nTrade=Peut-etre"
           Run 5 '-version' ''

@@ -44,6 +44,7 @@
 | `RunTimeout` | secondes (défaut 600) : délai de `-test`/`-train` sans paramètre | paramètre de `-test`/`-train` |
 | `ErreursTolerees` | codes d'erreur Zorro séparés par des virgules (ex. `047`) ; défaut : aucun | — |
 | `ActionsAutorisees` | éléments de la liste Action que `-action` peut lancer (ex. `History, Download`) ; défaut : aucun | — |
+| `DemoNonFiable` | brokers dont le compte Demo n'est pas fiable (ex. `CA-Bourse`) : leur compte Demo est **traité comme réel** ; défaut : aucun | — |
 | `LogDir` | répertoire | `-log-dir` |
 | `Process` | nom du processus Zorro | `-process` |
 
@@ -79,6 +80,12 @@ demandeur du 16/12/2026).
 - **Le type de compte n'est pas une protection technique :** Zorro transmet seulement Demo/Real au
   plugin, qui peut l'ignorer. Le pilote CA-Bourse l'ignore et se connecte au compte réel même en
   Demo ; seul son réglage `AllowOrderPlacement` empêche les ordres. Voir `docs/Trade.md`.
+- **`DemoNonFiable`** (section `[AutomateZorro]`, décision du demandeur du 17/12/2026) : pour les
+  brokers listés, un compte `Demo` est **traité comme réel**. `Trade=Demo` ne suffit donc jamais
+  pour eux : seul `Trade=Real` autorise un `-trade`, choix conscient. Avec `Trade=Demo` et un
+  broker de la liste, `-trade` est refusé dès l'analyse (code 3, y compris en `-dry-run`).
+  Comparaison exacte, insensible à la casse ; liste vide ou élément vide : fichier invalide.
+  Recommandé : `DemoNonFiable=CA-Bourse`.
 - La ligne de commande ne peut que **restreindre** ce droit : `-trade-limit non|demo|real`.
   Elle ne peut jamais l'élargir. **Exception : `-config`**, qui choisit le fichier lu sans modifier
   les droits qu'il contient.

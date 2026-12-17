@@ -84,6 +84,16 @@ struct Configuration {
     std::vector<TrainRule> trainRules;
     std::vector<IniError> errors;
 
+    // Brokers dont le compte Demo n'est pas fiable (clé DemoNonFiable de [AutomateZorro]) : leur
+    // plugin ignore le type de compte et se connecte au compte réel même en Demo (cas de CA-Bourse,
+    // décision du demandeur du 17/12/2026). Pour eux, un compte Demo est traité comme réel.
+    std::vector<std::wstring> demoUnreliableBrokers;
+    int demoUnreliableLine = 0;
+
+    // Le broker figure-t-il dans DemoNonFiable ? Comparaison exacte, insensible à la casse, espaces
+    // de bord ignorés ; liste vide : aucun.
+    bool IsDemoUnreliable(const std::wstring& broker) const;
+
     bool valid() const { return errors.empty(); }
 
     // Droit pour le script et le broker lus dans Zorro juste avant l'ordre. Les sections [Trade] sont
@@ -96,7 +106,8 @@ struct Configuration {
     // [Trade] : sections dans l'ordre du fichier, la dernière qui correspond gagne, défaut Non.
     TrainDecision EvaluateTrain(const std::wstring& script) const;
 
-    // Décision finale pour un ordre : droit calculé, puis confronté au type du compte.
+    // Décision finale pour un ordre : droit calculé, puis confronté au type du compte. Un compte
+    // Demo d'un broker de DemoNonFiable est traité comme réel.
     OrderDecision EvaluateOrder(const std::wstring& script, const std::wstring& broker,
                                 AccountKind kind, TradeRight limit = TradeRight::Real) const;
 };
