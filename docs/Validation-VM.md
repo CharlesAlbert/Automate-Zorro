@@ -581,8 +581,9 @@ Précautions :
    refaite.
 
 Si le script écrit « !!! TRADE REEL OUVERT » ou « !!! LE TRADE OUVERT N'EST PAS FANTOME » :
-il s'arrête sans toucher au trade ; **arrêter l'essai, ne répondre Oui à aucune question de
-fermeture**, vérifier le compte sur le site de la banque et prévenir.
+il s'arrête sans toucher au trade ; **arrêter l'essai**. Si Zorro demande alors s'il faut fermer
+les trades, répondre **Non** (fermer enverrait un vrai ordre). Vérifier le compte sur le site de
+la banque et prévenir.
 
 Si le dialogue sur les trades n'apparaît pas pour un trade fantôme, l'étape 2b (vrai ordre en
 attente, en séance) ne se fera que sur décision explicite du demandeur.
