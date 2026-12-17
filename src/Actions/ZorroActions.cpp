@@ -1262,6 +1262,11 @@ ActionResult RunAction(Context& ctx, const Args& a)
 
 constexpr double kTradeStartTimeoutSeconds = 15.0;
 
+bool EndsWithPeriod(const std::wstring& s)
+{
+    return !s.empty() && s.back() == L'.';
+}
+
 std::optional<std::wstring> ButtonLabel(const LiveWindow& lw, int id)
 {
     auto it = lw.byId.find(id);
@@ -1491,7 +1496,7 @@ ActionResult Trade(Context& ctx, const Args& a)
                  L" », compte " + view.account + L" (" + ToString(AccountKindFromText(view.account)) + L"), suivi " +
                  std::to_wstring(static_cast<long long>(follow)) + L" s");
     ctx.log.Info(L"    Autorisation Trade : " + check.reason);
-    if (!check.allowed) return ActionResult::Failure(L"Trade refusé : " + check.reason + L".");
+    if (!check.allowed) return ActionResult::Failure(L"Trade refusé : " + check.reason + (EndsWithPeriod(check.reason) ? L"" : L"."));
 
     const std::uintptr_t root = lw->target.mainWindow.handle;
     const unsigned long pid = lw->target.pid;
@@ -1636,7 +1641,7 @@ ActionResult Stop(Context& ctx, const Args& a)
                                                         zorro::TradeLimitFromSetting(ctx.Setting(L"trade-limit")));
     ctx.log.Info(L"    Stop (" + std::wstring(zorro::ToString(mode)) + L") : script « " + view.script + L" », broker « " + view.broker +
                  L" », compte " + view.account + L" ; " + check.reason);
-    if (!check.allowed) return ActionResult::Failure(L"-stop refusé : " + check.reason + L".");
+    if (!check.allowed) return ActionResult::Failure(L"-stop refusé : " + check.reason + (EndsWithPeriod(check.reason) ? L"" : L"."));
 
     const std::uintptr_t root = lw->target.mainWindow.handle;
     const unsigned long pid = lw->target.pid;
