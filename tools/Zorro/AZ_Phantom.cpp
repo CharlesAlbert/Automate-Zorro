@@ -49,15 +49,24 @@ DLLFUNC void run()
 
 	if (!g_ouvert) {
 		// Trade repris d'une session précédente (Zorro recharge les trades ouverts au démarrage,
-		// par exemple après « Non » à la question de fermeture) : on le garde, sans en ouvrir un autre.
+		// par exemple après « Non » à la question de fermeture). Le script ne garde qu'un trade
+		// FANTÔME : un trade réel rechargé arrête l'essai, sans y toucher (le fermer enverrait un
+		// ordre). Tout trade ouvert compte, long ou court.
+		int repris = 0;
 		for (open_trades)
-			if (TradeIsLong && TradeIsOpen) {
-				g_ouvert = 1;
-				printf("\n[AZ_Phantom] trade repris de la session precedente, fantome=%s : aucun nouveau trade.",
-				       (ThisTrade->flags & TR_PHANTOM) ? "oui" : "NON");
+			if (TradeIsOpen) {
+				if (!TradeIsPhantom) {
+					printf("\n[AZ_Phantom] !!! TRADE REEL OUVERT (non fantome) : ESSAI ARRETE, trade NON touche. Prevenir.");
+					quit("AZ_Phantom : trade reel ouvert detecte, essai arrete sans y toucher.");
+					return;
+				}
+				++repris;
 			}
-		if (g_ouvert)
+		if (repris > 0) {
+			g_ouvert = 1;
+			printf("\n[AZ_Phantom] %d trade(s) fantome(s) repris de la session precedente : aucun nouveau trade.", repris);
 			return;
+		}
 		Lots = 1;
 		TRADE* t = enterLong();
 		if (!t) {
@@ -65,9 +74,16 @@ DLLFUNC void run()
 				printf("\n[AZ_Phantom] ouverture refusee par Zorro (%d essai(s)) : actif Closed ?", g_essais);
 			return;
 		}
+		ThisTrade = t;
+		if (!TradeIsPhantom) {   // ne devrait jamais arriver : ne pas sortir, une sortie enverrait un ordre
+			printf("\n[AZ_Phantom] !!! LE TRADE OUVERT N'EST PAS FANTOME : ESSAI ARRETE, trade NON touche. Prevenir.");
+			quit("AZ_Phantom : trade non fantome, essai arrete sans y toucher.");
+			return;
+		}
 		g_ouvert = 1;
-		printf("\n[AZ_Phantom] trade fantome ouvert : %s, %d lot, prix %.2f, fantome=%s",
-		       ACTIF, 1, (double)t->fEntryPrice, (t->flags & TR_PHANTOM) ? "oui" : "NON");
+		// Marché fermé, le prix d'entrée peut être nul ou ancien : sans importance pour un fantôme.
+		printf("\n[AZ_Phantom] trade fantome ouvert : %s, 1 lot, prix %.2f (sans signification marche ferme)",
+		       ACTIF, (double)t->fEntryPrice);
 		printf("\n[AZ_Phantom] garde ouvert jusqu'au Stop : noter les dialogues de Zorro au Stop.");
 	}
 }

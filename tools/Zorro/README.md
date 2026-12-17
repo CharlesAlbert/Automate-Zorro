@@ -28,3 +28,5 @@
   Stop. Il sert à observer le dialogue de Zorro sur les trades ouverts. Le compiler en DLL dans
   `Strategy` comme les autres. Garder en plus le plugin incapable de passer un ordre (pour
   CA-Bourse : `AllowOrderPlacement=0`) : **le compte Demo de Zorro n'est pas une protection**.
+  Si Zorro recharge un trade **non fantôme**, ou si le trade ouvert n'est pas fantôme, le script
+  s'arrête sans y toucher (« !!! … ») : arrêter l'essai et prévenir.
