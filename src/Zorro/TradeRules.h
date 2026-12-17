@@ -100,7 +100,7 @@ enum class TradeStartState {
     Error,               // ligne d'erreur de Zorro -> échec, rien n'est arrêté
     Dialog,              // dialogue ouvert -> échec, laissé à l'humain
     NoReaction,          // bouton jamais passé hors repos dans le délai de démarrage -> échec
-    Unknown              // bouton Trade illisible sur 2 relevés de suite -> échec, rien n'est arrêté
+    Unknown              // bouton Trade illisible trop longtemps -> échec, rien n'est arrêté
 };
 const wchar_t* ToString(TradeStartState s);
 bool IsFinal(TradeStartState s);
@@ -108,7 +108,11 @@ bool IsSuccess(TradeStartState s);
 
 class TradeStartMonitor {
 public:
-    TradeStartMonitor(double startTimeoutSeconds, double followSeconds, int stableIdlePolls = 2);
+    // Bouton illisible (Zorro qui ne répond pas, ex. pendant la connexion au broker) : jamais pris
+    // pour une fin ni un démarrage ; illisible sans interruption pendant unreadableLimitSeconds, ou
+    // encore illisible à la fin du suivi : Unknown.
+    TradeStartMonitor(double startTimeoutSeconds, double followSeconds, int stableIdlePolls = 2,
+                      double unreadableLimitSeconds = 20.0);
     TradeStartState Feed(const TradeObservation& o);
     TradeStartState State() const { return state_; }
 
@@ -116,7 +120,8 @@ private:
     double startTimeout_, follow_;
     int stablePolls_;
     int idleStreak_ = 0;
-    int unreadableStreak_ = 0;
+    double unreadableLimit_;
+    double unreadableSince_ = -1;
     bool sawBusy_ = false;
     TradeStartState state_ = TradeStartState::WaitingStart;
 };

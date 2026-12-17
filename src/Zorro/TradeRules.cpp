@@ -191,8 +191,10 @@ bool IsSuccess(TradeStartState s)
     return s == TradeStartState::Started || s == TradeStartState::EndedByItself;
 }
 
-TradeStartMonitor::TradeStartMonitor(double startTimeoutSeconds, double followSeconds, int stableIdlePolls)
-    : startTimeout_(startTimeoutSeconds), follow_(followSeconds), stablePolls_(stableIdlePolls < 1 ? 1 : stableIdlePolls)
+TradeStartMonitor::TradeStartMonitor(double startTimeoutSeconds, double followSeconds, int stableIdlePolls,
+                                     double unreadableLimitSeconds)
+    : startTimeout_(startTimeoutSeconds), follow_(followSeconds), stablePolls_(stableIdlePolls < 1 ? 1 : stableIdlePolls),
+      unreadableLimit_(unreadableLimitSeconds)
 {
 }
 
@@ -201,12 +203,13 @@ TradeStartState TradeStartMonitor::Feed(const TradeObservation& o)
     if (IsFinal(state_)) return state_;
     if (o.newDialog) return state_ = TradeStartState::Dialog;
     if (o.errorSeen) return state_ = TradeStartState::Error;
-    // Bouton illisible : jamais pris pour une fin ni pour un démarrage ; deux relevés de suite : inconnu.
+    // Bouton illisible : jamais pris pour une fin ni pour un démarrage.
     if (o.buttonUnreadable) {
-        if (++unreadableStreak_ >= 2) return state_ = TradeStartState::Unknown;
+        if (unreadableSince_ < 0) unreadableSince_ = o.elapsed;
+        if (o.elapsed - unreadableSince_ >= unreadableLimit_ || o.elapsed >= follow_) return state_ = TradeStartState::Unknown;
         return state_;
     }
-    unreadableStreak_ = 0;
+    unreadableSince_ = -1;
     if (o.tradeButtonBusy) {
         sawBusy_ = true;
         idleStreak_ = 0;

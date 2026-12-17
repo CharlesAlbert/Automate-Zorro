@@ -162,16 +162,14 @@ TEST(Trade_SuiviDuDemarrage)
     // Dialogue ou erreur : échec immédiat, même session démarrée.
     CHECK(run({ { 1, true, false, true }, { 2, true, true, true } }) == TradeStartState::Dialog);
     CHECK(run({ { 1, true, false, true }, { 2, true, false, true, true } }) == TradeStartState::Error);
-    // Bouton illisible : jamais un succès, même avec la ligne « Trade: » ; deux relevés de suite : inconnu.
-    TradeObservation u{ 2, false, false, true };
-    u.buttonUnreadable = true;
-    TradeObservation u2 = u;
-    u2.elapsed = 60;
-    CHECK(run({ { 1, true, false, true }, u, u2 }) == TradeStartState::Unknown);
-    CHECK(run({ { 1, true, false, true }, u }) == TradeStartState::Running);
-    TradeObservation u3 = u;
-    u3.elapsed = 61;
-    CHECK(run({ { 1, true, false, true }, u, { 30, true, false, true }, u3, { 62, true, false, true } }) == TradeStartState::Started);
+    // Bouton illisible (Zorro qui ne répond pas pendant la connexion au broker) : jamais un succès ;
+    // toléré moins de 20 s ; au-delà, ou encore illisible à la fin du suivi : inconnu.
+    auto unreadable = [](double t) { TradeObservation u{ t, false, false, true }; u.buttonUnreadable = true; return u; };
+    CHECK(run({ { 1, true, false, true }, unreadable(2), unreadable(10), unreadable(22.5) }) == TradeStartState::Unknown);
+    CHECK(run({ unreadable(0.5), unreadable(1), unreadable(15) }) == TradeStartState::WaitingStart);
+    CHECK(run({ unreadable(0.5), unreadable(12), { 12.5, true }, { 30, true, false, true }, { 60, true, false, true } }) == TradeStartState::Started);
+    CHECK(run({ { 1, true, false, true }, unreadable(50), unreadable(60) }) == TradeStartState::Unknown);
+    CHECK(run({ { 1, true, false, true }, unreadable(2), { 3, true, false, true }, unreadable(22), { 60, true, false, true } }) == TradeStartState::Started);
     CHECK(!IsSuccess(TradeStartState::Unknown));
     // Aucune réaction.
     CHECK(run({ { 5, false }, { 15, false } }) == TradeStartState::NoReaction);

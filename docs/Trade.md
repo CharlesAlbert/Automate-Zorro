@@ -38,7 +38,9 @@ AutomateZorro.exe -trade CA_Screener_SRD_Rejeu, CA-Bourse [, secondes]
 - **Erreurs tolérées** : la clé `ErreursTolerees` du `.ini`, décidée pour `-test`/`-train`,
   s'applique aussi au suivi de `-trade` : une ligne `Error` dont le code y figure ne fait pas
   échouer `-trade`, mais reste affichée.
-- **Bouton Trade illisible** pendant le suivi sur deux relevés de suite : échec « état du bouton
+- **Bouton Trade illisible** pendant le suivi (Zorro qui ne répond pas, par exemple pendant la
+  connexion du plugin au broker) : toléré moins de 20 s ; au-delà, ou encore illisible à la fin
+  du suivi : échec « état du bouton
   Trade illisible », jamais un succès, rien n'est arrêté.
 - **Aucune réponse à un dialogue** : pendant le suivi, l'outil ne répond jamais à un dialogue
   de Zorro (confirmation de compte réel, erreur de connexion…). Un dialogue (classe `#32770`)
