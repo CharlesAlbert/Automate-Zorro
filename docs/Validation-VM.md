@@ -587,3 +587,16 @@ la banque et prévenir.
 
 Si le dialogue sur les trades n'apparaît pas pour un trade fantôme, l'étape 2b (vrai ordre en
 attente, en séance) ne se fera que sur décision explicite du demandeur.
+
+### Résultat de l'étape 2a (17/12/2026, Zorro 3.11.2, compte Demo, `AZ_Phantom`)
+
+1. Trade fantôme ouvert : `{FR0013227113::I00101} Long 1@103.60`. Au Stop, **seul « Stop
+   trading? »** (Oui / Non) ; après Oui, `[Stop]` puis `Logout.. ok`, sans fermeture du trade.
+2. Relancé : `{…} resumed - lots 1`, et « 1 trade(s) fantome(s) repris de la session precedente :
+   aucun nouveau trade ». Zorro conserve le trade fantôme d'une session à l'autre.
+3. `-select AZ_Phantom` pendant la session : refusé (liste Script désactivée par Zorro), comme
+   attendu ; `-stop garder` : « Stop trading? » répondu Oui, session arrêtée, déconnexion
+   confirmée.
+
+Le trade fantôme reste enregistré par Zorro : sans effet chez le broker. Le dialogue de fermeture
+des trades n'est pas apparu ; voir `docs/Trade.md`.

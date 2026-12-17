@@ -134,15 +134,29 @@ Conséquences :
 - Pour un essai sans risque, le script ne doit passer aucun ordre, ou seulement des trades
   fantômes, et le plugin doit refuser les ordres.
 
-## Dialogue au Stop avec des trades ouverts (manuel de Zorro, à observer)
+## Dialogue au Stop avec des trades ouverts
 
 Manuel (trading.htm, « Manually closing trades ») : au Stop, Zorro demande **d'abord** s'il faut
 fermer tous les trades, **puis** s'il faut arrêter le trading ; [Yes] ferme les trades du script.
 Si un trade ne peut pas être fermé (marché fermé, pas de connexion), il reste ouvert. Le texte
 exact et les boutons ne sont pas donnés : ils seront observés à l'étape 2a. D'ici là, `-stop`
 ne répond à aucun dialogue autre que « Stop trading? » (échec, dialogue laissé à l'humain).
-Correspondance prévue, après observation : `fermer` → Oui à la première question, `garder` → Non,
-puis Oui à « Stop trading? ».
+Correspondance prévue, si ce dialogue apparaît : `fermer` → Oui à la première question, `garder`
+→ Non, puis Oui à « Stop trading? ».
+
+**Observé à l'étape 2a (17/12/2026, Zorro 3.11.2, `AZ_Phantom`, trade fantôme ouvert)** :
+- Zorro écrit `{<actif>::I00101} Long 1@103.60 at 03:07:00` (accolades : trade fantôme).
+- Au Stop, **seul « Stop trading? » est posé** ; après Oui : `[Stop] at hh:mm`, puis
+  `Logout.. ok`, **sans fermeture** du trade (aucune ligne `[Exit …]`).
+- Relancé, Zorro **reprend** le trade fantôme : `{<actif>::I00101} resumed - lots 1`. Un trade
+  fantôme ouvert reste donc d'une session à l'autre, jusqu'à ce que le script le ferme.
+- `-stop garder` par AutomateZorro, trade fantôme ouvert : « Stop trading? » répondu Oui, session
+  arrêtée, déconnexion confirmée.
+
+Deux explications restent possibles : Zorro ne pose pas la question pour un trade fantôme, ou
+Zorro 3.11 ne la pose plus du tout. Seul un vrai trade (étape 2b, ordre réel, sur décision
+explicite du demandeur) permettrait de trancher. Conséquence actuelle : `-stop fermer` ne ferme
+rien de plus que `-stop garder` ; la fermeture des trades reste l'affaire du script ou de l'humain.
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 

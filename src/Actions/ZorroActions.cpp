@@ -482,8 +482,8 @@ const win::WindowInfo* Usable(const LiveWindow& lw, int controlId, const std::ws
         failure = ActionResult::Failure(name + L" (ID " + std::to_wstring(controlId) + L") introuvable dans la fenêtre Zorro.");
         return nullptr;
     }
-    if (!it->second.visible) { failure = ActionResult::Failure(name + L" est invisible : modification refusée."); return nullptr; }
-    if (!it->second.enabled) { failure = ActionResult::Failure(name + L" est inactif : modification refusée."); return nullptr; }
+    if (!it->second.visible) { failure = ActionResult::Failure(name + L" : contrôle invisible, modification refusée."); return nullptr; }
+    if (!it->second.enabled) { failure = ActionResult::Failure(name + L" : contrôle inactif, modification refusée."); return nullptr; }
     return &it->second;
 }
 
