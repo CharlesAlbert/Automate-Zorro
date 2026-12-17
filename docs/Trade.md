@@ -1,7 +1,9 @@
 # Spécification de -trade et -stop
 
-> Statut : **spécification complète**, décisions du demandeur des 16 et 17/12/2026, observations
-> sur la VM du 17/12/2026. Rien n'est encore implémenté.
+> Statut : décisions du demandeur des 16 et 17/12/2026, observations sur la VM du 17/12/2026.
+> **Implémenté en 2.0.0-alpha.11**, à valider sur la VM (étape 1 : Demo, script sans ordre).
+> Limite connue : le dialogue sur les positions ouvertes n'est pas encore observé ; `-stop`
+> n'y répond pas (échec, dialogue laissé à l'humain).
 
 ## Principe
 

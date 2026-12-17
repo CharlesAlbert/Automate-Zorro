@@ -532,3 +532,66 @@ TEST(Sweep_Erreurs)
     CHECK(h.ConsoleContains(L"trop grand"));
     CHECK(h.calls.empty());
 }
+
+// --- Session Trade : combinaisons (docs/Trade.md)
+
+namespace {
+void AddTradeFakes(Harness& h)
+{
+    CommandSpec t;
+    t.name = L"trade"; t.category = L"T"; t.syntax = L"-trade s, b"; t.minArgs = t.maxArgs = 2;
+    t.modifiesZorro = true; t.startsTrade = true;
+    t.run = [&h](Context&, const Args& a) { h.calls.push_back(L"trade " + a[0]); return ActionResult::Success(); };
+    h.reg.Add(t);
+    CommandSpec st;
+    st.name = L"stop"; st.category = L"T"; st.syntax = L"-stop m"; st.minArgs = st.maxArgs = 1;
+    st.modifiesZorro = true; st.allowedAfterTrade = true;
+    st.run = [&h](Context&, const Args& a) { h.calls.push_back(L"stop " + a[0]); return ActionResult::Success(); };
+    h.reg.Add(st);
+    CommandSpec sel;
+    sel.name = L"select"; sel.category = L"T"; sel.syntax = L"-select s"; sel.minArgs = sel.maxArgs = 1; sel.modifiesZorro = true;
+    sel.run = [&h](Context&, const Args& a) { h.calls.push_back(L"select " + a[0]); return ActionResult::Success(); };
+    h.reg.Add(sel);
+}
+} // namespace
+
+TEST(Trade_Combinaisons)
+{
+    {
+        Harness h;
+        AddSettingFakes(h);
+        AddTradeFakes(h);
+        // Avant -trade, tout est permis ; après, seulement ce qui ne modifie pas Zorro, et -stop.
+        CHECK_EQ(h.Run(L"-select S -period 60 -trade S, B -ok -wait 1 -stop garder"), ExitSuccess);
+        CHECK(h.calls == (std::vector<std::wstring>{ L"select S", L"period=60", L"trade S", L"ok", L"stop garder" }));
+    }
+    {
+        Harness h;
+        AddSettingFakes(h);
+        AddTradeFakes(h);
+        CHECK_EQ(h.Run(L"-trade S, B -select T"), ExitSyntaxError);
+        CHECK(h.ConsoleContains(L"interdit après -trade"));
+        CHECK_EQ(h.Run(L"-trade S, B -ok -select U"), ExitSyntaxError);
+        CHECK_EQ(h.Run(L"-trade S, B -stop garder -trade S, B"), ExitSyntaxError);
+        CHECK(h.ConsoleContains(L"Un seul -trade"));
+        CHECK_EQ(h.Run(L"-sweep period, 60, 240 -trade S, B -end-sweep"), ExitSyntaxError);
+        CHECK(h.ConsoleContains(L"interdit dans un balayage"));
+        CHECK(h.calls.empty());
+    }
+}
+
+TEST(Trade_DansUnScenario)
+{
+    Harness h;
+    AddTradeFakes(h);
+    ScenarioFile f("# session\n-select S\n-trade S, B\n", "trade-scenario.txt");
+    CHECK_EQ(h.Run(L"-scenario \"" + f.W() + L"\" -ok"), ExitSuccess);
+    CHECK(h.calls == (std::vector<std::wstring>{ L"select S", L"trade S", L"ok" }));
+    CHECK(h.ConsoleContains(L"Origine : ") && h.ConsoleContains(L"trade-scenario.txt ligne 3"));
+    // Les règles s'appliquent après développement du scénario.
+    Harness h2;
+    AddTradeFakes(h2);
+    ScenarioFile g("-trade S, B\n", "trade2.txt");
+    CHECK_EQ(h2.Run(L"-scenario \"" + g.W() + L"\" -select T"), ExitSyntaxError);
+    CHECK(h2.calls.empty());
+}

@@ -9,12 +9,13 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.10. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
-> (rapport complet), `-archive` et `-action` validés sur la VM ; `-sweep`, `-expect`,
-> `-wait-idle`, `-account`, `-launch` et `-status fichier.json` à valider.**
+> **État : 2.0.0-alpha.11. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
+> (rapport complet), `-archive`, `-action`, `-sweep`, `-expect`, `-wait-idle`, `-account`,
+> `-launch` et `-status fichier.json` validés sur la VM ; `-trade` et `-stop` à valider.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
 > le résultat. `-test` et `-train` cliquent sur le bouton et attendent la fin du calcul.
-> Aucune commande ne passe d'ordre : `-trade` n'existe pas.
+> `-trade` démarre une session Trade (ordres potentiellement réels) : droit `[Trade]` du `.ini`
+> obligatoire, double clé script/broker, voir [docs/Trade.md](docs/Trade.md).
 
 ## Commandes disponibles
 
@@ -41,6 +42,8 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | `-results <fichier.csv>` | Ajoute le résultat chiffré et le rapport complet de chaque calcul suivant au CSV |
 | `-archive <dossier>` | Copie les fichiers écrits par Zorro pendant chaque calcul suivant |
 | `-expect <condition>…` | Seuils sur le calcul précédent (ex. `PF>1, DD<50`) : échec sinon |
+| `-trade <script>, <broker> [, s]` | Démarre une session Trade (droit `[Trade]` du `.ini`, double clé), suit le démarrage |
+| `-stop garder\|fermer [, s]` | Arrête la session Trade ; `fermer` exige le droit `[Trade]` |
 | `-action <élément> [, s]` | Lance un élément de la liste Action (History, Download…) autorisé dans le `.ini` |
 | `-scenario <fichier>` | Insère à sa place les commandes d'un fichier texte |
 | `-sweep <réglage>, <valeurs> … -end-sweep` | Répète un bloc pour chaque valeur de period, slider1-3 ou asset |
@@ -98,12 +101,14 @@ docs/                      État de reprise, syntaxe, procédure d'essai
   tâches, WMI, journaux d'audit, fichiers .bat). La future connexion lira le mot de passe dans le
   Gestionnaire d'identification Windows (`CredReadW`) ou le demandera par une saisie masquée.
 - Les répertoires `Logs/` et `Screenshots/` sont exclus du dépôt.
-- La future commande `-trade` exigera une autorisation explicite et vérifiera le compte (spécification : docs/Trade.md).
+- `-trade` exige une autorisation explicite (`[Trade]`), une double clé script/broker, et vérifie le compte (docs/Trade.md).
 
 ## Historique
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.11** : `-trade` (double clé, droit `[Trade]`, suivi du démarrage, aucun
+  dialogue répondu) et `-stop garder|fermer` ; `activite` dans `-status fichier.json`.
 - **2.0.0-alpha.10** : balayages (`-sweep … -end-sweep`), seuils (`-expect`), `-wait-idle`,
   `-account` (démo seulement), `-launch`, état en JSON (`-status fichier.json`).
 - **2.0.0-alpha.9** : rapport complet de Zorro dans `-results` (30 colonnes) et `-archive`.

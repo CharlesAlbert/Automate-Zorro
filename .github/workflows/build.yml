@@ -82,6 +82,16 @@ jobs:
           Expect 3 '-archive "a*b"'
           Expect 3 '-action "[Autre]"'
           Expect 3 '-action History, 0'
+          Expect 3 '-trade Essai'
+          Expect 3 '-dry-run -trade Essai, CA-Bourse'
+          Expect 3 '-trade Essai, CA-Bourse, 0'
+          Expect 3 '-stop oui'
+          Expect 3 '-stop'
+          Expect 0 '-dry-run -stop garder'
+          Expect 2 '-process AucunProcessus -stop garder'
+          Expect 3 '-trade Essai, CA-Bourse -select Autre'
+          Expect 3 '-trade Essai, CA-Bourse -stop garder -trade Essai, CA-Bourse'
+          Expect 3 '-sweep period, 60, 240 -trade Essai, CA-Bourse -end-sweep'
 
       - name: Tests de fumée (configuration .ini)
         shell: pwsh
@@ -105,6 +115,10 @@ jobs:
           # Fichier valide, nommé d'après l'exécutable, lu dans le dossier courant.
           Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[AutomateZorro]`r`nProcess=Zorro64`r`n[Trade]`r`nTrade=Demo`r`nScript=Essai"
           Run 0 '-dry-run -version' 'Trade=Demo'
+          # -trade : droit connu d'avance sur les valeurs de la ligne de commande.
+          Run 0 '-dry-run -trade Essai, CA-Bourse -wait 0 -stop fermer' 'Trade=Demo'
+          Run 3 '-dry-run -trade Autre, CA-Bourse' 'aucune section [Trade]'
+          Run 3 '-dry-run -trade-limit non -trade Essai, CA-Bourse' 'restreint'
           # Fichier invalide : rien n'est exécuté.
           Set-Content -Encoding UTF8 -Path (Join-Path $dir 'AutomateZorro.ini') -Value "[Trade]`r`nTrade=Peut-etre"
           Run 5 '-version' ''

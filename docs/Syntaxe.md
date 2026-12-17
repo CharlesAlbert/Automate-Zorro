@@ -319,6 +319,54 @@ AutomateZorro.exe -launch "C:\Zorro\Zorro64\Zorro64.exe" -select CA_Swing_SRD -t
   Zorro attend peut-être une réponse).
 - Il n'y a volontairement pas de commande pour fermer Zorro.
 
+## Session Trade (-trade, -stop)
+
+> **Ordres potentiellement réels.** Spécification complète et décisions : docs/Trade.md.
+
+```bat
+AutomateZorro.exe -trade CA_AssetsCA_Verification, CA-Bourse
+AutomateZorro.exe -stop garder
+```
+
+`-trade <script>, <broker> [, secondes]` :
+
+- **Double clé** : Zorro doit afficher exactement ce script et ce broker (majuscules
+  indifférentes, sans correspondance partielle) ; sinon, refus.
+- **Droit** : sections `[Trade]` du `.ini` (docs/Configuration.md), restreint par
+  `-trade-limit`, confronté au type de compte de la liste Account (type incertain = réel). Sans
+  droit pour le script et le broker de la commande, **toute la ligne est refusée avant la
+  première action** (code 3, y compris en `-dry-run`, qui affiche le droit calculé).
+- Juste avant le clic, script, broker, actif et compte sont relus ; s'ils ont changé, refus.
+- **Suivi du démarrage** (60 s par défaut) : succès quand la ligne `Trade: <script> …` est
+  apparue et que la session tourne encore à la fin du suivi ; Zorro continue alors seul. Une
+  session terminée d'elle-même après cette ligne est aussi un succès ; terminée sans elle (script
+  qui refuse le mode Trade), un échec.
+- **Aucun dialogue n'est répondu** pendant le suivi : un dialogue, une ligne `Error`, ou un
+  compte qui change font échouer `-trade`, **sans rien arrêter**.
+- Messages de Zorro : seul leur **nombre** est écrit, plus les lignes `Error` et la ligne
+  `Trade:` (les messages de connexion peuvent contenir des informations du compte).
+- Pendant la session, le bouton Trade affiche « Stop » : Zorro est vu occupé, toute commande qui
+  le modifie (`-select`, `-test`…), même lancée par une autre exécution, est refusée.
+- **Un seul `-trade` par exécution**, jamais dans un balayage ; après lui, seules des commandes
+  qui ne modifient pas Zorro (`-status`, `-wait`, `-wait-idle`…) et `-stop`. Permis dans un
+  scénario : le journal indique alors le fichier et la ligne.
+- `-archive` est permis, mais un dossier d'archives situé dans un dépôt git est refusé. Les
+  archives d'une session Trade contiennent le journal `Log\<script>_demo.log` (ou `_real.log`) :
+  **ne jamais les commiter**. `-results` n'a pas de ligne pour `-trade`.
+
+`-stop garder|fermer [, secondes]` :
+
+- N'agit que sur une session Trade (bouton Trade sur « Stop ») ; un Test ou un Train en cours
+  est refusé ; sans session : « rien à faire ».
+- `garder` (positions laissées ouvertes) ne demande aucun droit ; `fermer` exige le droit
+  `[Trade]` de `-trade`. Le paramètre est obligatoire, sans valeur par défaut.
+- Répond **Oui** au seul dialogue « Stop trading? » (reconnu par son texte et ses boutons Oui et
+  Non, quelle que soit la langue de Windows), puis attend que le bouton revienne à « Trade »
+  (60 s par défaut) et signale la déconnexion du broker (`Logout`).
+- Tout autre dialogue, en particulier une question sur les positions ouvertes (pas encore
+  observée) : **aucune réponse**, échec, le dialogue est laissé à l'humain. `garder` et `fermer`
+  ne diffèrent donc pour l'instant que par le droit demandé.
+
 ## Liste Action (-action)
 
 Choisir un élément de la liste Action de Zorro **lance** la commande correspondante (History,

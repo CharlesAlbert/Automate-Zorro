@@ -87,6 +87,7 @@
     <ClCompile Include="PerformanceTests.cpp" />
     <ClCompile Include="ReportTests.cpp" />
     <ClCompile Include="RunRulesTests.cpp" />
+    <ClCompile Include="TradeRulesTests.cpp" />
     <ClCompile Include="TestMain.cpp" />
     <ClCompile Include="WriteRulesTests.cpp" />
     <ClCompile Include="..\src\Engine\CommandLine.cpp" />
@@ -105,6 +106,7 @@
     <ClCompile Include="..\src\Zorro\Performance.cpp" />
     <ClCompile Include="..\src\Zorro\Report.cpp" />
     <ClCompile Include="..\src\Zorro\RunRules.cpp" />
+    <ClCompile Include="..\src\Zorro\TradeRules.cpp" />
     <ClCompile Include="..\src\Zorro\WriteRules.cpp" />
   </ItemGroup>
   <ItemGroup>

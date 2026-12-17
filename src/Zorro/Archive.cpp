@@ -133,4 +133,18 @@ std::optional<std::wstring> ValidateArchivePath(const std::wstring& path)
     return std::nullopt;
 }
 
+std::optional<std::filesystem::path> GitRepositoryContaining(const std::filesystem::path& dir)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path p = fs::absolute(dir, ec);
+    if (ec) p = dir;
+    p = p.lexically_normal();
+    while (true) {
+        if (!p.empty() && fs::exists(p / L".git", ec)) return p;
+        if (!p.has_parent_path() || p.parent_path() == p) return std::nullopt;
+        p = p.parent_path();
+    }
+}
+
 } // namespace az::zorro

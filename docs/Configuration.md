@@ -2,7 +2,7 @@
 
 > Statut : version 2.0.0-alpha.2. Exigences du demandeur reçues et précisées le 16/12/2026
 > par l'intermédiaire du relecteur. La lecture du fichier et le calcul du droit de passer des ordres sont implémentés
-> et testés. **La commande `-trade` elle-même n'existe pas encore.**
+> et testés. La commande `-trade` les applique depuis la version 2.0.0-alpha.11 (docs/Trade.md).
 
 ## Emplacement et nom
 

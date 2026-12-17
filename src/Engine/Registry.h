@@ -40,6 +40,9 @@ struct CommandSpec {
     bool sensitiveArgs = false;     // les paramètres ne sont jamais journalisés
     bool modifiesZorro = false;     // agit sur l'interface Zorro (information pour -dry-run et l'aide)
     bool commandLineOnly = false;   // interdite dans un fichier de scénario (ex. -config)
+    bool startsTrade = false;       // démarre une session Trade (-trade) : une seule par exécution,
+                                    // jamais dans un balayage, rien qui modifie Zorro après
+    bool allowedAfterTrade = false; // permise après -trade bien qu'elle agisse sur Zorro (-stop)
 
     // Validation des paramètres avant toute exécution : renvoie un message d'erreur ou rien.
     std::function<std::optional<std::wstring>(const Args&)> validate;

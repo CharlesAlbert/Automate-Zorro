@@ -69,4 +69,9 @@ std::wstring ArchiveColumnValue(const ArchiveOutcome& outcome);
 // Validation du dossier de -archive.
 std::optional<std::wstring> ValidateArchivePath(const std::wstring& path);
 
+// Dépôt git contenant dir (un « .git », dossier ou fichier, trouvé en remontant depuis dir, qui
+// peut ne pas encore exister). Avec -trade, un dossier -archive dans un dépôt git est refusé :
+// les journaux du mode Trade ne doivent jamais être commités.
+std::optional<std::filesystem::path> GitRepositoryContaining(const std::filesystem::path& dir);
+
 } // namespace az::zorro
