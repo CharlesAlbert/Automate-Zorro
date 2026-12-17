@@ -703,3 +703,39 @@ Fin d'essai, dans tous les cas :
 - dans Zorro : aucun trade résiduel d'`AZ_Ordre` (fichier `.trd` du script dans `Data`), sinon il
   serait rechargé au prochain lancement ;
 - garder le témoin `Data\AZ_Ordre.envoye` tant qu'aucun nouvel essai n'est décidé.
+
+### Résultat de l'étape 2b (17/12/2026, Zorro 3.11.2, `AZ_Ordre`, pilote CA-Bourse)
+
+- Ordre d'achat limite de 10 SOI (FR0013227113) à 89,56, compte CTO_CA, règlement CPT, GTC dans
+  Zorro : transmis et **en attente** sur le site de la banque.
+- Zorro l'affiche `Long 0@89.56` ; le script relève `TradeIsPending=0 TradeIsOpen=1` : un ordre
+  limite transmis non exécuté est « ouvert » pour Zorro.
+- Au Stop (souris) : dialogue « Zorro64 », **« Close open trades? »**, Oui/Non ; Oui ; puis
+  « Stop trading? », Oui/Non ; Oui.
+- Le pilote trace l'annulation (`CA_ORDER_CANCEL … ok=1`, chemin `DO_CANCEL` de Zorro) ; sur le
+  site, l'ordre est **annulé**.
+- Témoin `Data\AZ_Ordre.envoye` écrit ; DLL d'`AZ_Ordre` supprimée de `Strategy`.
+- Restent à confirmer : ligne `AllowOrderPlacement=0` recopiée ; `Data\AZ_Ordre.trd` supprimé, Zorro
+  fermé (il contient encore le trade annulé) ; compte CTO_CA vu sur le site.
+- Conclusion (relecteur et développeur du pilote) : essai probant ; décision du demandeur : rétablir
+  `-stop fermer` (2.0.0-alpha.15).
+
+## Essai de -stop (version 2.0.0-alpha.15)
+
+Sans ordre réel (aucune session ou trade fantôme seul), à faire en premier :
+
+```bat
+AutomateZorro.exe -version
+AutomateZorro.exe -dry-run -stop fermer
+AutomateZorro.exe -dry-run -stop fermer, 0
+```
+
+Attendu : `2.0.0-alpha.15`, code 0, puis code 3 (délai invalide).
+
+Avec `AZ_Phantom` en Trade (étape 2a, aucun ordre) :
+- `-stop fermer` **sans** section `[Trade]` `Trade=Real` pour `AZ_Phantom` : refusé avant tout clic
+  (droit Real exigé, même en Demo).
+- `-stop garder` : « Stop trading? » répondu Oui ; aucune question de fermeture attendue.
+
+L'essai de `-stop fermer` par l'outil sur un **vrai ordre en attente** demande un nouvel ordre réel :
+uniquement sur décision explicite du demandeur (nouvelle étape, préparée comme 2b).

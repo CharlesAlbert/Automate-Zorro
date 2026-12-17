@@ -1744,7 +1744,8 @@ ActionResult Stop(Context& ctx, const Args& a)
 
     const auto t0 = std::chrono::steady_clock::now();
     std::set<std::uintptr_t> handled;
-    bool answered = false;
+    bool answered = false;        // « Stop trading? » : Oui envoyé
+    bool closeAsked = false;      // « Close open trades? » vu et répondu
     int idlePolls = 0;
     while (true) {
         win::SleepSeconds(kPollSeconds);
@@ -1757,10 +1758,27 @@ ActionResult Stop(Context& ctx, const Args& a)
             handled.insert(d.handle);
             std::map<int, std::uintptr_t> buttons;
             const zorro::DialogContent content = ReadDialog(d, buttons);
-            if (answered || !zorro::IsStopTradingDialog(content)) {
+            // Ordre observé (étape 2b) : « Close open trades? » puis « Stop trading? ». Chaque dialogue
+            // n'est accepté qu'une fois et dans cet ordre ; tout autre cas : aucune réponse, échec.
+            const bool isClose = !closeAsked && !answered && zorro::IsCloseTradesDialog(content);
+            const bool isStop = !answered && zorro::IsStopTradingDialog(content);
+            if (!isClose && !isStop) {
                 LogTradeMessages(ctx, LinesSince(cur, mark));
                 return ActionResult::Failure(L"dialogue inattendu de Zorro (« " + content.title + L" » : « " + Join(content.texts, L" / ") +
-                                             L" ») : aucune réponse envoyée, intervention requise dans Zorro.");
+                                             L" ») : aucune réponse envoyée, intervention requise dans Zorro." +
+                                             (closeAsked && mode == zorro::StopMode::Close
+                                                  ? L" Fermeture déjà demandée à Zorro : vérifier chez le broker."
+                                                  : L""));
+            }
+            if (isClose) {
+                const bool close = mode == zorro::StopMode::Close;
+                const int id = close ? zorro::kIdYes : zorro::kIdNo;
+                win::MessageResult r = win::PostButtonClick(d.handle, id, buttons[id]);
+                if (!r.ok) return ActionResult::Failure(L"réponse au dialogue « Close open trades? » impossible : " + win::DescribeFailure(r));
+                closeAsked = true;
+                ctx.log.Info(close ? L"    Dialogue « Close open trades? » : réponse Oui (IDYES), fermeture demandée à Zorro."
+                                   : L"    Dialogue « Close open trades? » : réponse Non (IDNO), trades conservés par Zorro.");
+                continue;
             }
             win::MessageResult yes = win::PostButtonClick(d.handle, zorro::kIdYes, buttons[zorro::kIdYes]);
             if (!yes.ok) return ActionResult::Failure(L"réponse au dialogue « Stop trading? » impossible : " + win::DescribeFailure(yes));
@@ -1787,7 +1805,11 @@ ActionResult Stop(Context& ctx, const Args& a)
     std::wstring text = std::wstring(L"session Trade arrêtée") + (answered ? L" (confirmation Oui)" : L"") +
                         (logout ? L", déconnexion du broker confirmée" : L", déconnexion du broker non vue dans les messages");
     if (mode == zorro::StopMode::Close)
-        text += L" ; aucun dialogue de positions apparu : aucune position à fermer, ou fermeture non demandée par Zorro";
+        text += closeAsked ? L" ; fermeture des trades demandée à Zorro (Oui à « Close open trades? ») : vérifier chez le broker"
+                           : L" ; aucune question de fermeture : Zorro n'avait pas de trade réel à fermer";
+    else if (closeAsked)
+        text += L" ; trades conservés (Non à « Close open trades? ») : Zorro les reprendra au prochain Trade, "
+                L"un ordre en attente reste chez le broker selon sa validité";
     return ActionResult::Success(text);
 }
 } // namespace
@@ -1995,13 +2017,16 @@ void RegisterZorroActions(Registry& r)
     {
         CommandSpec s;
         s.name = L"stop"; s.category = runs; s.syntax = L"-stop garder|fermer [, secondes]";
-        s.summary = L"Arrête la session Trade en cours ; garder (obligatoire), fermer refusé pour l'instant.";
+        s.summary = L"Arrête la session Trade en cours ; garder ou fermer (obligatoire).";
         s.details =
             L"    N'agit que sur une session Trade (bouton Trade sur « Stop ») ; un Test ou un Train est\n"
-            L"    refusé ; sans session : rien à faire. Répond Oui au seul dialogue « Stop trading? »\n"
-            L"    (reconnu par son texte et ses boutons) ; tout autre dialogue : aucune réponse, échec.\n"
-            L"    garder : aucun droit requis, positions laissées ouvertes. Délai : 60 s par défaut.\n"
-            L"    fermer : refusé (code 3) : avec Zorro 3.11, Stop ne propose pas de fermer les trades.";
+            L"    refusé ; sans session : rien à faire. Dialogues reconnus par leur texte et leurs boutons :\n"
+            L"    « Close open trades? » (posé si Zorro a des trades réels) puis « Stop trading? » (Oui).\n"
+            L"    Tout autre dialogue : aucune réponse, échec. Délai : 60 s par défaut.\n"
+            L"    garder : Non à « Close open trades? » ; aucun droit requis ; Zorro reprendra les trades.\n"
+            L"    fermer : Oui à « Close open trades? » ; peut envoyer des ordres réels (annulation d'un\n"
+            L"    ordre en attente, vente au marché d'une position exécutée) : exige Trade=Real sur le script\n"
+            L"    et le broker, quel que soit le compte. Résultat à vérifier chez le broker.";
         s.minArgs = 1; s.maxArgs = 2; s.modifiesZorro = true; s.allowedAfterTrade = true;
         s.validate = [](const Args& a) { return zorro::ValidateStopArgs(a); };
         s.run = [](Context& c, const Args& a) { return Stop(c, a); };

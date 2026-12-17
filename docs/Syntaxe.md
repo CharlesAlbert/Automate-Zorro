@@ -372,19 +372,21 @@ AutomateZorro.exe -stop garder
 
 - N'agit que sur une session Trade (bouton Trade sur « Stop ») ; un Test ou un Train en cours
   est refusé ; sans session : « rien à faire ».
-- `garder` (positions laissées ouvertes) ne demande aucun droit. Le paramètre est obligatoire,
-  sans valeur par défaut.
-- **`fermer` est refusé à l'analyse (code 3)** depuis la 2.0.0-alpha.12 : avec Zorro 3.11, Stop ne
-  propose pas de fermer les trades (observé avec un trade fantôme, `docs/Trade.md`), et `fermer`
-  laisserait croire les positions fermées. Message : « fermeture des positions non disponible
-  avec Zorro 3.11 : utiliser -stop garder, puis fermer les positions dans Zorro ou chez le
-  broker ». Le droit `[Trade]` prévu pour `fermer` reste dans le code pour le jour où une
-  fermeture fiable sera établie.
-- Répond **Oui** au seul dialogue « Stop trading? » (reconnu par son texte et ses boutons Oui et
-  Non, quelle que soit la langue de Windows), puis attend que le bouton revienne à « Trade »
-  (60 s par défaut) et signale la déconnexion du broker (`Logout`).
-- Tout autre dialogue, en particulier une question sur les positions ouvertes (pas encore
-  observée) : **aucune réponse**, échec, le dialogue est laissé à l'humain.
+- Le paramètre est obligatoire, sans valeur par défaut.
+- Dialogues reconnus par leur texte exact et leurs deux boutons Oui et Non (quelle que soit la
+  langue de Windows), une seule fois et dans cet ordre : « Close open trades? » (posé par Zorro
+  quand il a des trades réels, ordres en attente compris), puis « Stop trading? » (Oui). L'outil
+  attend ensuite que le bouton revienne à « Trade » (60 s par défaut) et signale la déconnexion du
+  broker (`Logout`).
+- `garder` : aucun droit requis ; Non à « Close open trades? » : Zorro conserve les trades et les
+  reprendra au prochain Trade ; un ordre en attente reste chez le broker selon sa validité.
+- `fermer` (rétabli en 2.0.0-alpha.15, refusé de l'alpha.12 à l'alpha.14) : Oui à « Close open
+  trades? ». **Peut envoyer des ordres réels** (annulation d'un ordre en attente, prouvée ; vente
+  au marché d'une position exécutée, non observée). Exige une section `[Trade]` avec
+  **`Trade=Real`** sur le script et le broker relus, quel que soit le compte affiché. Résultat :
+  « fermeture des trades demandée à Zorro … : vérifier chez le broker », jamais « fermé ». Sans
+  question de Zorro : « aucune question de fermeture : Zorro n'avait pas de trade réel à fermer ».
+- Tout autre dialogue : **aucune réponse**, échec, le dialogue est laissé à l'humain.
 - La clé `ErreursTolerees` s'applique aussi au suivi de `-trade` (lignes tolérées affichées).
 
 ## Liste Action (-action)

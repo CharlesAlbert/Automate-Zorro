@@ -9,7 +9,7 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.14. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
+> **État : 2.0.0-alpha.15. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
 > (rapport complet), `-archive`, `-action`, `-sweep`, `-expect`, `-wait-idle`, `-account`,
 > `-launch` et `-status fichier.json` validés sur la VM ; `-trade` et `-stop` à valider.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
@@ -44,7 +44,7 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 | `-archive <dossier>` | Copie les fichiers écrits par Zorro pendant chaque calcul suivant |
 | `-expect <condition>…` | Seuils sur le calcul précédent (ex. `PF>1, DD<50`) : échec sinon |
 | `-trade <script>, <broker> [, s]` | Démarre une session Trade (droit `[Trade]` du `.ini`, double clé), suit le démarrage |
-| `-stop garder [, s]` | Arrête la session Trade, positions laissées ouvertes ; `fermer` refusé pour l'instant |
+| `-stop garder\|fermer [, s]` | Arrête la session Trade ; répond Non (garder) ou Oui (fermer, droit Real) à « Close open trades? » |
 | `-action <élément> [, s]` | Lance un élément de la liste Action (History, Download…) autorisé dans le `.ini` |
 | `-scenario <fichier>` | Insère à sa place les commandes d'un fichier texte |
 | `-sweep <réglage>, <valeurs> … -end-sweep` | Répète un bloc pour chaque valeur de period, slider1-3 ou asset |
@@ -108,6 +108,8 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-alpha.15** : `-stop fermer` rétabli (Oui à « Close open trades? », observé avec un
+  ordre réel en attente ; droit `Trade=Real` exigé ; résultat à vérifier chez le broker).
 - **2.0.0-alpha.14** : `-broker` (liste Broker ; Account, Script et dialogues surveillés 3 s).
 - **2.0.0-alpha.13** : clé `DemoNonFiable` (compte Demo traité comme réel pour les brokers
   listés, comme CA-Bourse).

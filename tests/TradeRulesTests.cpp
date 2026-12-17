@@ -33,9 +33,10 @@ TEST(Trade_Parametres)
     // -stop : garder ou fermer obligatoire, sans valeur par défaut.
     CHECK(!ValidateStopArgs({ L"garder" }));
     CHECK(!ValidateStopArgs({ L"garder", L"30" }));
-    // fermer : refusé à l'analyse tant que la fermeture par Zorro n'est pas établie (17/12/2026).
-    CHECK(ValidateStopArgs({ L"FERMER", L"30" }));
-    CHECK(ValidateStopArgs({ L"fermer" })->find(L"non disponible") != std::wstring::npos);
+    // fermer : de nouveau accepté à l'analyse (étape 2b : « Close open trades? » observé).
+    CHECK(!ValidateStopArgs({ L"FERMER", L"30" }));
+    CHECK(!ValidateStopArgs({ L"fermer" }));
+    CHECK(ValidateStopArgs({ L"fermer", L"0" }));
     CHECK(ValidateStopArgs({}));
     CHECK(ValidateStopArgs({ L"oui" }));
     CHECK(ValidateStopArgs({ L"garder", L"-1" }));
@@ -91,7 +92,11 @@ TEST(Trade_DroitDuStop)
     const Configuration c = Cfg(kIni);
     // garder : toujours permis, même sans fichier.
     CHECK(EvaluateStop(StopMode::Keep, NoConfiguration(), L"", L"", L"", TradeRight::None).allowed);
-    // fermer : droit [Trade] de -trade.
+    // fermer : droit Trade=Real exigé, quel que soit le compte affiché.
+    CHECK(EvaluateStop(StopMode::Close, c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"Demo", TradeRight::Real).allowed);
+    CHECK(!EvaluateStop(StopMode::Close, c, L"CA_AssetsCA_Verification", L"CA-Bourse", L"Demo", TradeRight::Real).allowed);
+    CHECK(!EvaluateStop(StopMode::Close, c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"Demo", TradeRight::Demo).allowed);
+    CHECK(EvaluateStop(StopMode::Close, c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"Demo", TradeRight::Real).reason.find(L"droit Real exigé") != std::wstring::npos);
     CHECK(EvaluateStop(StopMode::Close, c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"Real", TradeRight::Real).allowed);
     CHECK(!EvaluateStop(StopMode::Close, c, L"CA_Screener_SRD_Rejeu", L"CA-Bourse", L"Real", TradeRight::Demo).allowed);
     CHECK(!EvaluateStop(StopMode::Close, c, L"CA_AssetsCA_Verification", L"CA-Bourse", L"Real", TradeRight::Real).allowed);
@@ -147,6 +152,14 @@ TEST(Trade_DialogueStopTrading)
     CHECK(!IsStopTradingDialog({ L"Zorro64", { L"Stop trading?" }, { 1, 2 } }));
     CHECK(!IsStopTradingDialog({ L"Zorro64", { L"Stop trading?", L"Positions ouvertes : 3" }, { kIdYes, kIdNo } }));
     CHECK(!IsStopTradingDialog({ L"Zorro64", {}, { kIdYes, kIdNo } }));
+    // « Close open trades? » (étape 2b) : même rigueur.
+    CHECK(IsCloseTradesDialog({ L"Zorro64", { L"Close open trades?" }, { kIdYes, kIdNo } }));
+    CHECK(IsCloseTradesDialog({ L"Zorro64", { L" close open trades? " }, { kIdNo, kIdYes } }));
+    CHECK(!IsCloseTradesDialog({ L"Zorro64", { L"Stop trading?" }, { kIdYes, kIdNo } }));
+    CHECK(!IsCloseTradesDialog({ L"Zorro64", { L"Close open trades" }, { kIdYes, kIdNo } }));
+    CHECK(!IsCloseTradesDialog({ L"Zorro64", { L"Close open trades?" }, { kIdYes, kIdNo, 2 } }));
+    CHECK(!IsCloseTradesDialog({ L"Zorro64", { L"Close open trades?" }, { kIdYes, kIdYes } }));
+    CHECK(!IsCloseTradesDialog({ L"Zorro64", { L"Close open trades?", L"3 trades" }, { kIdYes, kIdNo } }));
 }
 
 TEST(Trade_SuiviDuDemarrage)
