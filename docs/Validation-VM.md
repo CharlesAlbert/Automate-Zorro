@@ -621,3 +621,8 @@ Précautions : Zorro au repos, Account sur Demo. Noter d'abord les brokers de la
    Attendu : « Broker = « <autre> » ; observé 3 s : Account « Demo » et Script inchangés,
    aucun dialogue ; N nouvelle(s) ligne(s) de messages », puis le retour sur CA-Bourse et « Broker déjà sur « CA-Bourse » : rien à
    faire » ; le dernier échoue avec une suggestion, sans rien modifier.
+
+### Résultat de l'étape 1 de -broker (17/12/2026, Zorro 3.11.2)
+
+À la souris : changer de broker modifie le contenu de la liste Broker et **absolument rien
+d'autre** (aucun message, Account et Script inchangés, aucun dialogue).

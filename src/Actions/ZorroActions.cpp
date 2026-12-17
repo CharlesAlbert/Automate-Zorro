@@ -1413,8 +1413,9 @@ std::vector<std::wstring> NewDialogs(unsigned long pid, std::uintptr_t root, con
 }
 
 // -broker : choisit le broker dans la liste Broker (réglage réversible, mêmes garde-fous que
-// -select). Hypothèse, à confirmer sur la VM : Zorro ne se connecte au broker qu'au clic sur Trade ;
-// changer de broker peut toutefois charger son plugin. D'où une observation de kBrokerObserveSeconds
+// -select). Observé sur la VM (17/12/2026, à la souris) : seul le broker change, aucun message ni
+// dialogue ; Zorro ne se connecte qu'au clic sur Trade. Un autre plugin pourrait réagir autrement
+// au changement. D'où une observation de kBrokerObserveSeconds
 // après le changement : Account (contenu et sélection) et Script relus, Zorro brièvement muet toléré,
 // tout nouveau dialogue = échec sans réponse (laissé à l'humain). Messages : nombre seul.
 constexpr double kBrokerObserveSeconds = 3.0;

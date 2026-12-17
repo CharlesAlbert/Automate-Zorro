@@ -109,8 +109,9 @@ AutomateZorro.exe -select "CA_Screener_SRD_Rejeu" -asset EUR/USD -slider 1, 50 -
 ### Broker (-broker)
 
 `-broker <broker>` choisit une entrée de la liste Broker, avec les mêmes règles que `-select`.
-Hypothèse, à confirmer sur la VM : Zorro ne se connecte au broker qu'au clic sur Trade, mais
-changer de broker peut charger son plugin. Après le changement, Zorro est donc **observé 3 s**
+Observé à la souris sur la VM (17/12/2026, Zorro 3.11.2) : changer de broker modifie la liste
+Broker et **rien d'autre** (aucun message, Account et Script inchangés, aucun dialogue). Zorro ne
+se connecte qu'au clic sur Trade. Un autre plugin pourrait réagir autrement au changement. Après le changement, Zorro est donc **observé 3 s**
 (plus longtemps s'il ne répond pas, 20 s au plus) : si la liste **Account** (contenu ou sélection)
 ou la liste **Script** change, ou si un dialogue s'ouvre, la commande échoue **sans répondre**
 (dialogue laissé à l'humain, état à vérifier avec `-status`). Seul le nombre de nouvelles lignes
