@@ -688,7 +688,12 @@ Déroulement, **à la souris** :
 5. Relever `Plugin64\CA-Zorro-Ordres.log` : `CA_ORDER_ACCOUNT name=CTO_CA`,
    `CA_SETTLEMENT_OVERRIDE CPT`, `CA_ASSET_COMPTANT … compte=CTO_CA reglement=CPT comptant=1`,
    `CA_ORDER_PLACED … reglement=CPT … type=GTC`, puis `CA_EXIT_PENDING_CANCELLED` s'il y a eu
-   fermeture. Ne pas le commiter.
+   fermeture. Le pilote n'a **aucune commande qui lit** le compte courant : la preuve du compte est
+   `CA_ORDER_ROUTED asset=FR0013227113 account=CTO_CA` (absente si le compte principal est déjà
+   CTO_CA). Une ligne `BROKER_LOGIN` ou `CA_ACCOUNT_SELECTED` **entre** le dernier
+   `CA_ORDER_ACCOUNT name=CTO_CA` et `CA_ORDER_PLACED` signalerait une reconnexion : vérifier alors
+   le compte de l'ordre sur le site. Ne pas commiter ce journal ; le développeur du pilote peut
+   relire les lignes `CA_ORDER_*`, sans numéro de compte.
 
 Fin d'essai, dans tous les cas :
 - **supprimer la DLL d'`AZ_Ordre` de `Strategy` (obligatoire)** : la DLL compilée avec la valeur 1
