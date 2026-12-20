@@ -953,3 +953,6 @@ d'avance (message « compte de Zorro non lu » depuis 2.0.0-alpha.16).
   `Trade=Real`, et non sur une section temporaire. Ligne 15 remise à `Trade=Demo`, vérifiée par
   `-dry-run -trade AZ_Phantom, CA-Bourse` (refus d'avance, code 3 ; exécutable encore en alpha.15,
   ancien libellé du refus).
+- `etat-real.json` (pendant la session c) : `"versionValidee": true`.
+- `Data\AZ_Phantom.trd` : supprimé avant le lancement de Zorro (d'après le souvenir du demandeur), puis
+  supprimé de nouveau, Zorro fermé, après l'essai.
