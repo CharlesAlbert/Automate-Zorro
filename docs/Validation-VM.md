@@ -910,7 +910,9 @@ Retirer la section `Trade=Real`, remettre Account sur Demo.
 connexion ; décision du demandeur) :
 1. Vérifier à la souris que la liste Account propose Real avec le broker Offline ; mettre Account sur
    Real. `-status` doit donner « Broker : Offline » et « Account : Real ».
-2. Section temporaire : `Trade=Demo`, `Script=AZ_Phantom`, `Broker=Offline`.
+2. Section temporaire **ajoutée à la fin du fichier** (la dernière section qui correspond l'emporte) :
+   `Trade=Demo`, `Script=AZ_Phantom`, `Broker=Offline`. Contrôle à blanc :
+   `-dry-run -select AZ_Phantom -trade AZ_Phantom, Offline` → 0, avec la mention `Trade=Demo`.
 3. `-select AZ_Phantom -trade AZ_Phantom, Offline` : attendu un refus **avant clic** citant la liste
    Account « Real » ou le type réel ; le bouton Trade reste « Trade » et le nombre de messages ne change
    pas.
@@ -918,7 +920,13 @@ connexion ; décision du demandeur) :
    relancer.
 5. Fin : retirer la section, remettre Broker et Account comme avant.
 
-**c) et d)** ensuite, sur CA-Bourse, avec une section **temporaire** `Trade=Real` pour `AZ_Phantom` :
+**Avant le nouvel essai** : la ligne 15 (`AZ_Phantom`) est remise à `Trade=Demo`, confirmé par le
+demandeur et consigné.
+
+**c) et d)** ensuite, sur CA-Bourse, avec une section **temporaire** `Trade=Real` pour `AZ_Phantom`,
+**ajoutée à la fin du fichier** ; contrôle à blanc `-dry-run -trade AZ_Phantom, CA-Bourse` → 0, avec
+la mention `Trade=Real`. Si la DLL du pilote a changé depuis 2c (V3.50.3), relever la ligne `BUILD`
+avant c) et d), qui se connectent au compte réel.
 `-status` doit donner « Account : Real » juste avant ; `Data\AZ_Phantom.trd` copié puis supprimé, Zorro
 fermé ; **aucun clic manuel** sur Trade. Les anciens a) et b) restent utiles comme contrôles du refus
 d'avance (message « compte de Zorro non lu » depuis 2.0.0-alpha.16).
