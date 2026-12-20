@@ -77,6 +77,15 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
   « fermeture demandée à Zorro ; vérifier chez le broker », jamais « fermé ». Si Zorro ne pose pas
   la question : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ». Que Zorro ne la pose qu'avec des trades réels est déduit des seules
   étapes 2a (trade fantôme : pas de question) et 2b (ordre réel : question).
+- **Portée d'une fermeture avec CA-Bourse** (d'après le code du pilote, réponse de son développeur
+  du 20/12/2026) : ce que fait un Oui dépend du plugin, pas d'AutomateZorro. Le pilote CA-Bourse ne
+  lit pas le `.trd` de Zorro, seulement son propre registre d'ordres (celui du compte principal de la
+  connexion), qui ne contient **que les ordres envoyés par le pilote** : un ordre passé à la main sur
+  le site n'y est jamais inscrit et ne peut pas être annulé par `fermer`. En revanche, si Zorro
+  demande l'annulation de **tous** les ordres (variante non observée), le pilote annule **tous les
+  ordres encore en attente de ce registre**, chacun sur son compte, y compris ceux d'autres scripts
+  ou sessions de ce compte principal. `AllowOrderPlacement=0` bloque les nouveaux ordres (achat,
+  vente, clôture d'une position : `CA_CLOSE_FAILED`), **pas les annulations**.
 - `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. `-stop garder` avec un trade réel (réponse Non) n'a pas tourné sur la VM.
 - `garder` : Zorro conserve les trades et les reprend au prochain Trade (`resumed`). Un ordre en
   attente reste chez le broker selon sa validité (avec CA-Bourse : jusqu'au soir, ordres toujours

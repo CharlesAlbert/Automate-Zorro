@@ -386,6 +386,10 @@ AutomateZorro.exe -stop garder
   **`Trade=Real`** sur le script et le broker relus, quel que soit le compte affiché. Résultat :
   « fermeture des trades demandée à Zorro … : vérifier chez le broker », jamais « fermé ». Sans
   question de Zorro : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ».
+- Portée d'un Oui avec CA-Bourse : seulement les ordres envoyés par le pilote (jamais un ordre passé
+  à la main sur le site) ; si Zorro demande l'annulation de tous les ordres, tous les ordres en
+  attente du registre du pilote (compte principal de la connexion), chacun annulé sur son compte. `AllowOrderPlacement=0` n'empêche pas les
+  annulations. Détails : `docs/Trade.md`.
 - `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. Sous **PowerShell**, écrire
   `.\AutomateZorro.exe --% -stop fermer, 120` (ou utiliser cmd) : sans `--%`, PowerShell retire la
   virgule et la ligne est refusée à l'analyse, sans aucune action.
