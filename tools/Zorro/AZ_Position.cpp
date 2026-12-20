@@ -13,7 +13,8 @@
 //     (CA_ORDER_TIMEOUT_CANCEL … execute=x/y) : le trade, puis la clôture, portent sur x titres ;
 //   - il ne ferme rien, ne fixe ni Stop, ni TakeProfit, ni LifeTime : la position reste ouverte
 //     jusqu'au Stop. OrderLimit est remis à 0 après l'achat : au Stop, la clôture part AU MARCHÉ
-//     (limite 0, d'après le développeur du pilote), sur le compte de l'achat lu dans son registre.
+//     (limite 0, d'après le développeur du pilote) : HYPOTHÈSE à observer (CA_CLOSE_PLACED limite=0),
+//     Zorro pouvant passer une autre limite à la fermeture ; compte de l'achat, lu dans le registre.
 // But : observer -stop fermer (Oui à « Close open trades? ») sur une position exécutée.
 //
 // Verrous :
@@ -132,7 +133,8 @@ DLLFUNC void run()
 		printf("\n[AZ_Position] !!! trade FANTOME : l'essai n'est pas probant (TR_PHANTOM actif ?).");
 		return;
 	}
-	printf("\n[AZ_Position] trade ouvert : TradeIsOpen=%d TradeIsPending=%d, %.0f lot(s) a %.2f",
+	// TradeIsOpen ne prouve pas l'exécution (étape 2b) : on rapporte l'état de Zorro, sans affirmer.
+	printf("\n[AZ_Position] trade ouvert selon Zorro (TradeIsOpen=%d TradeIsPending=%d, %.0f lot(s) a %.2f) : VERIFIER l'execution SUR LE SITE.",
 	       TradeIsOpen ? 1 : 0, TradeIsPending ? 1 : 0, (double)TradeLots, (double)TradePriceOpen);
-	printf("\n[AZ_Position] VERIFIER SUR LE SITE que les actions sont dans le portefeuille " COMPTE " avant le Stop.");
+	printf("\n[AZ_Position] Stop seulement quand les actions sont dans le portefeuille " COMPTE " du site.");
 }

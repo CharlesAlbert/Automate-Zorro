@@ -988,13 +988,19 @@ Les deux derniers points ouverts de `-stop` :
   inchangé), réponse **Non** à « Close open trades? », l'ordre reste chez la banque ;
 - **A** : `-stop fermer` sur une **position exécutée** (`AZ_Position`, nouveau) : achat exécuté tout
   de suite, puis vente de clôture **au marché** par le pilote au Stop. **Coût réel** : frais d'achat
-  et de vente, plus l'écart entre les deux prix.
+  et de vente, plus l'écart entre les deux prix. Ordre de grandeur des frais : celui de la grille
+  tarifaire de la banque pour deux ordres d'environ 750 € (non connue de l'outil : la consulter
+  avant de décider) ; l'écart entre l'achat (limite au plus 1 % au-dessus du cours) et une vente
+  au marché quelques minutes plus tard dépend du mouvement du cours.
 
 B d'abord (sans exécution, rien n'est acheté), A ensuite. Les deux sessions sont lancées par
 `-trade` : cela valide aussi l'étape 3 complète (compte Real, **ordre réel**).
 
 Faits donnés par le développeur du pilote (code de V3.50.3, non observés sur la VM sauf mention) :
-- clôture au Stop : limite passée par Zorro ; **0 = ordre au marché** (`CA_CLOSE_PLACED …
+- clôture au Stop : limite passée par Zorro ; **0 = ordre au marché** (que Zorro passe 0 au Stop
+  quand le script a remis `OrderLimit` à 0 est une **hypothèse à observer** ; une limite non nulle
+  dans `CA_CLOSE_PLACED` est un écart à noter : vente plafonnée à la position, mais peut-être non
+  exécutée) (`CA_CLOSE_PLACED …
   limite=0.000000`) ; compte et règlement **de l'achat**, lus dans le registre du pilote (rien à
   redonner avant le Stop) ; quantité plafonnée à la position relue à la banque ;
 - juste après un achat, la position à la banque peut être en retard : le pilote écrit alors
@@ -1054,9 +1060,10 @@ puis fin d'essai complète.
    `-stop garder` ; le demandeur décide.
 5. `AutomateZorro.exe -stop garder, 120`. Attendu : « Close open trades? » répondu **Non**, puis
    « Stop trading? » répondu Oui ; succès indiquant que les trades sont gardés. Code 0.
-6. **Sur le site** : l'ordre est **toujours en attente** (attendu). Puis l'**annuler sur le site**
-   et vérifier « Annulé ».
-7. Relever dans `Plugin64\CA-Zorro-Ordres.log` : `CA_ORDER_PLACED … compte=CTO_CA type=GTC` et
+6. **Sur le site** : l'ordre est **toujours en attente** (attendu). Puis l'**annuler sur le site
+   sans délai** (il reste sinon chez la banque jusqu'au soir) et vérifier « Annulé ».
+7. Relever dans `Plugin64\CA-Zorro-Ordres.log` : `CA_ORDER_PLACED … compte=CTO_CA type=GTC` (`type=GTC`
+   est le type côté Zorro ; la banque reçoit une validité jour : pas une fausse alerte) et
    l'absence de `CA_ORDER_CANCEL` et de `CA_GTC_EXPIRED` pendant le Stop. Ne rien commiter de ce journal.
 8. Fermer Zorro, supprimer `Data\AZ_Ordre.trd` ; supprimer la DLL d'`AZ_Ordre`, `ESSAI_AUTORISE` à
    0 ; retirer la section temporaire.
@@ -1070,16 +1077,27 @@ puis fin d'essai complète.
    `AutomateZorro.exe -dry-run -stop fermer, 120` → code 0.
 3. Zorro ouvert, puis `AutomateZorro.exe -trade AZ_Position, CA-Bourse, 60`. Attendu dans les
    messages de Zorro : « ACHAT LIMITE n x FR0013227113 a … », puis, sous 30 s environ,
-   « trade ouvert : TradeIsOpen=1 … » (noter le nombre de lots : exécution partielle possible). Si « ordre non execute dans l'attente du pilote … » :
-   rien n'est acheté (vérifier sur le site), fin d'essai ; le demandeur décide d'un nouvel essai.
+   « trade ouvert selon Zorro (… lot(s) a …) : VERIFIER l'execution SUR LE SITE » (noter le nombre
+   de lots : exécution partielle possible). Si « ordre non execute dans l'attente du pilote … » :
+   fin d'essai ; le demandeur décide d'un nouvel essai.
+   **Dans tous les cas**, y compris « ordre non execute … » : vérifier sur le site le portefeuille
+   CTO_CA. Une exécution juste avant l'annulation peut laisser une **position SOI que Zorro ne
+   connaît pas** (aucun trade ouvert, ou moins de lots que de titres) : `-stop fermer` ne la
+   vendrait pas. Toute position SOI non connue de Zorro se vend **à la main**, sur décision du
+   demandeur.
 4. **Sur le site** : attendre que les **SOI achetées apparaissent dans le portefeuille CTO_CA** (quelques
    minutes), avant tout Stop.
 5. `AutomateZorro.exe -stop fermer, 120`. Attendu : « Close open trades? » répondu Oui,
    « Stop trading? » répondu Oui ; « fermeture des trades demandée à Zorro … : vérifier chez le
    broker ». Code 0. **Tout autre dialogue** : capture, aucune réponse, le demandeur décide.
-6. **Sur le site** : la vente est **exécutée**, plus aucune position SOI. Sinon, vendre à la main.
+6. **Sur le site** : la vente est **exécutée**, plus aucune position SOI.
+   **Conduite à tenir** si `CA_CLOSE_REPORTEE` (ou `FAILED`, `UNKNOWN`) apparaît, ou si le site
+   montre encore une position SOI après `-stop fermer` : **ne rien relancer** ; vendre à la main
+   sur décision du demandeur ; puis, Zorro fermé, supprimer `Data\AZ_Position.trd` pour que Zorro
+   ne recharge pas un trade déjà soldé.
 7. Relever dans `Plugin64\CA-Zorro-Ordres.log` : `CA_ORDER_PLACED … compte=CTO_CA type=jour …` (sans
-   `CA_ORDER_TIMEOUT_CANCEL`), `CA_CLOSE_PLACED … limite=0.000000 … compte=CTO_CA`, puis
+   `CA_ORDER_TIMEOUT_CANCEL`), `CA_CLOSE_PLACED … limite=0.000000 … compte=CTO_CA` (à observer :
+   une limite non nulle est un écart à noter), puis
    `CA_CLOSE_FILLED … reste_ouvert=0`. Exécution partielle de l'achat : `CA_ORDER_TIMEOUT_CANCEL …
    execute=x/y`, puis une vente de x titres (attendu, pas un écart). Toute autre ligne `CA_CLOSE_…` (`REPORTEE`, `FAILED`,
    `UNKNOWN`, `PLAFONNE`, `SANS_PLAFOND`) : la noter, ainsi que ce qu'a affiché Zorro. Vérifier
