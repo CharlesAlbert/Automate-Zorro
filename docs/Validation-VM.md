@@ -970,3 +970,9 @@ d'avance (message « compte de Zorro non lu » depuis 2.0.0-alpha.16).
 - **Décision du demandeur (20/12/2026)** : la ligne 15 reste à `Trade=Demo` pour `AZ_Phantom` ; chaque
   essai ajoute une **section temporaire** `Trade=Real` à la fin du fichier, retirée ensuite. Ligne 15
   remise à `Trade=Demo`, vérifiée par `-dry-run -trade AZ_Phantom, CA-Bourse` (refus d'avance).
+- Après l'essai (20/12/2026) : Zorro fermé, `Data\AZ_Phantom.trd` supprimé (le trade fantôme était
+  resté ouvert) ; confirmé par le demandeur.
+- Passage en 2.0.0-alpha.16 : `-version` affiche `AutomateZorro 2.0.0-alpha.16 (MSVC 19.52.37029)`.
+  Piège rencontré : la compilation écrit `bin\x64\Release\AutomateZorro.exe` ; une copie de test
+  ailleurs (dossier d'essais) n'est **pas** mise à jour par Visual Studio : la recopier, puis vérifier
+  `-version` avant chaque essai.
