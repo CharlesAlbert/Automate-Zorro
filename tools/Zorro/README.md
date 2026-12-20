@@ -39,3 +39,9 @@
   la DLL** (elle reste armée). Un témoin `Data\AZ_Ordre.envoye` interdit un second ordre, même
   après relance. Procédure complète :
   `docs/Validation-VM.md`, étape 2b.
+- `AZ_Position.cpp` : script de l'essai A (`-stop fermer` sur une position exécutée). **Il ACHÈTE
+  VRAIMENT des actions** : un achat limité ~1 % au-dessus du cours de SOI, ordre « jour », pour
+  environ 750 € (entre 520 et 1000 €), en séance seulement, sur **CTO_CA** au comptant. La position
+  reste ouverte jusqu'au Stop, où le pilote la vend au marché. Mêmes verrous qu'`AZ_Ordre`
+  (`ESSAI_AUTORISE 0` dans le dépôt, témoin `Data\AZ_Position.envoye`, DLL à supprimer après
+  l'essai). Procédure : `docs/Validation-VM.md`, « Essais B puis A ».
