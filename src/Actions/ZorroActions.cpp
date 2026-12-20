@@ -2009,9 +2009,9 @@ void RegisterZorroActions(Registry& r)
             if (d.right == TradeRight::None) return L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason + L".";
             // Trade=Demo ne peut jamais suffire pour un broker de DemoNonFiable : refus d'avance.
             if (d.right == TradeRight::Demo && c.config.IsDemoUnreliable(a[1]))
-                return L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason + L", mais le broker " + Trim(a[1]) +
-                       L" figure dans DemoNonFiable (ligne " + std::to_wstring(c.config.demoUnreliableLine) +
-                       L") : son compte Demo est traité comme réel, Trade=Real nécessaire.";
+                return L"-trade " + Trim(a[0]) + L", " + Trim(a[1]) + L" : " + d.reason + L" ; Trade=Demo ne suffit jamais pour le broker " +
+                       Trim(a[1]) + L" de DemoNonFiable (ligne " + std::to_wstring(c.config.demoUnreliableLine) +
+                       L") : Trade=Real nécessaire (refus d'avance, compte de Zorro non lu).";
             return std::nullopt;
         };
         s.run = [](Context& c, const Args& a) { return Trade(c, a); };

@@ -84,6 +84,8 @@ demandeur du 16/12/2026).
   brokers listés, un compte `Demo` est **traité comme réel**. `Trade=Demo` ne suffit donc jamais
   pour eux : seul `Trade=Real` autorise un `-trade`, choix conscient. Avec `Trade=Demo` et un
   broker de la liste, `-trade` est refusé dès l'analyse (code 3, y compris en `-dry-run`).
+  Ce refus d'avance ne lit **pas** le compte affiché par Zorro (message « refus d'avance, compte de
+  Zorro non lu ») : il ne prouve rien sur la lecture de la liste Account, contrôlée seulement au clic.
   Comparaison exacte, insensible à la casse ; liste vide ou élément vide : fichier invalide.
   Recommandé : `DemoNonFiable=CA-Bourse`.
 - La ligne de commande ne peut que **restreindre** ce droit : `-trade-limit non|demo|real`.
