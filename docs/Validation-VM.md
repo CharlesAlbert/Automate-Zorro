@@ -854,7 +854,8 @@ et `-status` **pendant** la session ; voir le message de `-stop fermer` sans que
 ### Préalables, Zorro fermé
 
 1. `CA_AssetsCA_Verification` : confirmer **d'après son source** qu'il n'appelle ni `enterLong`,
-   `enterShort`, `exitLong`, `exitShort`, ni `exitTrade`.
+   `enterShort`, `exitLong`, `exitShort`, ni `exitTrade`, et qu'il n'appelle pas `quit()` pendant la
+   session (sinon c) et d) ne testent rien).
 2. Aucun fichier `Data\CA_AssetsCA_Verification*.trd`.
 3. **Sur le site : aucun ordre en attente**, sur aucun compte. `-stop fermer` répond Oui sans
    demander, et `AllowOrderPlacement=0` ne bloque pas les annulations (voir `docs/Trade.md`).
@@ -880,7 +881,10 @@ Sous PowerShell, garder `--%`.
 - Si `-stop` refuse pour une version non validée : arrêt à la souris (Stop, Non à une éventuelle
   question de fermeture, Oui à « Stop trading? ») et relever le titre exact pour corriger son
   décodage.
-- Session terminée d'elle-même avant `-stop` (« rien à faire ») : relancer la ligne.
+- Session terminée d'elle-même avant `-stop` (« rien à faire ») : c'est un **écart**. Noter le
+  message de fin et la cause, **ne pas relancer en boucle**. Si le script s'arrête de lui-même par
+  conception, en choisir un autre qui reste en séance sans ordre (par exemple `AZ_Phantom`, trade
+  fantôme), sur décision du demandeur.
 
 ### Fin
 
