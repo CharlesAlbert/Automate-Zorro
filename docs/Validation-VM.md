@@ -956,3 +956,17 @@ d'avance (message « compte de Zorro non lu » depuis 2.0.0-alpha.16).
 - `etat-real.json` (pendant la session c) : `"versionValidee": true`.
 - `Data\AZ_Phantom.trd` : supprimé avant le lancement de Zorro (d'après le souvenir du demandeur), puis
   supprimé de nouveau, Zorro fermé, après l'essai.
+
+### `-stop fermer` avec un trade fantôme seul (20/12/2026, 2.0.0-alpha.15, Account Real)
+
+- `AllowOrderPlacement=0` recopié ; droit pris sur la ligne 15 passée en `Trade=Real` (écart répété).
+- `-select AZ_Phantom -trade AZ_Phantom, CA-Bourse, 60` (18:54:25, heure de Paris) : `Trade=Real`,
+  liste Account « Real », session démarrée.
+- Messages de Zorro (capture du demandeur) : `[1: Sun 26-12-20 17:56]`, `{FR0013227113::I00101} Long
+  1@115.70 at 17:56:00`, « [AZ_Phantom] trade fantome ouvert », puis `[Stop] at 17:56` et `Logout.. ok`
+  (heures UTC) : le trade fantôme était **ouvert avant le Stop**.
+- `-stop fermer, 120` (18:56:33) : seul « Stop trading? », Oui ; « aucune question de fermeture posée
+  par Zorro (…) : rien n'a été fermé ». Comportement de l'étape 2a confirmé par l'outil.
+- **Décision du demandeur (20/12/2026)** : la ligne 15 reste à `Trade=Demo` pour `AZ_Phantom` ; chaque
+  essai ajoute une **section temporaire** `Trade=Real` à la fin du fichier, retirée ensuite. Ligne 15
+  remise à `Trade=Demo`, vérifiée par `-dry-run -trade AZ_Phantom, CA-Bourse` (refus d'avance).
