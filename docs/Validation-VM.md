@@ -906,8 +906,9 @@ Retirer la section `Trade=Real`, remettre Account sur Demo.
 
 ### Procédure corrigée
 
-**Nouveau a) : lecture du compte au clic, avec le broker Offline** (pas dans `DemoNonFiable`, aucune
-connexion ; décision du demandeur) :
+**a) facultatif : refus au clic, avec le broker Offline** (pas dans `DemoNonFiable`, aucune
+connexion). **Non fait : jugé non nécessaire par le demandeur (20/12/2026)** ; procédure gardée pour
+mémoire :
 1. Vérifier à la souris que la liste Account propose Real avec le broker Offline ; mettre Account sur
    Real. `-status` doit donner « Broker : Offline » et « Account : Real ».
 2. Section temporaire **ajoutée à la fin du fichier** (la dernière section qui correspond l'emporte) :
@@ -930,3 +931,25 @@ avant c) et d), qui se connectent au compte réel.
 `-status` doit donner « Account : Real » juste avant ; `Data\AZ_Phantom.trd` copié puis supprimé, Zorro
 fermé ; **aucun clic manuel** sur Trade. Les anciens a) et b) restent utiles comme contrôles du refus
 d'avance (message « compte de Zorro non lu » depuis 2.0.0-alpha.16).
+
+### Résultat de l'étape 3 réduite (20/12/2026, Zorro 3.11.2, CA-Bourse, Account Real, `AZ_Phantom`)
+
+- c) `-trade AZ_Phantom, CA-Bourse, 60 -status etat-real.json -stop garder` : « Autorisation Trade :
+  section [Trade] ligne 15 : Trade=Real ; compte réel : ordre autorisé (liste Account « Real ») » ;
+  clic sur Trade (compte Real) ; session démarrée (ligne `Trade: AZ_Phantom FR0013227113 2026-12-20`) ;
+  `-status` **pendant la session** : titre « Zorro64 3.11 - AZ_Phantom Real », Account Real (type réel),
+  Test et Train inactifs ; `-stop garder` : seul « Stop trading? », Oui, déconnexion confirmée.
+- d) `-trade AZ_Phantom, CA-Bourse, 60 -stop fermer` : droit « Real exigé quel que soit le compte ;
+  liste Account « Real » » ; seul « Stop trading? », Oui ; « aucune question de fermeture posée par
+  Zorro (…) : rien n'a été fermé ». Code 0.
+- Le trade fantôme **n'a pas été ouvert** (Stop avant la première barre) : le message de `fermer` sans
+  question a été vu avec une session **sans aucun trade** ; le cas « trade fantôme seul » n'a pas été
+  revu.
+- Établi : au clic, la liste Account est lue « Real » ; le titre d'une session Real se termine par
+  « Real » ; `-stop` agit (version reconnue). Chemin de **refus au clic** (droit Demo, compte Real) :
+  non vu en situation, couvert par les tests unitaires ; test Offline jugé non nécessaire par le
+  demandeur (20/12/2026).
+- Écarts de procédure : a) Offline et contrôles à blanc non faits ; droit pris sur la ligne 15 passée en
+  `Trade=Real`, et non sur une section temporaire. Ligne 15 remise à `Trade=Demo`, vérifiée par
+  `-dry-run -trade AZ_Phantom, CA-Bourse` (refus d'avance, code 3 ; exécutable encore en alpha.15,
+  ancien libellé du refus).
