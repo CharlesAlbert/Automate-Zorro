@@ -943,8 +943,8 @@ d'avance (message « compte de Zorro non lu » depuis 2.0.0-alpha.16).
   liste Account « Real » » ; seul « Stop trading? », Oui ; « aucune question de fermeture posée par
   Zorro (…) : rien n'a été fermé ». Code 0.
 - Le trade fantôme **n'a pas été ouvert** (Stop avant la première barre) : le message de `fermer` sans
-  question a été vu avec une session **sans aucun trade** ; le cas « trade fantôme seul » n'a pas été
-  revu.
+  question a été vu avec une session **sans aucun trade** ; le cas « trade fantôme seul » a été revu
+  ensuite (section suivante) : validé.
 - Établi : au clic, la liste Account est lue « Real » ; le titre d'une session Real se termine par
   « Real » ; `-stop` agit (version reconnue). Chemin de **refus au clic** (droit Demo, compte Real) :
   non vu en situation, couvert par les tests unitaires ; test Offline jugé non nécessaire par le

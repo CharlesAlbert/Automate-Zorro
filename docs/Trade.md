@@ -199,7 +199,8 @@ qu'un moyen fiable de fermer n'est pas établi (2.0.0-alpha.12 à 2.0.0-alpha.14
 - Après Oui à la première question, le pilote a reçu une demande d'annulation
   (`CA_ORDER_CANCEL … ok=1` dans son journal) et le site de la banque montre l'ordre annulé. Le
   mécanisme interne de Zorro n'a pas été observé.
-- Hypothèse compatible avec 2a et 2b : Zorro ne pose pas la question pour un trade fantôme seul.
+- Observé le 20/12/2026 (Account Real, trade fantôme ouvert avant le Stop) : Zorro ne pose pas la
+  question pour un trade fantôme seul ; seul « Stop trading? » apparaît (voir Validation-VM.md).
 
 **Décision du demandeur (17/12/2026, après 2b)** : le refus de `-stop fermer` est levé
 (2.0.0-alpha.15), avec ces garde-fous : détection stricte de « Close open trades? » (un seul texte,
