@@ -845,3 +845,43 @@ ne relance rien : annuler l'ordre sur le site si besoin, puis fin d'essai compl�
 - Titre de la fenêtre et `-status` relevés seulement **après** la session (Zorro au repos :
   « Zorro64 3.11 - AZ_Ordre », Account Real) : à relever **pendant** la session à l'étape 3.
 - Conclusion : `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. Trace `compte=` du pilote validée par son développeur.
+
+## Étape 3 réduite (décision du demandeur, 20/12/2026) : compte Real, aucun ordre, marché fermé
+
+But : `-trade` et `-stop` avec la liste Account sur **Real**, sans aucun ordre ; relever le titre
+et `-status` **pendant** la session ; voir le message de `-stop fermer` sans question de fermeture.
+
+### Préalables, Zorro fermé
+
+1. `CA_AssetsCA_Verification` : confirmer **d'après son source** qu'il n'appelle ni `enterLong`,
+   `enterShort`, `exitLong`, `exitShort`, ni `exitTrade`.
+2. Aucun fichier `Data\CA_AssetsCA_Verification*.trd`.
+3. **Sur le site : aucun ordre en attente**, sur aucun compte. `-stop fermer` répond Oui sans
+   demander, et `AllowOrderPlacement=0` ne bloque pas les annulations (voir `docs/Trade.md`).
+4. `CA-Zorro.ini` : `AllowOrderPlacement=0`, ligne recopiée.
+Un point non conforme : arrêt, le demandeur décide.
+
+### Déroulement
+
+Zorro ouvert, au repos, broker CA-Bourse, **Account sur Real à la souris** (`-account` refuse Real).
+Sous PowerShell, garder `--%`.
+
+- a) Avec la section existante `Trade=Demo` pour ce script :
+  `-select CA_AssetsCA_Verification -trade CA_AssetsCA_Verification, CA-Bourse` → refus avant clic.
+  Relever le **texte** : il doit citer le compte réel (liste Account « Real »), pas `DemoNonFiable`
+  (qui refuse déjà `Trade=Demo` pour CA-Bourse quel que soit le compte) ; sinon a) ne prouve rien.
+- b) Ajouter une section temporaire `Trade=Real`, `Script=CA_AssetsCA_Verification`,
+  `Broker=CA-Bourse`, puis `-trade-limit demo -trade CA_AssetsCA_Verification, CA-Bourse` → refus.
+- c) `-trade CA_AssetsCA_Verification, CA-Bourse, 60 -status etat-real.json -stop garder` : relever
+  la ligne `Trade: …`, le titre (`fenetre`) et `versionValidee` ; attendu : seul « Stop trading? ».
+- d) `-trade CA_AssetsCA_Verification, CA-Bourse, 60 -stop fermer` : attendu « aucune question de
+  fermeture posée par Zorro … : rien n'a été fermé ».
+- Une question « Close open trades? » imprévue est un écart : la signaler, ne rien relancer.
+- Si `-stop` refuse pour une version non validée : arrêt à la souris (Stop, Non à une éventuelle
+  question de fermeture, Oui à « Stop trading? ») et relever le titre exact pour corriger son
+  décodage.
+- Session terminée d'elle-même avant `-stop` (« rien à faire ») : relancer la ligne.
+
+### Fin
+
+Retirer la section `Trade=Real`, remettre Account sur Demo.
