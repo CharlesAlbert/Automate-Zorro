@@ -21,6 +21,10 @@ aucun fichier modifié (ni `.vcxproj` ni `.sln`).
 L'exe est autonome : runtime C++ lié statiquement, pas de redistribuable à installer.
 Le copier, par exemple, dans `M:\Sources\AutomateZorro\`.
 
+**Premier préalable de toute procédure ci-dessous** : lancer `-version` avec l'exe même qui servira
+à l'essai et vérifier la version attendue par la procédure. Une copie faite ailleurs que dans
+`bin\x64\Release\` n'est pas mise à jour par la compilation (piège rencontré le 20/12/2026).
+
 ## 2. Essais sans Zorro (moteur)
 
 Dans une invite **cmd.exe** :
