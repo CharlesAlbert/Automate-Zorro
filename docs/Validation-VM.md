@@ -889,3 +889,36 @@ Sous PowerShell, garder `--%`.
 ### Fin
 
 Retirer la section `Trade=Real`, remettre Account sur Demo.
+
+### Constats du premier essai (20/12/2026, 2.0.0-alpha.15, pilote V3.50.3 annoncée)
+
+- `CA_AssetsCA_Verification` écarté : son source fait `quit("Verification terminee.")` dès la première
+  barre ; remplacé par `AZ_Phantom` (décision du demandeur). `AllowOrderPlacement=0` recopié.
+- a) et b) : refus avant toute action, **mais par le contrôle d'avance** de `-trade`, qui refuse
+  `Trade=Demo` pour un broker de `DemoNonFiable` **sans lire la liste Account** (message alors trompeur,
+  reformulé en 2.0.0-alpha.16). Ils ne prouvent rien sur la lecture du compte. La section de la ligne 15
+  avait été passée en `Trade=Real` au lieu d'ajouter une section temporaire : à remettre à `Trade=Demo`.
+- Une session `AZ_Phantom` a été lancée **à la souris** entre b) et c) (clic sur Trade, confirmé par le
+  demandeur) : trade fantôme `{…} Long 1@115.70` ouvert, dimanche. c) et d) ont alors été refusés avant
+  tout clic (« le bouton Trade affiche « Stop » … Trade refusé ») : comportement attendu. La session a
+  ensuite été arrêtée hors de l'outil.
+- `-status` au repos : « Account : Real (type : réel) ».
+
+### Procédure corrigée
+
+**Nouveau a) : lecture du compte au clic, avec le broker Offline** (pas dans `DemoNonFiable`, aucune
+connexion ; décision du demandeur) :
+1. Vérifier à la souris que la liste Account propose Real avec le broker Offline ; mettre Account sur
+   Real. `-status` doit donner « Broker : Offline » et « Account : Real ».
+2. Section temporaire : `Trade=Demo`, `Script=AZ_Phantom`, `Broker=Offline`.
+3. `-select AZ_Phantom -trade AZ_Phantom, Offline` : attendu un refus **avant clic** citant la liste
+   Account « Real » ou le type réel ; le bouton Trade reste « Trade » et le nombre de messages ne change
+   pas.
+4. Si Trade est cliqué quand même (défaut de lecture) : arrêt par `-stop garder` ou à la souris, ne rien
+   relancer.
+5. Fin : retirer la section, remettre Broker et Account comme avant.
+
+**c) et d)** ensuite, sur CA-Bourse, avec une section **temporaire** `Trade=Real` pour `AZ_Phantom` :
+`-status` doit donner « Account : Real » juste avant ; `Data\AZ_Phantom.trd` copié puis supprimé, Zorro
+fermé ; **aucun clic manuel** sur Trade. Les anciens a) et b) restent utiles comme contrôles du refus
+d'avance (message « compte de Zorro non lu » depuis 2.0.0-alpha.16).
