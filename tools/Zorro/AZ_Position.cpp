@@ -9,7 +9,8 @@
 //     de suite ; quantité calculée pour un montant proche de MONTANT_CIBLE ;
 //   - ordre « jour » (pas de TR_GTC) : selon le développeur du pilote (V3.50.3), le pilote attend
 //     l'exécution (SET_WAIT, 30 s par défaut) ; non exécuté dans ce délai, il est annulé, Zorro
-//     n'ouvre pas de trade et le script s'arrête ;
+//     n'ouvre pas de trade et le script s'arrête ; exécution partielle possible
+//     (CA_ORDER_TIMEOUT_CANCEL … execute=x/y) : le trade, puis la clôture, portent sur x titres ;
 //   - il ne ferme rien, ne fixe ni Stop, ni TakeProfit, ni LifeTime : la position reste ouverte
 //     jusqu'au Stop. OrderLimit est remis à 0 après l'achat : au Stop, la clôture part AU MARCHÉ
 //     (limite 0, d'après le développeur du pilote), sur le compte de l'achat lu dans son registre.
@@ -34,7 +35,8 @@
 #define ESSAI_AUTORISE 0         // 0 = AUCUN ORDRE (valeur du dépôt). 1 = essai réel, localement.
 #define ACTIF "FR0013227113"     // SOITEC (SOI), Euronext Paris, par son ISIN
 #define ECART_PCT 1.0            // limite à 1 % au-dessus du cours : exécution immédiate attendue
-#define MONTANT_CIBLE 900.0      // euros, avant arrondi de la quantité à l'entier inférieur
+#define MONTANT_CIBLE 750.0      // euros, avant arrondi de la quantité : marge sur 500-1000 du pilote
+                                 // (contrôle quantité x limite, CA_ORDER_LIMIT_REFUSED hors bornes)
 #define MONTANT_MIN 520.0        // euros : pilote CA-Bourse 500-1000, avec une marge
 #define MONTANT_MAX 1000.0
 #define TEMOIN "Data\\AZ_Position.envoye"   // témoin persistant : un seul ordre, toutes sessions

@@ -1006,7 +1006,13 @@ Faits donnés par le développeur du pilote (code de V3.50.3, non observés sur 
   (`CA_ORDER_TIMEOUT_CANCEL`) et Zorro n'ouvre pas de trade ;
 - un ordre annulé sur le site est vu « ANNULE » à la relecture suivante ; **ne jamais éditer** le
   registre `.tsv` du pilote ;
-- version du pilote : **V3.50.3** (dernière).
+- version du pilote : **V3.50.3** (dernière) ;
+- `DureeGTCSec` vaut 0 par défaut (illimitée) : le pilote n'annule jamais lui-même un GTC, qui vit
+  chez la banque jusqu'au soir (validité jour) ; une durée dépassée donnerait `CA_GTC_EXPIRED` ;
+- `TR_GTC` suffit : Zorro transmet `SET_ORDERTYPE` (`type=GTC` dans `CA_ORDER_PLACED`) ;
+- exécution partielle possible pour l'ordre « jour » de A (`CA_ORDER_TIMEOUT_CANCEL … execute=x/y`) :
+  le trade et la vente de clôture portent alors sur x titres ; sans `TR_GTC`, la clôture au marché
+  est attendue 30 s (`CA_CLOSE_FILLED`) au lieu d'être laissée en carnet (`CA_CLOSE_GTC_PENDING`).
 
 ### Préalables communs, dans cet ordre
 
@@ -1017,7 +1023,8 @@ Faits donnés par le développeur du pilote (code de V3.50.3, non observés sur 
 5. Sur le site : aucun ordre en cours, aucune position SOI sur CTO_CA ; liquidités suffisantes
    sur CTO_CA pour A (au plus 1000 € plus les frais).
 6. `CA-Zorro.ini` : `AllowOrderPlacement=1` **pour ces essais seulement**, Stop compris (ligne
-   recopiée).
+   recopiée). `DureeGTCSec` absent ou à 0 ; aucun `brokerCommand(CA_Bourse_DureeGTC)` dans les
+   scripts.
 7. `AutomateZorro.ini` : la ligne 15 reste `Trade=Demo` ; section **temporaire** ajoutée **à la fin**
    du fichier, une par essai (décision B du 20/12/2026), retirée ensuite.
 
@@ -1050,7 +1057,7 @@ puis fin d'essai complète.
 6. **Sur le site** : l'ordre est **toujours en attente** (attendu). Puis l'**annuler sur le site**
    et vérifier « Annulé ».
 7. Relever dans `Plugin64\CA-Zorro-Ordres.log` : `CA_ORDER_PLACED … compte=CTO_CA type=GTC` et
-   l'absence de `CA_ORDER_CANCEL` pendant le Stop. Ne rien commiter de ce journal.
+   l'absence de `CA_ORDER_CANCEL` et de `CA_GTC_EXPIRED` pendant le Stop. Ne rien commiter de ce journal.
 8. Fermer Zorro, supprimer `Data\AZ_Ordre.trd` ; supprimer la DLL d'`AZ_Ordre`, `ESSAI_AUTORISE` à
    0 ; retirer la section temporaire.
 
@@ -1063,9 +1070,9 @@ puis fin d'essai complète.
    `AutomateZorro.exe -dry-run -stop fermer, 120` → code 0.
 3. Zorro ouvert, puis `AutomateZorro.exe -trade AZ_Position, CA-Bourse, 60`. Attendu dans les
    messages de Zorro : « ACHAT LIMITE n x FR0013227113 a … », puis, sous 30 s environ,
-   « trade ouvert : TradeIsOpen=1 … ». Si « ordre non execute dans l'attente du pilote … » :
+   « trade ouvert : TradeIsOpen=1 … » (noter le nombre de lots : exécution partielle possible). Si « ordre non execute dans l'attente du pilote … » :
    rien n'est acheté (vérifier sur le site), fin d'essai ; le demandeur décide d'un nouvel essai.
-4. **Sur le site** : attendre que les **n SOI apparaissent dans le portefeuille CTO_CA** (quelques
+4. **Sur le site** : attendre que les **SOI achetées apparaissent dans le portefeuille CTO_CA** (quelques
    minutes), avant tout Stop.
 5. `AutomateZorro.exe -stop fermer, 120`. Attendu : « Close open trades? » répondu Oui,
    « Stop trading? » répondu Oui ; « fermeture des trades demandée à Zorro … : vérifier chez le
@@ -1073,7 +1080,8 @@ puis fin d'essai complète.
 6. **Sur le site** : la vente est **exécutée**, plus aucune position SOI. Sinon, vendre à la main.
 7. Relever dans `Plugin64\CA-Zorro-Ordres.log` : `CA_ORDER_PLACED … compte=CTO_CA type=jour …` (sans
    `CA_ORDER_TIMEOUT_CANCEL`), `CA_CLOSE_PLACED … limite=0.000000 … compte=CTO_CA`, puis
-   `CA_CLOSE_FILLED … reste_ouvert=0`. Toute autre ligne `CA_CLOSE_…` (`REPORTEE`, `FAILED`,
+   `CA_CLOSE_FILLED … reste_ouvert=0`. Exécution partielle de l'achat : `CA_ORDER_TIMEOUT_CANCEL …
+   execute=x/y`, puis une vente de x titres (attendu, pas un écart). Toute autre ligne `CA_CLOSE_…` (`REPORTEE`, `FAILED`,
    `UNKNOWN`, `PLAFONNE`, `SANS_PLAFOND`) : la noter, ainsi que ce qu'a affiché Zorro. Vérifier
    qu'aucun numéro de compte n'apparaît ; si oui, le signaler **sans le recopier**.
 8. Fermer Zorro, supprimer `Data\AZ_Position.trd` ; supprimer la DLL d'`AZ_Position`,
