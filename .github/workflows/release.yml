@@ -84,17 +84,30 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           $tag = $env:TAG
+          $version = $tag.Substring(1)
           $dist = 'dist'
           New-Item -ItemType Directory -Force $dist | Out-Null
-          Copy-Item bin\x64\Release\AutomateZorro.exe, bin\x64\Release\AutomateZorro.pdb $dist
-          Get-ChildItem $dist -File | ForEach-Object {
+          # Une seule archive binaire (exe + pdb) et son empreinte SHA-256 ; GitHub ajoute
+          # lui-même les archives des sources (zip et tar.gz).
+          # Dans le zip, SHA256SUMS.txt permet de contrôler l'exe une fois extrait.
+          $contenu = Join-Path $dist 'contenu'
+          New-Item -ItemType Directory -Force $contenu | Out-Null
+          Copy-Item bin\x64\Release\AutomateZorro.exe, bin\x64\Release\AutomateZorro.pdb $contenu
+          Get-ChildItem $contenu -File | ForEach-Object {
             "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
-          } | Set-Content -Encoding ascii (Join-Path $dist 'SHA256SUMS.txt')
-          Get-Content (Join-Path $dist 'SHA256SUMS.txt')
+          } | Set-Content -Encoding ascii (Join-Path $contenu 'SHA256SUMS.txt')
+          Get-Content (Join-Path $contenu 'SHA256SUMS.txt')
+          $zip = Join-Path $dist "AutomateZorro-$version-x64.zip"
+          Compress-Archive -Path (Join-Path $contenu '*') -DestinationPath $zip -CompressionLevel Optimal
+          $nom = Split-Path $zip -Leaf
+          $sha = "$zip.sha256"
+          "{0}  {1}" -f (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower(), $nom |
+            Set-Content -Encoding ascii $sha
+          Get-Content $sha
           $opts = @()
           if ($tag.Contains('-')) { $opts += '--prerelease' }   # -alpha, -beta, -rc
           gh release create $tag --repo ${{ github.repository }} --verify-tag `
-            --title "AutomateZorro $($tag.Substring(1))" `
+            --title "AutomateZorro $version" `
             --notes-file "docs/releases/$tag.md" @opts `
-            (Join-Path $dist 'AutomateZorro.exe') (Join-Path $dist 'AutomateZorro.pdb') (Join-Path $dist 'SHA256SUMS.txt')
+            $zip $sha
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
