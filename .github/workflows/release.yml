@@ -1,0 +1,100 @@
+name: Release
+
+# Crée la release GitHub d'une version à partir de son tag (v2.0.0-beta.1, v2.0.0, …).
+# La session Claude Code ne peut pas créer de release : elle pousse le tag, ce workflow fait le reste.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+# Un tag repoussé ne doit pas lancer deux créations en parallèle.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      # Le dépôt utilise des identifiants SHA-256, que actions/checkout ne gère pas.
+      - name: Récupération du code
+        shell: pwsh
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --depth 1 origin ${{ github.sha }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git checkout --detach FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git log -1 --format='Commit %H %s'
+
+      - name: Le tag doit désigner un commit de main
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $status = gh api "repos/${{ github.repository }}/compare/main...${{ github.sha }}" --jq .status
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($status -ne 'identical' -and $status -ne 'behind') {
+            throw "Le tag $env:TAG ne désigne pas un commit de main (comparaison : $status)."
+          }
+          Write-Host "Commit du tag contenu dans main ($status)."
+
+      - name: Notes de version présentes
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $notes = "docs/releases/$env:TAG.md"
+          if (-not (Test-Path $notes)) { throw "Notes de version absentes : $notes" }
+
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce  # v2.0.0
+
+      - name: Compilation (Release x64)
+        run: msbuild AutomateZorro.sln /m /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal
+
+      - name: Tests unitaires
+        run: bin\x64\Release\AutomateZorro.Tests.exe
+
+      - name: Tests de fumée (sans Zorro, .ini)
+        shell: pwsh
+        run: ./tools/ci/fumee.ps1
+
+      - name: La version de l'exe doit être celle du tag
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $attendu = $env:TAG.Substring(1)
+          $sortie = & bin\x64\Release\AutomateZorro.exe -version | Out-String
+          if ($LASTEXITCODE -ne 0) { throw "-version : code $LASTEXITCODE" }
+          if ($sortie -notmatch [regex]::Escape("AutomateZorro $attendu ")) {
+            throw "L'exe n'affiche pas « AutomateZorro $attendu » :`n$sortie"
+          }
+          Write-Host "Version conforme : $attendu"
+
+      - name: Création de la release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $tag = $env:TAG
+          $dist = 'dist'
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item bin\x64\Release\AutomateZorro.exe, bin\x64\Release\AutomateZorro.pdb $dist
+          Get-ChildItem $dist -File | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content -Encoding ascii (Join-Path $dist 'SHA256SUMS.txt')
+          Get-Content (Join-Path $dist 'SHA256SUMS.txt')
+          $opts = @()
+          if ($tag.Contains('-')) { $opts += '--prerelease' }   # -alpha, -beta, -rc
+          gh release create $tag --repo ${{ github.repository }} --verify-tag `
+            --title "AutomateZorro $($tag.Substring(1))" `
+            --notes-file "docs/releases/$tag.md" @opts `
+            (Join-Path $dist 'AutomateZorro.exe') (Join-Path $dist 'AutomateZorro.pdb') (Join-Path $dist 'SHA256SUMS.txt')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
