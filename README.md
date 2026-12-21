@@ -111,7 +111,8 @@ Une release est créée par GitHub Actions (`.github/workflows/release.yml`) qua
 poussé. Le workflow vérifie que le tag désigne un commit de `main`, que les notes
 `docs/releases/<tag>.md` existent et que `-version` affiche la version du tag. Il compile l'exe,
 lance les tests unitaires et les tests de fumée (`tools/ci/fumee.ps1`, comme la CI), puis publie :
-- l'archive binaire `AutomateZorro-<version>-x64.zip` (`AutomateZorro.exe` et `AutomateZorro.pdb`) ;
+- l'archive binaire `AutomateZorro-<version>-x64.zip` (`AutomateZorro.exe`, `AutomateZorro.pdb` et
+  `SHA256SUMS.txt`, empreintes de l'exe et du pdb pour les contrôler une fois extraits) ;
 - son empreinte `AutomateZorro-<version>-x64.zip.sha256` ;
 - les archives des sources, ajoutées par GitHub (zip et tar.gz).
 
