@@ -9,7 +9,7 @@ avec une politique d'erreur configurable.
 AutomateZorro.exe -on-error stop -find -status -inspect
 ```
 
-> **État : 2.0.0-alpha.16. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
+> **État : 2.0.0-beta.1. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
 > (rapport complet), `-archive`, `-action`, `-sweep`, `-expect`, `-wait-idle`, `-account`,
 > `-launch`, `-status fichier.json`, `-trade` (Demo et Real) et `-stop` (`garder`, `fermer` avec un ordre en attente
 > ou une position exécutée, ordres réels) validés sur la VM.**
@@ -109,6 +109,9 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
   [docs/Etat-Reprise-2026-12-16.md](docs/Etat-Reprise-2026-12-16.md) et [tools/](tools/README.md).
+- **2.0.0-beta.1** : aucun changement de code par rapport à l'alpha.16. Marque la fin de la
+  validation sur la VM : toutes les commandes prévues, dont `-trade` (Demo et Real) et `-stop`
+  (`garder` et `fermer`, avec des ordres réels : essais 2c, B et A), sont validées.
 - **2.0.0-alpha.16** : message du refus d'avance de `-trade` pour un broker de `DemoNonFiable`
   reformulé (le compte de Zorro n'est pas lu à ce stade).
 - **2.0.0-alpha.15** : `-stop fermer` rétabli (Oui à « Close open trades? », observé avec un
