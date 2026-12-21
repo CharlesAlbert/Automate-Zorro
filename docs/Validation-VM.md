@@ -1210,6 +1210,14 @@ vendue au marché (A). La validation de `-trade`/`-stop` sur la VM est terminée
   dossier d'essais.
 - `-dry-run -trade AZ_Phantom, CA-Bourse` : refus d'avance de `DemoNonFiable` (ligne 15,
   `Trade=Demo`), identique à l'alpha.16. Aucun ordre.
+- **Exe de la release** `v2.0.0-beta.1` (publiée par le workflow Release sur le tag posé sur
+  `87ca835`, fusion de la PR 33), téléchargé et contrôlé sur la VM :
+  - empreinte `Get-FileHash` : `64d58804…176a9`, identique à la ligne `AutomateZorro.exe` de
+    `SHA256SUMS.txt` de la release ;
+  - `-version` : « AutomateZorro 2.0.0-beta.1 (MSVC 19.52.37032) » (outils de GitHub Actions,
+    Visual Studio 2026 ; l'exe compilé sur la VM affiche 19.52.37029) ;
+  - `-dry-run -trade AZ_Phantom, CA-Bourse` : même refus d'avance de `DemoNonFiable` (ligne 15,
+    `Trade=Demo`). Aucun ordre.
 - `banc_zorro` n'est pas un outil d'AutomateZorro mais le banc d'essai du pilote CA-Bourse : sans
   objet ici (pilote inchangé, V3.50.3).
 
