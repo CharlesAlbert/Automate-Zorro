@@ -1120,7 +1120,8 @@ Préalables confirmés par le demandeur (`-version` 2.0.0-alpha.16, `banc_zorro`
 
 **Essai B, premier passage (11:00)** : interrompu par un Stop **cliqué** au lieu de `-stop garder`
 (trade Zorro `L00033`, achat limité de 10 SOI à 94.20, annulé ensuite sur le site) : l'outil n'a pas été essayé. D'où
-la règle « aucun clic dans Zorro pendant l'essai ».
+la règle « aucun clic dans Zorro pendant l'essai ». Autre écart, la veille : une copie de test de
+  l'exe non mise à jour (voir plus haut, passage en alpha.16).
 
 **Essai B, second passage : conforme.**
 - `-trade AZ_Ordre, CA-Bourse, 60` : droit `Trade=Real` (section temporaire, ligne 20), liste
@@ -1152,13 +1153,17 @@ la règle « aucun clic dans Zorro pendant l'essai ».
   `Logout.. ok`.
 - Journal du pilote (aucun numéro de compte) :
   - `CA_ORDER_PLACED id=100035 … sens=A quantite=6 limite=118.350000 reglement=CPT compte=CTO_CA
-    type=jour … frais_estimes=0.99` (limite calée au pas inférieur), sans `CA_ORDER_TIMEOUT_CANCEL` ;
+    type=jour … frais_estimes=0.99` : limite calée par le pilote au pas inférieur (118.38 demandée,
+    affichée par `AZ_Position` avant arrondi ; 118.35 transmise : sans danger pour un achat), sans
+    `CA_ORDER_TIMEOUT_CANCEL` ;
   - `CA_CLOSE_PLACED trade=100035 ordre=100036 quantite=6 limite=0.000000 reglement=CPT
-    compte=CTO_CA frais_estimes=0.99` : **vente au marché, hypothèse confirmée** ;
+    compte=CTO_CA frais_estimes=0.99` : « limite 0 = marché » **observé une fois** (vente exécutée
+    6/6 au cours, 117.35) ;
   - `CA_CLOSE_FILLED trade=100035 ordre=100036 impute=6 execute=6/6 prix=117.350000
     reste_ouvert=0` ; aucun `CA_CLOSE_REPORTEE`.
 - Site : ordre d'achat et ordre de vente visibles, plus aucun ordre en carnet.
-- Coût : +0,60 € brut ; frais estimés 2 × 0,99 € ; net estimé ≈ −1,38 €.
+- Coût : +0,60 € brut ; frais estimés par le pilote 0,99 € par ordre (1,13 € pour l'ordre de B,
+  montant plus élevé) ; net estimé ≈ −1,38 € (à remplacer par le net réel du site).
 
 **Conclusion** : `-stop garder` (Non) et `-stop fermer` (Oui) sont validés par l'outil avec des
 trades réels : ordre en attente conservé (B), ordre en attente annulé (2c), position exécutée
