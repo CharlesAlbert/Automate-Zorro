@@ -1166,9 +1166,22 @@ la règle « aucun clic dans Zorro pendant l'essai ». Autre écart, la veille :
     6/6 au cours, 117.35) ;
   - `CA_CLOSE_FILLED trade=100035 ordre=100036 impute=6 execute=6/6 prix=117.350000
     reste_ouvert=0` ; aucun `CA_CLOSE_REPORTEE`.
-- Site : ordre d'achat et ordre de vente visibles, plus aucun ordre en carnet.
+- Site : ordre d'achat et ordre de vente visibles, plus aucun ordre en carnet ; **aucune SOI au
+  portefeuille CTO_CA** (confirmé par le demandeur). Type de l'ordre de vente et net réel affichés
+  par le site : non relevés.
 - Coût : +0,60 € brut ; frais estimés par le pilote 0,99 € par ordre (1,13 € pour l'ordre de B,
   montant plus élevé) ; net estimé ≈ −1,38 € (à remplacer par le net réel du site).
+
+**Fin des essais, confirmée par le demandeur point par point (21/12/2026)** :
+- [x] B : DLL d'`AZ_Ordre` supprimée, `ESSAI_AUTORISE` à 0, `Data\AZ_Ordre.trd` supprimé Zorro
+  fermé, section temporaire retirée ;
+- [x] A : DLL d'`AZ_Position` supprimée, `ESSAI_AUTORISE` à 0, `Data\AZ_Position.trd` supprimé
+  Zorro fermé, section `AZ_Position` (`Trade=Real`) retirée ;
+- [x] ligne 15 rétablie en `Trade=Demo`, `Script=AZ_Phantom`, `Broker=CA-Bourse` ; contrôle
+  `-dry-run -trade AZ_Phantom, CA-Bourse` refusé d'avance (confirmé, sortie non transmise) ;
+- [x] `AllowOrderPlacement=0` recopié dans `CA-Zorro.ini` ;
+- [x] site : aucun ordre en cours, aucune position SOI ;
+- [x] témoins `Data\AZ_Ordre.envoye` et `Data\AZ_Position.envoye` gardés.
 
 **Conclusion** : `-stop garder` (Non) et `-stop fermer` (Oui) sont validés par l'outil avec des
 trades réels : ordre en attente conservé (B), ordre en attente annulé (2c), position exécutée
