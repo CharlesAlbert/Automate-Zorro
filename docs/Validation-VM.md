@@ -1038,6 +1038,12 @@ Faits donnés par le développeur du pilote (code de V3.50.3, non observés sur 
 ne relance rien : le demandeur décide ; annuler l'ordre ou vendre la position sur le site si besoin,
 puis fin d'essai complète.
 
+**Aucun clic dans Zorro pendant tout l'essai** : seules les commandes de l'outil listées ici. En cas
+de doute, ne rien faire et prévenir. Un Stop à la souris n'essaie pas l'outil ; en A, il vendrait au
+marché (Oui) ou laisserait une position ouverte (Non). Le 21/12/2026, un premier essai B a été
+interrompu ainsi (Stop cliqué à 11:00 au lieu de `-stop garder`) : ordre annulé sur le site, B à
+refaire.
+
 ### Essai B : `-stop garder` avec un ordre réel en attente
 
 1. `AZ_Ordre` : supprimer le témoin `Data\AZ_Ordre.envoye` ; passer `ESSAI_AUTORISE` à 1
