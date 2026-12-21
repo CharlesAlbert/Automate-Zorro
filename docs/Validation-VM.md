@@ -1136,11 +1136,16 @@ la règle « aucun clic dans Zorro pendant l'essai ». Autre écart, la veille :
 - Site : l'ordre est **resté en attente** après le Stop ; annulé ensuite sur le site par le demandeur.
 - Journal du pilote : `CA_ORDER_PLACED id=100034 … quantite=10 limite=94.280000 reglement=CPT
   compte=CTO_CA type=GTC frais_estimes=1.13 …` seulement ; ni `CA_ORDER_CANCEL` ni `CA_GTC_EXPIRED`
-  au Stop.
+  au Stop. `type=GTC` reflète la demande du script (`TR_GTC`, transmis par Zorro) ; la validité
+  transmise à la banque reste « jour » (développeur du pilote) : pas de contradiction avec Trade.md.
 
 **Essai A : conforme.**
-- `-trade AZ_Position, CA-Bourse, 60` : droit `Trade=Real` (ligne 15, dernière section du fichier ;
-  la section `AZ_Phantom` avait été retirée, à remettre), liste Account « Real », session démarrée.
+- **Écart de procédure** : le droit a été posé en réécrivant la ligne 15 (section `AZ_Phantom`
+  `Trade=Demo` remplacée par `AZ_Position` `Trade=Real`, devenue la dernière section) au lieu
+  d'ajouter une section temporaire en fin de fichier (décision du 20/12/2026). Sans effet sur
+  l'essai ; ligne 15 à rétablir.
+- `-trade AZ_Position, CA-Bourse, 60` : droit `Trade=Real` (ligne 15), liste Account « Real »,
+  session démarrée.
 - Messages de Zorro : « ACHAT LIMITE 6 x FR0013227113 a 118.38 (cours 117.20, montant max 710.28
   EUR), jour, compte CTO_CA », `{FR0013227113::L00035} Long 6@117.25 o at 11:36:00`, « trade
   ouvert selon Zorro (TradeIsOpen=1 TradeIsPending=0, 6 lot(s) a 117.25) ».
