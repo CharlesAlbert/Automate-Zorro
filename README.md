@@ -117,7 +117,8 @@ lance les tests unitaires et les tests de fumée (`tools/ci/fumee.ps1`, comme la
 - les archives des sources, ajoutées par GitHub (zip et tar.gz).
 
 Contrôle sous Windows : `Get-FileHash .\AutomateZorro-<version>-x64.zip -Algorithm SHA256` doit donner
-l'empreinte du fichier `.sha256`. Les versions `-alpha`, `-beta` et `-rc` sont publiées en pré-release.
+l'empreinte du fichier `.sha256`. La `v2.0.0-beta.1`, publiée avant ce format, garde ses trois fichiers séparés
+(`AutomateZorro.exe`, `AutomateZorro.pdb`, `SHA256SUMS.txt`). Les versions `-alpha`, `-beta` et `-rc` sont publiées en pré-release.
 
 ## Historique
 
