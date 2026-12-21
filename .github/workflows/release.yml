@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# Un tag repoussé ne doit pas lancer deux créations en parallèle.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: windows-latest
@@ -30,21 +35,24 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
           $status = gh api "repos/${{ github.repository }}/compare/main...${{ github.sha }}" --jq .status
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($status -ne 'identical' -and $status -ne 'behind') {
-            throw "Le tag ${{ github.ref_name }} ne désigne pas un commit de main (comparaison : $status)."
+            throw "Le tag $env:TAG ne désigne pas un commit de main (comparaison : $status)."
           }
           Write-Host "Commit du tag contenu dans main ($status)."
 
       - name: Notes de version présentes
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          $notes = "docs/releases/${{ github.ref_name }}.md"
+          $notes = "docs/releases/$env:TAG.md"
           if (-not (Test-Path $notes)) { throw "Notes de version absentes : $notes" }
 
-      - uses: microsoft/setup-msbuild@v2
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce  # v2.0.0
 
       - name: Compilation (Release x64)
         run: msbuild AutomateZorro.sln /m /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal
@@ -52,10 +60,16 @@ jobs:
       - name: Tests unitaires
         run: bin\x64\Release\AutomateZorro.Tests.exe
 
+      - name: Tests de fumée (sans Zorro, .ini)
+        shell: pwsh
+        run: ./tools/ci/fumee.ps1
+
       - name: La version de l'exe doit être celle du tag
         shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
         run: |
-          $attendu = '${{ github.ref_name }}'.Substring(1)
+          $attendu = $env:TAG.Substring(1)
           $sortie = & bin\x64\Release\AutomateZorro.exe -version | Out-String
           if ($LASTEXITCODE -ne 0) { throw "-version : code $LASTEXITCODE" }
           if ($sortie -notmatch [regex]::Escape("AutomateZorro $attendu ")) {
@@ -67,8 +81,9 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
         run: |
-          $tag = '${{ github.ref_name }}'
+          $tag = $env:TAG
           $dist = 'dist'
           New-Item -ItemType Directory -Force $dist | Out-Null
           Copy-Item bin\x64\Release\AutomateZorro.exe, bin\x64\Release\AutomateZorro.pdb $dist
