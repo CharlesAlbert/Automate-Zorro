@@ -4,7 +4,7 @@
 > **Implémenté en 2.0.0-alpha.11** ; étapes 1, 2a, 2b et 2c validées sur la VM. 2.0.0-alpha.12 : `-stop
 > fermer` refusé ; **2.0.0-alpha.15 : `-stop fermer` rétabli** après l'observation de « Close open
 > trades? » à l'étape 2b (voir « Dialogue au Stop avec des trades ouverts »).
-> `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**.
+> `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **validée par l'outil** (2.0.0-alpha.16, essai A du 21/12/2026, vente au marché).
 
 ## Principe
 
@@ -73,7 +73,7 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
   ses deux boutons Oui/Non, une seule fois et dans cet ordre. Tout autre dialogue : **aucune
   réponse**, échec, le dialogue est laissé à l'humain.
 - **`fermer` peut envoyer des ordres réels** : annulation d'un ordre en attente (prouvée à l'étape
-  2b), et sans doute vente au marché d'une position exécutée (non observée). Le résultat dit
+  2b), et vente au marché d'une position exécutée (prouvée à l'essai A : `CA_CLOSE_PLACED … limite=0.000000`). Le résultat dit
   « fermeture demandée à Zorro ; vérifier chez le broker », jamais « fermé ». Si Zorro ne pose pas
   la question : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ». Que Zorro ne la pose qu'avec des trades réels est déduit des seules
   étapes 2a (trade fantôme : pas de question) et 2b (ordre réel : question).
@@ -86,7 +86,7 @@ AutomateZorro.exe -stop garder|fermer [, secondes]
   ordres encore en attente de ce registre**, chacun sur son compte, y compris ceux d'autres scripts
   ou sessions de ce compte principal. `AllowOrderPlacement=0` bloque les nouveaux ordres (achat,
   vente, clôture d'une position : `CA_CLOSE_FAILED`), **pas les annulations**.
-- `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. `-stop garder` avec un trade réel (réponse Non) n'a pas tourné sur la VM.
+- `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **validée par l'outil** (2.0.0-alpha.16, essai A du 21/12/2026, vente au marché). `-stop garder` avec un trade réel (réponse Non) : **validé par l'outil** (essai B du 21/12/2026 : l'ordre est resté en attente chez la banque).
 - `garder` : Zorro conserve les trades et les reprend au prochain Trade (`resumed`). Un ordre en
   attente reste chez le broker selon sa validité (avec CA-Bourse : jusqu'au soir, ordres toujours
   « jour »).
@@ -207,7 +207,7 @@ qu'un moyen fiable de fermer n'est pas établi (2.0.0-alpha.12 à 2.0.0-alpha.14
 exactement les boutons Oui et Non) ; droit `Trade=Real` exigé quel que soit le compte ; message
 « fermeture demandée à Zorro ; vérifier chez le broker » ; absence de question signalée comme
 « aucune question de fermeture posée par Zorro … : rien n'a été fermé » ; `garder` répond Non.
-Étape 2c (17/12/2026) : `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**.
+Étape 2c (17/12/2026) : `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **validée par l'outil** (2.0.0-alpha.16, essai A du 21/12/2026, vente au marché).
 
 ## Observations sur la VM (17/12/2026, Zorro 3.112, compte Demo, script sans ordre)
 
