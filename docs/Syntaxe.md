@@ -382,7 +382,7 @@ AutomateZorro.exe -stop garder
   reprendra au prochain Trade ; un ordre en attente reste chez le broker selon sa validité.
 - `fermer` (rétabli en 2.0.0-alpha.15, refusé de l'alpha.12 à l'alpha.14) : Oui à « Close open
   trades? ». **Peut envoyer des ordres réels** (annulation d'un ordre en attente, prouvée ; vente
-  au marché d'une position exécutée, non observée). Exige une section `[Trade]` avec
+  au marché d'une position exécutée, prouvée). Exige une section `[Trade]` avec
   **`Trade=Real`** sur le script et le broker relus, quel que soit le compte affiché. Résultat :
   « fermeture des trades demandée à Zorro … : vérifier chez le broker », jamais « fermé ». Sans
   question de Zorro : « aucune question de fermeture posée par Zorro (posée seulement avec des trades réels, d'après les essais 2a et 2b) : rien n'a été fermé ».
@@ -390,7 +390,7 @@ AutomateZorro.exe -stop garder
   à la main sur le site) ; si Zorro demande l'annulation de tous les ordres, tous les ordres en
   attente du registre du pilote (compte principal de la connexion), chacun annulé sur son compte. `AllowOrderPlacement=0` n'empêche pas les
   annulations. Détails : `docs/Trade.md`.
-- `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **non observée**. Sous **PowerShell**, écrire
+- `-stop fermer` avec un ordre réel en attente : **validé par l'outil** (2.0.0-alpha.15, étape 2c) ; vente d'une position exécutée : **validée par l'outil** (2.0.0-alpha.16, essai A du 21/12/2026, vente au marché). Sous **PowerShell**, écrire
   `.\AutomateZorro.exe --% -stop fermer, 120` (ou utiliser cmd) : sans `--%`, PowerShell retire la
   virgule et la ligne est refusée à l'analyse, sans aucune action.
 - Tout autre dialogue : **aucune réponse**, échec, le dialogue est laissé à l'humain.

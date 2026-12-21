@@ -741,7 +741,7 @@ Avec `AZ_Phantom` en Trade (étape 2a, aucun ordre) :
   (droit Real exigé, même en Demo).
 - `-stop garder` : « Stop trading? » répondu Oui ; aucune question de fermeture attendue.
 
-**`-stop fermer` avec un trade réel : validé par l'outil à l'étape 2c (voir son résultat) ; `-stop garder` avec un trade réel : non essayé.**
+**`-stop fermer` avec un trade réel : validé par l'outil à l'étape 2c (voir son résultat) ; `-stop garder` avec un trade réel : validé à l'essai B du 21/12/2026.**
 
 ## Étape 2c (décision du demandeur, 17/12/2026) : -stop fermer par l'outil, trace `compte=` du pilote
 
@@ -1118,3 +1118,78 @@ refaire.
   section temporaire (contrôle : `-dry-run -trade AZ_Phantom, CA-Bourse` refusé d'avance) ;
 - sur le site : aucun ordre en cours, aucune position SOI ;
 - garder les témoins `Data\AZ_Ordre.envoye` et `Data\AZ_Position.envoye`.
+
+### Résultat des essais B et A (21/12/2026, AutomateZorro 2.0.0-alpha.16, pilote CA-Bourse V3.50.3, Account Real)
+
+Préalables confirmés par le demandeur (`-version` 2.0.0-alpha.16, `banc_zorro` vert, `DureeGTCSec`
+à 0, `AllowOrderPlacement=1`, site sans ordre ni position SOI).
+
+**Essai B, premier passage (11:00)** : interrompu par un Stop **cliqué** au lieu de `-stop garder`
+(trade Zorro `L00033`, achat limité de 10 SOI à 94.20, annulé ensuite sur le site) : l'outil n'a pas été essayé. D'où
+la règle « aucun clic dans Zorro pendant l'essai ». Autre écart, la veille : une copie de test de
+  l'exe non mise à jour (voir plus haut, passage en alpha.16).
+
+**Essai B, second passage : conforme.**
+- `-trade AZ_Ordre, CA-Bourse, 60` : droit `Trade=Real` (section temporaire, ligne 20), liste
+  Account « Real », session démarrée, code 0.
+- Messages de Zorro : « ACHAT LIMITE 10 x FR0013227113 a 94.28 (cours 117.85, montant 942.80 EUR),
+  GTC, compte CTO_CA, CPT », `{FR0013227113::L00034} Long 0@94.28 go at 11:15:01`,
+  `TradeIsPending=0 TradeIsOpen=1`.
+- `-stop garder` : « Dialogue « Close open trades? » : réponse Non (IDNO), trades conservés par
+  Zorro. », « Dialogue « Stop trading? » : réponse Oui (IDYES). », succès « … trades conservés … un
+  ordre en attente reste chez le broker selon sa validité ». Code 0. `[Stop] at 11:16`,
+  `Logout.. ok`.
+- Site : l'ordre est **resté en attente** après le Stop ; annulé ensuite sur le site par le demandeur.
+- Journal du pilote : `CA_ORDER_PLACED id=100034 … quantite=10 limite=94.280000 reglement=CPT
+  compte=CTO_CA type=GTC frais_estimes=1.13 …` seulement ; ni `CA_ORDER_CANCEL` ni `CA_GTC_EXPIRED`
+  au Stop. `type=GTC` reflète la demande du script (`TR_GTC`, transmis par Zorro) ; la validité
+  transmise à la banque reste « jour » (développeur du pilote) : pas de contradiction avec Trade.md.
+
+**Essai A : conforme.**
+- **Écart de procédure** : le droit a été posé en réécrivant la ligne 15 (section `AZ_Phantom`
+  `Trade=Demo` remplacée par `AZ_Position` `Trade=Real`, devenue la dernière section) au lieu
+  d'ajouter une section temporaire en fin de fichier (décision du 20/12/2026). Sans effet sur
+  l'essai ; ligne 15 à rétablir.
+- `-trade AZ_Position, CA-Bourse, 60` : droit `Trade=Real` (ligne 15), liste Account « Real »,
+  session démarrée.
+- Messages de Zorro : « ACHAT LIMITE 6 x FR0013227113 a 118.38 (cours 117.20, montant max 710.28
+  EUR), jour, compte CTO_CA », `{FR0013227113::L00035} Long 6@117.25 o at 11:36:00`, « trade
+  ouvert selon Zorro (TradeIsOpen=1 TradeIsPending=0, 6 lot(s) a 117.25) ».
+- Site : les 6 SOI visibles dans le portefeuille CTO_CA **avant** le Stop.
+- `-stop fermer, 120` : droit « Real exigé quel que soit le compte » (ligne 15), « Dialogue « Close
+  open trades? » : réponse Oui (IDYES), fermeture demandée à Zorro. », « Dialogue « Stop trading? »
+  : réponse Oui (IDYES). », succès « … fermeture des trades demandée à Zorro … : vérifier chez le
+  broker ». **Code de sortie 0** (`$LASTEXITCODE`).
+- Messages de Zorro : `[Stop] at 11:38`, `{FR0013227113::L00035} Sell 6@117.35: +0.60`,
+  `Logout.. ok`.
+- Journal du pilote (aucun numéro de compte) :
+  - `CA_ORDER_PLACED id=100035 … sens=A quantite=6 limite=118.350000 reglement=CPT compte=CTO_CA
+    type=jour … frais_estimes=0.99` : limite calée par le pilote au pas inférieur (118.38 demandée,
+    affichée par `AZ_Position` avant arrondi ; 118.35 transmise : sans danger pour un achat), sans
+    `CA_ORDER_TIMEOUT_CANCEL` ;
+  - `CA_CLOSE_PLACED trade=100035 ordre=100036 quantite=6 limite=0.000000 reglement=CPT
+    compte=CTO_CA frais_estimes=0.99` : « limite 0 = marché » **observé une fois** (vente exécutée
+    6/6 au cours, 117.35) ;
+  - `CA_CLOSE_FILLED trade=100035 ordre=100036 impute=6 execute=6/6 prix=117.350000
+    reste_ouvert=0` ; aucun `CA_CLOSE_REPORTEE`.
+- Site : ordre d'achat et ordre de vente visibles, plus aucun ordre en carnet ; **aucune SOI au
+  portefeuille CTO_CA** (confirmé par le demandeur). Type de l'ordre de vente et net réel affichés
+  par le site : non relevés.
+- Coût : +0,60 € brut ; frais estimés par le pilote 0,99 € par ordre (1,13 € pour l'ordre de B,
+  montant plus élevé) ; net estimé ≈ −1,38 € (net réel non relevé).
+
+**Fin des essais, confirmée par le demandeur point par point (21/12/2026)** :
+- [x] B : DLL d'`AZ_Ordre` supprimée, `ESSAI_AUTORISE` à 0, `Data\AZ_Ordre.trd` supprimé Zorro
+  fermé, section temporaire retirée ;
+- [x] A : DLL d'`AZ_Position` supprimée, `ESSAI_AUTORISE` à 0, `Data\AZ_Position.trd` supprimé
+  Zorro fermé, section `AZ_Position` (`Trade=Real`) retirée ;
+- [x] ligne 15 rétablie en `Trade=Demo`, `Script=AZ_Phantom`, `Broker=CA-Bourse` ; contrôle
+  `-dry-run -trade AZ_Phantom, CA-Bourse` refusé d'avance (confirmé, sortie non transmise) ;
+- [x] `AllowOrderPlacement=0` recopié dans `CA-Zorro.ini` ;
+- [x] site : aucun ordre en cours, aucune position SOI ;
+- [x] témoins `Data\AZ_Ordre.envoye` et `Data\AZ_Position.envoye` gardés.
+
+**Conclusion** : `-stop garder` (Non) et `-stop fermer` (Oui) sont validés par l'outil avec des
+trades réels : ordre en attente conservé (B), ordre en attente annulé (2c), position exécutée
+vendue au marché (A). La validation de `-trade`/`-stop` sur la VM est terminée.
+

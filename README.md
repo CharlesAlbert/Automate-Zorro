@@ -11,8 +11,8 @@ AutomateZorro.exe -on-error stop -find -status -inspect
 
 > **État : 2.0.0-alpha.16. Diagnostic, réglages, `-test`, `-train`, `-scenario`, `-results`
 > (rapport complet), `-archive`, `-action`, `-sweep`, `-expect`, `-wait-idle`, `-account`,
-> `-launch`, `-status fichier.json`, `-trade` (Demo) et `-stop` (`fermer` avec un ordre réel en
-> attente) validés sur la VM ; étape 3 (compte réel) à faire.**
+> `-launch`, `-status fichier.json`, `-trade` (Demo et Real) et `-stop` (`garder`, `fermer` avec un ordre en attente
+> ou une position exécutée, ordres réels) validés sur la VM.**
 > `-select`, `-asset`, `-slider` et `-period` modifient l'interface de Zorro (sans clic) et relisent
 > le résultat. `-test` et `-train` cliquent sur le bouton et attendent la fin du calcul.
 > `-trade` démarre une session Trade (ordres potentiellement réels) : droit `[Trade]` du `.ini`
