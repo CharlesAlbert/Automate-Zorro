@@ -1170,7 +1170,7 @@ la règle « aucun clic dans Zorro pendant l'essai ». Autre écart, la veille :
   portefeuille CTO_CA** (confirmé par le demandeur). Type de l'ordre de vente et net réel affichés
   par le site : non relevés.
 - Coût : +0,60 € brut ; frais estimés par le pilote 0,99 € par ordre (1,13 € pour l'ordre de B,
-  montant plus élevé) ; net estimé ≈ −1,38 € (à remplacer par le net réel du site).
+  montant plus élevé) ; net estimé ≈ −1,38 € (net réel non relevé).
 
 **Fin des essais, confirmée par le demandeur point par point (21/12/2026)** :
 - [x] B : DLL d'`AZ_Ordre` supprimée, `ESSAI_AUTORISE` à 0, `Data\AZ_Ordre.trd` supprimé Zorro
