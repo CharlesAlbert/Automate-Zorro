@@ -1114,8 +1114,11 @@ refaire.
 ### Fin des essais, dans tous les cas
 
 - `AllowOrderPlacement=0` dans `CA-Zorro.ini`, ligne recopiée ;
-- aucune DLL d'`AZ_Ordre` ni d'`AZ_Position` dans `Strategy` ; ligne 15 à `Trade=Demo`, aucune
-  section temporaire (contrôle : `-dry-run -trade AZ_Phantom, CA-Bourse` refusé d'avance) ;
+- aucune DLL d'`AZ_Ordre` ni d'`AZ_Position` dans `Strategy` ; section `AZ_Phantom` en
+  `Trade=Demo`, aucune section temporaire. **Contrôle obligatoire, sortie complète transmise** (une
+  simple confirmation ne suffit pas) : `-dry-run -trade AZ_Phantom, CA-Bourse` doit montrer la
+  section `AZ_Phantom` en `Trade=Demo` et le refus d'avance de `DemoNonFiable` (« Trade=Real
+  nécessaire ») ; « aucune section ne correspond » signifie que la section manque ;
 - sur le site : aucun ordre en cours, aucune position SOI ;
 - garder les témoins `Data\AZ_Ordre.envoye` et `Data\AZ_Position.envoye`.
 
@@ -1185,6 +1188,14 @@ la règle « aucun clic dans Zorro pendant l'essai ». Autre écart, la veille :
   Zorro fermé, section `AZ_Position` (`Trade=Real`) retirée ;
 - [x] ligne 15 rétablie en `Trade=Demo`, `Script=AZ_Phantom`, `Broker=CA-Bourse` ; contrôle
   `-dry-run -trade AZ_Phantom, CA-Bourse` refusé d'avance (confirmé, sortie non transmise) ;
+  **Note du 21/12/2026, après la fusion de la PR 31** : section `AZ_Phantom`/`Demo` constatée
+  **absente** (contrôle `-dry-run -trade AZ_Phantom, CA-Bourse` avec la beta.1 : « aucune section
+  [Trade] ne correspond à script=AZ_Phantom, broker=CA-Bourse : ordres refusés ») ; la case
+  ci-dessus était donc fausse. Sans risque : aucune section `Trade=Real` ne restait. Section
+  rétablie le même jour, **ligne 15** ; contrôle (sortie transmise) : « section [Trade] ligne 15 :
+  Trade=Demo ; Trade=Demo ne suffit jamais pour le broker CA-Bourse de DemoNonFiable (ligne 4) :
+  Trade=Real nécessaire (refus d'avance, compte de Zorro non lu) ». Depuis, la sortie du contrôle
+  est exigée (voir « Fin des essais, dans tous les cas »).
 - [x] `AllowOrderPlacement=0` recopié dans `CA-Zorro.ini` ;
 - [x] site : aucun ordre en cours, aucune position SOI ;
 - [x] témoins `Data\AZ_Ordre.envoye` et `Data\AZ_Position.envoye` gardés.
@@ -1192,4 +1203,13 @@ la règle « aucun clic dans Zorro pendant l'essai ». Autre écart, la veille :
 **Conclusion** : `-stop garder` (Non) et `-stop fermer` (Oui) sont validés par l'outil avec des
 trades réels : ordre en attente conservé (B), ordre en attente annulé (2c), position exécutée
 vendue au marché (A). La validation de `-trade`/`-stop` sur la VM est terminée.
+
+### Contrôle de la 2.0.0-beta.1 (21/12/2026, aucun changement de code)
+
+- `-version` : « AutomateZorro 2.0.0-beta.1 (MSVC 19.52.37029) », exe recompilé et recopié dans le
+  dossier d'essais.
+- `-dry-run -trade AZ_Phantom, CA-Bourse` : refus d'avance de `DemoNonFiable` (ligne 15,
+  `Trade=Demo`), identique à l'alpha.16. Aucun ordre.
+- `banc_zorro` n'est pas un outil d'AutomateZorro mais le banc d'essai du pilote CA-Bourse : sans
+  objet ici (pilote inchangé, V3.50.3).
 
