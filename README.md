@@ -105,6 +105,14 @@ docs/                      État de reprise, syntaxe, procédure d'essai
 - Les répertoires `Logs/` et `Screenshots/` sont exclus du dépôt.
 - `-trade` exige une autorisation explicite (`[Trade]`), une double clé script/broker, et vérifie le compte (docs/Trade.md).
 
+## Releases
+
+Une release est créée par GitHub Actions (`.github/workflows/release.yml`) quand un tag `v*` est
+poussé. Le workflow vérifie que le tag désigne un commit de `main`, que les notes
+`docs/releases/<tag>.md` existent et que `-version` affiche la version du tag. Il compile l'exe,
+lance les tests unitaires, puis publie `AutomateZorro.exe`, `AutomateZorro.pdb` et
+`SHA256SUMS.txt`. Les versions `-alpha`, `-beta` et `-rc` sont publiées en pré-release.
+
 ## Historique
 
 - **V1 / V1.1** (PowerShell, développeur initial) : inspecteurs UIA et Win32. Voir
